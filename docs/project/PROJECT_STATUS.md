@@ -1,55 +1,51 @@
 # Status do projeto
 
-Última atualização: 2026-12-16
+Última atualização: 2026-12-17
 
 ## Fase atual
-**Etapa 4 — Preparação dos arquivos de contexto: concluída.**
-Próxima: **Etapa 5 — Investigação do ambiente** (Fase 1 do plano). Ainda sem implementação autorizada.
+**Etapa 5 / Fase 1 — Investigação do ambiente: Em investigação.**
+Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchido em `.env`.
 
 ## Etapas da primeira execução
 
 | Etapa | Estado |
 |---|---|
-| 1. Instalar Grill Me | Concluído (skills `grill-me` e `grilling`, commit `0cf239c`) |
-| 2. Entrevista | Concluído (4 rodadas) |
-| 3. Confirmação do entendimento | Concluído (usuário confirmou em 2026-12-16) |
-| 4. Arquivos de contexto, regras, skills, subagentes, docs | Concluído |
-| 5. Investigação do ambiente | Não iniciado — bloqueio parcial: falta `.env` com o token |
+| 1. Instalar Grill Me | Concluído |
+| 2. Entrevista | Concluído |
+| 3. Confirmação do entendimento | Concluído (2026-12-16) |
+| 4. Arquivos de contexto | Concluído — carregamento de `CLAUDE.md`, `AGENTS.md`, regras, skills e subagentes confirmado na sessão de 2026-12-17 |
+| 5. Investigação do ambiente | Em investigação |
 | 6. Planejamento | Não iniciado |
 | 7. Aprovação do plano | Não iniciado |
 
-## Automações
+## Investigação — progresso
 
-| Nº | Automação | Módulo | Estado |
-|---|---|---|---|
-| 1 | Radar de intenção de compra | Vendedor | Não iniciado |
-| 2 | Recuperador inteligente de oportunidades | Vendedor | Não iniciado |
-| 15 | Identidade única do cliente | Vendedor | Não iniciado |
-| 16 | CRM que se atualiza sozinho | Vendedor | Não iniciado |
-| 4 | Detector de problemas não resolvidos | Atendente | Não iniciado |
-| 7 | Voice of Customer | Estratégico | Não iniciado |
-| 8 | Inteligência de origem e conversão | Estratégico | Não iniciado |
-| 14 | Controle inteligente de consumo de créditos | Estratégico | Não iniciado |
-| 18 | Detector de gargalos operacionais | Estratégico | Não iniciado |
-| 21 | Alerta antecipado de churn | Estratégico | Não iniciado |
-| 9 | Fábrica automática de conhecimento | Treinador | Não iniciado |
-| 10 | Laboratório de testes e qualidade | Treinador | Não iniciado |
-| 24 | Auditor e consultor automático de agentes | Treinador | Não iniciado |
+| Item | Estado | Onde |
+|---|---|---|
+| Stack local ajustada e no ar (Postgres, n8n) | Concluído | RUNBOOK |
+| Versões (n8n 2.18.4, PG 18.3, Redis 8.6.2) | Concluído | RUNBOOK |
+| Inventário n8n (workflows, credenciais, community nodes) | Concluído | RUNBOOK |
+| Banco `gptm_intel` | Concluído (login testado) | RUNBOOK |
+| Node GPT Maker no n8n | Bloqueado — não instalado; aguarda autorização | DECISION_LOG |
+| Versão alvo do n8n | Aguardando aprovação (2.18.4 → 3.6.6?) | DECISION_LOG |
+| Leitura da conta GPT Maker | Bloqueado — token vazio | — |
+| PoC do analista IA | Bloqueado — depende do token | — |
+| Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
+| Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
+
+## Automações
+Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da aprovação do plano).
 
 ## Pendências do usuário
-- Criar `.env` na raiz com `GPTMAKER_API_TOKEN=` (modelo em `.env.example`).
-- Informar plataformas de anúncio usadas (automação 8).
-- Número de WhatsApp dedicado para o canal `GPTM | ALERTAS`.
-- Conta Google para o Google Sheets no n8n.
-- Domínio para o Cloudflare Tunnel (se houver).
-- Conta gratuita HubSpot para homologação (quando chegar a fase do Vendedor).
+- Preencher `GPTMAKER_API_TOKEN` no `.env` (o arquivo já existe, com as credenciais do banco).
+- Decidir: upgrade do n8n, instalação do node GPT Maker, subir o WAHA, push/merge do branch da stack.
+- Informar plataformas de anúncio (automação 8).
+- Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
-## Autorizações já concedidas (registradas no Grill)
-- Leituras `GET` na API do GPT Maker com o token do projeto.
-- Ajustes na stack `n8n-waha-local` (porta 5434, versão fixada após aprovação da versão, WAHA protegido) em branch daquele repositório.
-- Criação do banco `gptm_intel`.
-- PoC do GPT Maker como provedor de IA: 1 agente de teste + ~20 chamadas com dados fictícios.
-- Git neste repositório: branch, commit, push, validação e merge pelo agente.
+## Achados que merecem atenção
+- O `POSTGRES_USER` do `.env` da stack não corresponde ao superusuário real do cluster (volume criado com outro usuário); a credencial `Postgres account` do n8n do usuário pode estar com o usuário antigo.
+- O histórico do repositório `n8n-waha-local` (privado) contém as senhas antigas de Redis/Postgres em texto (commit `5d7021d`). Recomenda-se trocá-las.
+- O workflow `Agente de IA de Agendamento` está **ativo** no n8n e ligado ao WAHA.
 
 ## Próximo passo
-Iniciar a investigação (Fase 1): subir a stack local com os ajustes autorizados, confirmar versões, ler a conta GPT Maker (após `.env`), executar a PoC do analista e produzir o diagnóstico e o plano.
+Com o token: ler a conta GPT Maker (agentes, canais, webhooks, créditos, chats), executar a PoC do analista e seguir para diagnóstico e plano.

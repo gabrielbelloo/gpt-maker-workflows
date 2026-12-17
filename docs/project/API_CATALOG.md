@@ -7,7 +7,8 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 
 ## Node n8n oficial
 - Pacote `@gptmaker/n8n-nodes-gptmaker`, community node **verificado** pelo n8n, mantido pela Irrah Tech (doc).
-- Versão: 1.0.5 na página n8n.io; 1.0.4 no `package.json` do GitHub; npm não lido (403). **pend**: versão instalada no n8n local.
+- Versão: 1.0.5 na página n8n.io; 1.0.4 no `package.json` do GitHub; npm não lido (403).
+- **Não instalado** no n8n local 2.18.4 (teste, 2026-12-17). Compatibilidade com n8n 3.x não confirmada.
 - Sem node de gatilho (trigger): eventos chegam por nodes Webhook do próprio n8n (doc, pela listagem).
 - Versão mínima do n8n: não declarada (pend).
 

@@ -1,6 +1,6 @@
 # Matriz de integrações
 
-Estado em 2026-12-16. "Confirmado" só após teste registrado.
+Estado em 2026-12-17. "Confirmado" só após teste registrado.
 
 ## Serviços
 
@@ -8,13 +8,13 @@ Estado em 2026-12-16. "Confirmado" só após teste registrado.
 |---|---|---|---|
 | GPT Maker API v2 | Dados, IA (analistas), escritas aprovadas | Documentado; token não disponibilizado ao projeto | `.env` do usuário |
 | GPT Maker webhooks | Entrada de eventos | Documentado parcialmente | Túnel + autorização para configurar |
-| n8n (`n8n-waha-local`) | Orquestração | Existente, parado; n8n 2.18.4 (imagem local) | Ajustes autorizados |
-| Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | Verificado no n8n.io; instalação local não verificada | — |
-| PostgreSQL (`gptm_intel`) | Persistência | A criar | Stack no ar |
+| n8n (`n8n-waha-local`) | Orquestração | No ar em 127.0.0.1:5678; n8n 2.18.4 fixado; estável atual é 3.6.6 | Decisão de upgrade |
+| Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | **Não instalado** no n8n local (confirmado 2026-12-17) | Autorização para instalar |
+| PostgreSQL (`gptm_intel`) | Persistência | Criado e testado (PG 18.3, 127.0.0.1:5434) | — |
 | Cloudflare Tunnel | URL pública | A configurar | Domínio (opcional) |
 | Google Sheets | Filas, aprovações, relatórios | A configurar | Conta Google do usuário |
 | WhatsApp via canal GPT Maker | Alertas internos | A criar (`GPTM \| ALERTAS`) | Número dedicado; autorização |
-| WAHA | Alternativa de alertas | Existente, sem API key | Ajuste autorizado |
+| WAHA | Alternativa de alertas | API key e senhas configuradas; container parado | Decisão de subir; credencial n8n a atualizar |
 | HubSpot (gratuito) | Adaptador de referência de CRM | Não criado | Conta do usuário |
 | Stripe | Assinaturas (churn/conversão) | Sem acesso — fora da v1 | Acesso futuro |
 | Plataformas de anúncio | Origem (8) | Não informadas — fora da v1 | Informação do usuário |
