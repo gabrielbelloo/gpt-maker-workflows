@@ -1,0 +1,32 @@
+# Catálogo de webhooks do GPT Maker
+
+Fonte das chaves de evento: `GET/PUT /v2/agent/{agentId}/webhooks` em <https://developer.gptmaker.ai/> (doc, 2026-12-16).
+Fonte dos campos: exemplos fornecidos pelo usuário no prompt mestre — **referência inicial, não schema definitivo**.
+A documentação **não** descreve payload, método HTTP, assinatura, retry, timeout nem ordem de entrega.
+Nenhum evento foi confirmado por amostra real ainda.
+
+## Eventos
+
+| Evento (prompt) | Chave documentada | Campos de referência (prompt) | Status | Automações |
+|---|---|---|---|---|
+| Nova mensagem | `onNewMessage` | `date`, `images`, `role`, `fromAd`, `documents`, `contactName`, `channel`, `messageId`, `contextId`, `videos`, `message`, `assistantId`, `referral`, `audios`, `contactPhone` | pend (amostras) | 1, 7, 8, 15, 16, 18, 21 |
+| Não souber responder | `onLackKnowLedge` | `assistantId`, `question`, `channel`, `contextId` | pend | 9 |
+| Primeiro atendimento | `onFirstInteraction` | `agentId`, `interactionId`, `protocol`, `name`, `recipient`, `channel`, `contextId`, `channelId` | pend | 8, 15, 18 |
+| Iniciar atendimento | `onStartInteraction` | mesmos do primeiro atendimento | pend | 18 |
+| Humano assumiu | **não encontrada na lista documentada** | `agentId`, `interactionId`, `protocol`, `usernameAccount`, `name`, `recipient`, `channel`, `contextId`, `channelId` | pend — investigar como esse evento é configurado | 18 |
+| Agente transferiu para humano | `onTransfer` | `summary`, `agentId`, `name`, `recipient`, `channel`, `contextId`, `channelId` (sem `interactionId` no exemplo) | pend | 4, 18 |
+| Finalizar atendimento | `onFinishInteraction` | `agentTransferAt`, `interactionId`, `agentId`, `humanEmail`, `observation`, `channel`, `humanParticipated`, `contextId`, `humanName`, `protocol`, `transferAt`, `startAt`, `finishAt`, `humanId`, `name`, `recipient`, `categorizedBy`, `category`, `workspaceId` | pend | 4, 18, 21 |
+
+Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCancelEvent` (agendamentos).
+
+## Questões técnicas abertas (Fase 1)
+- `assistantId` (mensagens, falta de conhecimento) × `agentId` (atendimentos): mesmo identificador? (hipótese: sim)
+- `contextId` × `chatId`: o schema de Interaction sugere equivalência (doc parcial).
+- Só `onFinishInteraction` traz `workspaceId` no exemplo: como associar os demais ao workspace? (hipótese: pelo agente cadastrado)
+- Chave de idempotência por evento: `messageId` (mensagem), `interactionId` + tipo (atendimento); `onTransfer` e `onLackKnowLedge` sem ID próprio no exemplo.
+- Formato e fuso de `date`, `startAt`, `finishAt`, `transferAt`.
+- Anexos (`images`, `audios`, `documents`, `videos`): URLs públicas? expiram?
+- Entrega: retry? duplicatas? ordem?
+- Webhooks já configurados nos agentes do piloto apontam para outro sistema? (uma URL por evento)
+
+Use a skill `webhook-contract-validation` para fechar cada item.
