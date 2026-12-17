@@ -23,10 +23,10 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-017 | 2026-12-17 | Portas da stack só em 127.0.0.1; Postgres no host em 5434 | Autorização R2-Q3 | Agente (dentro da autorização) |
 | D-018 | 2026-12-17 | WAHA exige API key (hash sha512) e senhas; WAHA e Redis ficam parados | Autorização R2-Q3; workflow ativo do usuário pode responder no WhatsApp se o WAHA subir | Agente |
 | D-019 | 2026-12-17 | Papel `gptm_intel` sem privilégios elevados, dono do banco `gptm_intel` | Menor privilégio | Agente (dentro da autorização R2-Q4) |
+| D-020 | 2026-12-17 | Instalar `@gptmaker/n8n-nodes-gptmaker@1.0.5` no n8n local (manual, versão exata, `--ignore-scripts`) | Node verificado; usuário autorizou | Usuário |
 
 ## Decisões aguardando o usuário
 - Atualizar o n8n de 2.18.4 para 3.6.6 (estável) antes da Fase 2? Exige migração 2.x→3.0 e backup; possíveis quebras nos workflows existentes do usuário (nodes removidos, `$env` bloqueado por padrão).
-- Instalar o node verificado `@gptmaker/n8n-nodes-gptmaker` no n8n local.
 - Subir o WAHA (pode reativar sessão de WhatsApp e o workflow ativo de agendamento).
 - Enviar ao GitHub e mesclar o branch `chore/gptm-local-hardening` do repositório `n8n-waha-local`.
 

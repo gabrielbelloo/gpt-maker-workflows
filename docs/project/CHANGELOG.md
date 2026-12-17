@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-17 — node GPT Maker
+- `@gptmaker/n8n-nodes-gptmaker@1.0.5` instalado no n8n local 2.18.4; carregamento e 42 operações confirmados; lacunas (start-conversation, mensagens do atendimento) registradas no API_CATALOG.
+
 ## 2026-12-17 — Fase 1 (investigação), parte 1
 - Repositório `n8n-waha-local`, branch local `chore/gptm-local-hardening`: alteração pendente do dono commitada como estava; `.gitignore`/`.env.example`; portas em 127.0.0.1, Postgres em 5434; imagens fixadas nas versões locais; WAHA com API key e senhas.
 - Stack: Postgres e n8n no ar; WAHA e Redis parados.

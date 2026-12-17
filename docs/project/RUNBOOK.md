@@ -37,15 +37,26 @@ Há um workflow **ativo** no n8n (`Agente de IA de Agendamento`, gatilho webhook
 - Superusuário do cluster: o papel criado na inicialização original do volume. **O `POSTGRES_USER` atual do `.env` da stack não existe no cluster** (o volume foi criado com outro usuário). Administração feita via socket local dentro do container.
 
 ### Inventário do n8n (testado via CLI, sem subir o servidor)
-- Versão 2.18.4. Community nodes instalados: `n8n-nodes-waha@2024.11.5`. **O node `@gptmaker/n8n-nodes-gptmaker` não está instalado.**
+- Versão 2.18.4. Community nodes instalados: `n8n-nodes-waha@2024.11.5` e, desde 2026-12-17, `@gptmaker/n8n-nodes-gptmaker@1.0.5`.
 - Workflows: `Agente de IA de Agendamento` (ativo, webhook), `ERROR - Agente de IA de Agendamento`, `My Sub-Workflow 1`, `AI SDR whatsapp` (2 cópias, inativos). Nenhum é do projeto GPTM.
 - Credenciais (nome | tipo): Google Calendar (googleCalendarOAuth2Api), Google Gemini (googlePalmApi), Postgres (postgres), WAHA (wahaApi), Supabase (supabaseApi), Redis (redis). Nenhuma de GPT Maker ou Google Sheets.
 - Comandos usados: `docker compose run --rm --no-deps --entrypoint "" n8n sh -c 'n8n export:workflow --all --output=/tmp/w.json'` e `export:credentials --all` **sem** `--decrypted`, lendo só id/nome/tipo.
 
+### Instalar/atualizar o node GPT Maker (testado em 2026-12-17)
+Instalação manual documentada pelo n8n, com versão exata e sem scripts:
+```powershell
+docker compose -f ..\n8n-waha-local\docker-compose.yml exec -u node n8n sh -c "cd /home/node/.n8n/nodes && npm install --save-exact --ignore-scripts @gptmaker/n8n-nodes-gptmaker@1.0.5"
+```
+```powershell
+docker compose -f ..\n8n-waha-local\docker-compose.yml restart n8n
+```
+Conferir no log: `Loaded all credentials and nodes from @gptmaker/n8n-nodes-gptmaker`. Backup do `package.json` anterior em `/tmp/nodes-package.json.bak` dentro do container (some ao recriar o container).
+Observação: por ter sido instalado manualmente, o pacote pode não aparecer na tela "Community nodes" do n8n (não verificado na interface).
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
-| Instalar node GPT Maker no n8n | Aguardando autorização |
+| Instalar node GPT Maker no n8n | **Testado** (ver abaixo) |
 | Atualizar n8n para 3.x | Aguardando decisão (ver DECISION_LOG) |
 | Cloudflare Tunnel | Pendente (`cloudflared` não instalado) |
 | Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | Pendente |
