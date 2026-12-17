@@ -8,7 +8,13 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 ## Node n8n oficial
 - Pacote `@gptmaker/n8n-nodes-gptmaker`, community node **verificado** pelo n8n, mantido pela Irrah Tech (doc).
 - Versão: 1.0.5 na página n8n.io; 1.0.4 no `package.json` do GitHub; npm não lido (403).
-- **Não instalado** no n8n local 2.18.4 (teste, 2026-12-17). Compatibilidade com n8n 3.x não confirmada.
+- **Instalado** no n8n local 2.18.4 em 2026-12-17: versão 1.0.5 (npm, integridade `sha512-klk/qDph…`), sem scripts de instalação; carregado sem erros (teste). Compatibilidade com n8n 3.x não confirmada.
+- Operações confirmadas na versão instalada (teste, lidas da descrição do node):
+  - `agent`: activate, addMessage, conversation, create, delete, getById, getCreditsSpent, getAll, getSettings, getWebhooks, inactivate, update, updateSettings, updateWebhooks
+  - `channel`: create, createInWorkspace, delete, getConfig, getAllByWorkspace, update, updateConfig
+  - `chat`: deleteChat, deleteMessage, deleteMessages, editMessage, endHumanSupport, getAll, getMessages, sendMessage, takeOverSupport
+  - `intention`: list, create, update, delete · `interaction`: getAllByWorkspace, delete · `training`: create, getAll, update, delete · `workspace`: getAll, getCredits
+- **Lacunas do node** em relação à API documentada (usar HTTP Request com a mesma credencial): `POST /v2/channel/{channelId}/start-conversation` (alertas internos) e `GET /v2/interaction/{interactionId}/messages` (automação 4).
 - Sem node de gatilho (trigger): eventos chegam por nodes Webhook do próprio n8n (doc, pela listagem).
 - Versão mínima do n8n: não declarada (pend).
 

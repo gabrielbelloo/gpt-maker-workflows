@@ -26,7 +26,7 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | Versões (n8n 2.18.4, PG 18.3, Redis 8.6.2) | Concluído | RUNBOOK |
 | Inventário n8n (workflows, credenciais, community nodes) | Concluído | RUNBOOK |
 | Banco `gptm_intel` | Concluído (login testado) | RUNBOOK |
-| Node GPT Maker no n8n | Bloqueado — não instalado; aguarda autorização | DECISION_LOG |
+| Node GPT Maker no n8n | Concluído — 1.0.5 instalado e carregado; 42 operações confirmadas | API_CATALOG |
 | Versão alvo do n8n | Aguardando aprovação (2.18.4 → 3.6.6?) | DECISION_LOG |
 | Leitura da conta GPT Maker | Bloqueado — token vazio | — |
 | PoC do analista IA | Bloqueado — depende do token | — |
@@ -38,7 +38,7 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 
 ## Pendências do usuário
 - Preencher `GPTMAKER_API_TOKEN` no `.env` (o arquivo já existe, com as credenciais do banco).
-- Decidir: upgrade do n8n, instalação do node GPT Maker, subir o WAHA, push/merge do branch da stack.
+- Decidir: upgrade do n8n, subir o WAHA, push/merge do branch da stack.
 - Informar plataformas de anúncio (automação 8).
 - Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 

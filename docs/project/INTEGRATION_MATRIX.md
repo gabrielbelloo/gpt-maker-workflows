@@ -9,7 +9,7 @@ Estado em 2026-12-17. "Confirmado" só após teste registrado.
 | GPT Maker API v2 | Dados, IA (analistas), escritas aprovadas | Documentado; token não disponibilizado ao projeto | `.env` do usuário |
 | GPT Maker webhooks | Entrada de eventos | Documentado parcialmente | Túnel + autorização para configurar |
 | n8n (`n8n-waha-local`) | Orquestração | No ar em 127.0.0.1:5678; n8n 2.18.4 fixado; estável atual é 3.6.6 | Decisão de upgrade |
-| Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | **Não instalado** no n8n local (confirmado 2026-12-17) | Autorização para instalar |
+| Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | Instalado 1.0.5, 42 operações confirmadas; faltam start-conversation e mensagens do atendimento | Credencial com o token |
 | PostgreSQL (`gptm_intel`) | Persistência | Criado e testado (PG 18.3, 127.0.0.1:5434) | — |
 | Cloudflare Tunnel | URL pública | A configurar | Domínio (opcional) |
 | Google Sheets | Filas, aprovações, relatórios | A configurar | Conta Google do usuário |
