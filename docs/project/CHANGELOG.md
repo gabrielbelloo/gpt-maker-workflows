@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 — n8n 3.6.6 e WAHA
+- Backup completo dos volumes da stack; n8n atualizado de 2.18.4 para 3.6.6 após ensaio numa cópia; community nodes carregando com `N8N_UNVERIFIED_PACKAGES_ENABLED=true`.
+- WAHA no ar, fixado em 2026.9.2, protegido por chave e senha; credencial `WAHA account` do n8n atualizada.
+- Branch `chore/gptm-local-hardening` enviado e mesclado na `main` do `n8n-waha-local`.
+
 ## 2026-12-17 — node GPT Maker
 - `@gptmaker/n8n-nodes-gptmaker@1.0.5` instalado no n8n local 2.18.4; carregamento e 42 operações confirmados; lacunas (start-conversation, mensagens do atendimento) registradas no API_CATALOG.
 

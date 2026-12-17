@@ -24,11 +24,13 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-018 | 2026-12-17 | WAHA exige API key (hash sha512) e senhas; WAHA e Redis ficam parados | Autorização R2-Q3; workflow ativo do usuário pode responder no WhatsApp se o WAHA subir | Agente |
 | D-019 | 2026-12-17 | Papel `gptm_intel` sem privilégios elevados, dono do banco `gptm_intel` | Menor privilégio | Agente (dentro da autorização R2-Q4) |
 | D-020 | 2026-12-17 | Instalar `@gptmaker/n8n-nodes-gptmaker@1.0.5` no n8n local (manual, versão exata, `--ignore-scripts`) | Node verificado; usuário autorizou | Usuário |
+| D-021 | 2026-12-17 | Atualizar o n8n para 3.6.6, após backup e ensaio numa cópia do volume | Usuário autorizou; versão estável atual | Usuário |
+| D-022 | 2026-12-17 | `N8N_UNVERIFIED_PACKAGES_ENABLED=true` | Preservar o `n8n-nodes-waha` do usuário, que deixaria de carregar no 3.x | Agente |
+| D-023 | 2026-12-17 | Subir o WAHA (fixado em 2026.9.2) e atualizar a credencial `WAHA account` no n8n | Usuário autorizou; credencial precisa da nova chave | Usuário |
+| D-024 | 2026-12-17 | Enviar e mesclar `chore/gptm-local-hardening` na `main` do `n8n-waha-local` | Usuário autorizou | Usuário |
 
 ## Decisões aguardando o usuário
-- Atualizar o n8n de 2.18.4 para 3.6.6 (estável) antes da Fase 2? Exige migração 2.x→3.0 e backup; possíveis quebras nos workflows existentes do usuário (nodes removidos, `$env` bloqueado por padrão).
-- Subir o WAHA (pode reativar sessão de WhatsApp e o workflow ativo de agendamento).
-- Enviar ao GitHub e mesclar o branch `chore/gptm-local-hardening` do repositório `n8n-waha-local`.
+_Nenhuma no momento._
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

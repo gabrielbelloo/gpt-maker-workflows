@@ -8,7 +8,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 ## Node n8n oficial
 - Pacote `@gptmaker/n8n-nodes-gptmaker`, community node **verificado** pelo n8n, mantido pela Irrah Tech (doc).
 - Versão: 1.0.5 na página n8n.io; 1.0.4 no `package.json` do GitHub; npm não lido (403).
-- **Instalado** no n8n local 2.18.4 em 2026-12-17: versão 1.0.5 (npm, integridade `sha512-klk/qDph…`), sem scripts de instalação; carregado sem erros (teste). Compatibilidade com n8n 3.x não confirmada.
+- **Instalado** no n8n local 2.18.4 em 2026-12-17: versão 1.0.5 (npm, integridade `sha512-klk/qDph…`), sem scripts de instalação; carregado sem erros (teste). Carrega também no n8n 3.6.6 (teste, 2026-12-17); operações não exercitadas ainda.
 - Operações confirmadas na versão instalada (teste, lidas da descrição do node):
   - `agent`: activate, addMessage, conversation, create, delete, getById, getCreditsSpent, getAll, getSettings, getWebhooks, inactivate, update, updateSettings, updateWebhooks
   - `channel`: create, createInWorkspace, delete, getConfig, getAllByWorkspace, update, updateConfig
