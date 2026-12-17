@@ -1,26 +1,55 @@
 # Runbook
 
-Status: **PENDENTE DE INVESTIGAÇÃO** — procedimentos operacionais serão escritos à medida que forem testados.
+Status: procedimentos marcados **testado** foram executados em 2026-12-17; os demais seguem `PENDENTE DE INVESTIGAÇÃO`.
 
-## Ambiente local (fatos levantados em 2026-12-16)
-- Stack: repositório `../n8n-waha-local` (`docker-compose.yml`): serviços `n8n` (imagem local `n8nio/n8n:latest` = 2.18.4), `postgres` (`postgres:latest`), `redis`, `waha` (`devlikeapro/waha:latest`).
-- Estado: containers parados há ~8 semanas.
-- Observações:
-  - n8n usa SQLite no volume (sem variáveis `DB_TYPE`/`DB_POSTGRESDB_*`); Redis não é usado pelo n8n.
-  - Postgres da stack publica 5432, em conflito com o container `ic-pg` de outro projeto → mudar para 5434 (autorizado).
-  - WAHA sem API key e com dashboard sem senha; portas em `0.0.0.0` → proteger (autorizado).
-  - `.env` daquele repositório não está no `.gitignore` (não versionado hoje).
-- Docker 29.9.3, Node 24.14.0 e Python 3.14.3 disponíveis na máquina.
+## Ambiente local
 
-## Procedimentos
+Stack no repositório `../n8n-waha-local` (privado), branch `chore/gptm-local-hardening` (não enviado ao GitHub, não mesclado).
+
+| Serviço | Imagem fixada | Porta no host | Estado em 2026-12-17 |
+|---|---|---|---|
+| n8n | `n8nio/n8n:2.18.4` | `127.0.0.1:5678` | No ar; `/healthz` 200; SQLite interno (sem `DB_TYPE`) |
+| postgres | `postgres:18.3` | `127.0.0.1:5434` | No ar |
+| redis | `redis:8.6.2` | `127.0.0.1:6379` | Parado (n8n não usa) |
+| waha | `devlikeapro/waha:latest` (não fixado) | `127.0.0.1:3000` | Parado de propósito (ver abaixo) |
+
+As tags fixadas foram criadas localmente (`docker tag`) a partir das imagens já baixadas: nenhuma versão mudou.
+
+### Subir / parar (testado)
+```powershell
+docker compose -f ..\n8n-waha-local\docker-compose.yml up -d postgres n8n
+```
+```powershell
+docker compose -f ..\n8n-waha-local\docker-compose.yml stop
+```
+
+### Por que o WAHA fica parado
+Há um workflow **ativo** no n8n (`Agente de IA de Agendamento`, gatilho webhook) e o WAHA envia mensagens recebidas ao n8n. Subir o WAHA pode reconectar uma sessão de WhatsApp e acionar respostas reais. Só subir com decisão do usuário.
+
+### WAHA protegido (configurado, não testado)
+- `WAHA_API_KEY=sha512:<hash>`, usuário/senha do dashboard e do Swagger vêm do `.env` da stack.
+- Clientes enviam a chave em texto no header `X-Api-Key` (variável `WAHA_API_KEY_PLAIN_FOR_CLIENTS` no `.env` da stack).
+- A credencial `WAHA account` do n8n precisa ser atualizada com essa chave antes de usar o WAHA.
+
+### Banco do projeto (testado)
+- Banco `gptm_intel`, dono `gptm_intel` (sem superusuário, sem `CREATEDB`/`CREATEROLE`), `CONNECT` revogado de `PUBLIC`.
+- Credenciais em `.env` deste repositório (`GPTM_DB_*`). Login TCP com senha (scram) confirmado; porta 5434 acessível do host.
+- Superusuário do cluster: o papel criado na inicialização original do volume. **O `POSTGRES_USER` atual do `.env` da stack não existe no cluster** (o volume foi criado com outro usuário). Administração feita via socket local dentro do container.
+
+### Inventário do n8n (testado via CLI, sem subir o servidor)
+- Versão 2.18.4. Community nodes instalados: `n8n-nodes-waha@2024.11.5`. **O node `@gptmaker/n8n-nodes-gptmaker` não está instalado.**
+- Workflows: `Agente de IA de Agendamento` (ativo, webhook), `ERROR - Agente de IA de Agendamento`, `My Sub-Workflow 1`, `AI SDR whatsapp` (2 cópias, inativos). Nenhum é do projeto GPTM.
+- Credenciais (nome | tipo): Google Calendar (googleCalendarOAuth2Api), Google Gemini (googlePalmApi), Postgres (postgres), WAHA (wahaApi), Supabase (supabaseApi), Redis (redis). Nenhuma de GPT Maker ou Google Sheets.
+- Comandos usados: `docker compose run --rm --no-deps --entrypoint "" n8n sh -c 'n8n export:workflow --all --output=/tmp/w.json'` e `export:credentials --all` **sem** `--decrypted`, lendo só id/nome/tipo.
+
+## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
-| Subir a stack local | Pendente (após ajustes) |
-| Criar banco `gptm_intel` e usuário | Pendente |
-| Aplicar migrações | Pendente |
-| Configurar Cloudflare Tunnel | Pendente |
-| Importar/exportar workflows | Pendente |
-| Configurar credenciais no n8n (GPT Maker, Google, WAHA) | Pendente |
+| Instalar node GPT Maker no n8n | Aguardando autorização |
+| Atualizar n8n para 3.x | Aguardando decisão (ver DECISION_LOG) |
+| Cloudflare Tunnel | Pendente (`cloudflared` não instalado) |
+| Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | Pendente |
+| Migrações em `db/migrations/` | Pendente (Fase 2) |
 | Backup e restauração | Pendente |
 | Reprocessar eventos com falha | Pendente |
 | Rollback de workflow | Pendente |

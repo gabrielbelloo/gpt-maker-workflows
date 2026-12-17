@@ -19,6 +19,16 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-013 | 2026-12-16 | Docs pt-BR; código em inglês `snake_case`; padrão `GPTM \| MODULO \| AUTOMACAO \| FUNCAO` | Convenção | Usuário |
 | D-014 | 2026-12-16 | Agente faz commit, push, validação e merge das próprias branches neste repo | Autorização do usuário | Usuário |
 | D-015 | 2026-12-16 | Subagentes limitados a dois (pesquisa de docs e revisão de workflow), ambos somente leitura | Evitar arquivos sem valor; prompt 4.6 | Agente |
+| D-016 | 2026-12-17 | Fixar imagens nas versões já presentes (n8n 2.18.4, Postgres 18.3, Redis 8.6.2), sem upgrade | Autorização R2-Q3; fixar sem mudar comportamento; upgrade do n8n é decisão separada | Agente (dentro da autorização) |
+| D-017 | 2026-12-17 | Portas da stack só em 127.0.0.1; Postgres no host em 5434 | Autorização R2-Q3 | Agente (dentro da autorização) |
+| D-018 | 2026-12-17 | WAHA exige API key (hash sha512) e senhas; WAHA e Redis ficam parados | Autorização R2-Q3; workflow ativo do usuário pode responder no WhatsApp se o WAHA subir | Agente |
+| D-019 | 2026-12-17 | Papel `gptm_intel` sem privilégios elevados, dono do banco `gptm_intel` | Menor privilégio | Agente (dentro da autorização R2-Q4) |
+
+## Decisões aguardando o usuário
+- Atualizar o n8n de 2.18.4 para 3.6.6 (estável) antes da Fase 2? Exige migração 2.x→3.0 e backup; possíveis quebras nos workflows existentes do usuário (nodes removidos, `$env` bloqueado por padrão).
+- Instalar o node verificado `@gptmaker/n8n-nodes-gptmaker` no n8n local.
+- Subir o WAHA (pode reativar sessão de WhatsApp e o workflow ativo de agendamento).
+- Enviar ao GitHub e mesclar o branch `chore/gptm-local-hardening` do repositório `n8n-waha-local`.
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

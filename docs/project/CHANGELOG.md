@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-17 — Fase 1 (investigação), parte 1
+- Repositório `n8n-waha-local`, branch local `chore/gptm-local-hardening`: alteração pendente do dono commitada como estava; `.gitignore`/`.env.example`; portas em 127.0.0.1, Postgres em 5434; imagens fixadas nas versões locais; WAHA com API key e senhas.
+- Stack: Postgres e n8n no ar; WAHA e Redis parados.
+- Banco `gptm_intel` e papel `gptm_intel` criados; credenciais em `.env` (ignorado).
+- Inventário do n8n (versão, community nodes, workflows, credenciais) registrado no RUNBOOK.
+- Pesquisa: n8n estável 3.6.6; variáveis de segurança do WAHA.
+
 ## 2026-12-16
 - Skills de terceiros `grill-me` e `grilling` (mattpocock/skills, commit `0cf239c`) instaladas em `.claude/skills/`, com origem em `VENDORED.md`.
 - Entrevista Grill Me (4 rodadas) concluída e confirmada pelo usuário.
