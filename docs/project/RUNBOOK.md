@@ -4,16 +4,16 @@ Status: procedimentos marcados **testado** foram executados em 2026-12-17; os de
 
 ## Ambiente local
 
-Stack no repositório `../n8n-waha-local` (privado), branch `chore/gptm-local-hardening` (não enviado ao GitHub, não mesclado).
+Stack no repositório `../n8n-waha-local` (privado). Ajustes do projeto mesclados na `main` daquele repositório em 2026-12-17.
 
 | Serviço | Imagem fixada | Porta no host | Estado em 2026-12-17 |
 |---|---|---|---|
-| n8n | `n8nio/n8n:2.18.4` | `127.0.0.1:5678` | No ar; `/healthz` 200; SQLite interno (sem `DB_TYPE`) |
+| n8n | `n8nio/n8n:3.6.6` | `127.0.0.1:5678` | No ar; `/healthz` 200; SQLite interno (sem `DB_TYPE`) |
 | postgres | `postgres:18.3` | `127.0.0.1:5434` | No ar |
 | redis | `redis:8.6.2` | `127.0.0.1:6379` | Parado (n8n não usa) |
-| waha | `devlikeapro/waha:latest` (não fixado) | `127.0.0.1:3000` | Parado de propósito (ver abaixo) |
+| waha | `devlikeapro/waha:2026.9.2` (CORE, engine GOWS) | `127.0.0.1:3000` | No ar; sessão `default` **FAILED, sem conta conectada** |
 
-As tags fixadas foram criadas localmente (`docker tag`) a partir das imagens já baixadas: nenhuma versão mudou.
+Postgres, Redis e WAHA: tags criadas localmente (`docker tag`) a partir das imagens já baixadas. n8n: atualizado de 2.18.4 para 3.6.6 (ver abaixo).
 
 ### Subir / parar (testado)
 ```powershell
@@ -23,13 +23,15 @@ docker compose -f ..\n8n-waha-local\docker-compose.yml up -d postgres n8n
 docker compose -f ..\n8n-waha-local\docker-compose.yml stop
 ```
 
-### Por que o WAHA fica parado
-Há um workflow **ativo** no n8n (`Agente de IA de Agendamento`, gatilho webhook) e o WAHA envia mensagens recebidas ao n8n. Subir o WAHA pode reconectar uma sessão de WhatsApp e acionar respostas reais. Só subir com decisão do usuário.
+### WAHA (subido em 2026-12-17 por decisão do usuário)
+- A sessão de WhatsApp `default` está **FAILED, sem conta conectada**: nenhuma mensagem é recebida nem enviada. Para usar o WAHA é preciso reconectar lendo o QR code no dashboard (ação do usuário).
+- Há um workflow **ativo** no n8n (`Agente de IA de Agendamento`, webhook `/webhook/webhook`) ligado ao WAHA. O WAHA envia eventos para `/webhook-test/waha`, que só responde com o editor escutando. Ao reconectar uma conta, revisar essa ligação.
 
-### WAHA protegido (configurado, não testado)
+### WAHA protegido (testado)
+- Sem chave: HTTP 401; com chave (`X-Api-Key`): 200; dashboard sem login: 401.
+- A credencial `WAHA account` do n8n foi atualizada com a nova chave e o n8n alcança `http://waha:3000` com ela (testado).
 - `WAHA_API_KEY=sha512:<hash>`, usuário/senha do dashboard e do Swagger vêm do `.env` da stack.
 - Clientes enviam a chave em texto no header `X-Api-Key` (variável `WAHA_API_KEY_PLAIN_FOR_CLIENTS` no `.env` da stack).
-- A credencial `WAHA account` do n8n precisa ser atualizada com essa chave antes de usar o WAHA.
 
 ### Banco do projeto (testado)
 - Banco `gptm_intel`, dono `gptm_intel` (sem superusuário, sem `CREATEDB`/`CREATEROLE`), `CONNECT` revogado de `PUBLIC`.
@@ -37,7 +39,7 @@ Há um workflow **ativo** no n8n (`Agente de IA de Agendamento`, gatilho webhook
 - Superusuário do cluster: o papel criado na inicialização original do volume. **O `POSTGRES_USER` atual do `.env` da stack não existe no cluster** (o volume foi criado com outro usuário). Administração feita via socket local dentro do container.
 
 ### Inventário do n8n (testado via CLI, sem subir o servidor)
-- Versão 2.18.4. Community nodes instalados: `n8n-nodes-waha@2024.11.5` e, desde 2026-12-17, `@gptmaker/n8n-nodes-gptmaker@1.0.5`.
+- Versão 3.6.6 (desde 2026-12-17; inventário feito na 2.18.4). Community nodes instalados: `n8n-nodes-waha@2024.11.5` e, desde 2026-12-17, `@gptmaker/n8n-nodes-gptmaker@1.0.5`.
 - Workflows: `Agente de IA de Agendamento` (ativo, webhook), `ERROR - Agente de IA de Agendamento`, `My Sub-Workflow 1`, `AI SDR whatsapp` (2 cópias, inativos). Nenhum é do projeto GPTM.
 - Credenciais (nome | tipo): Google Calendar (googleCalendarOAuth2Api), Google Gemini (googlePalmApi), Postgres (postgres), WAHA (wahaApi), Supabase (supabaseApi), Redis (redis). Nenhuma de GPT Maker ou Google Sheets.
 - Comandos usados: `docker compose run --rm --no-deps --entrypoint "" n8n sh -c 'n8n export:workflow --all --output=/tmp/w.json'` e `export:credentials --all` **sem** `--decrypted`, lendo só id/nome/tipo.
@@ -53,11 +55,21 @@ docker compose -f ..\n8n-waha-local\docker-compose.yml restart n8n
 Conferir no log: `Loaded all credentials and nodes from @gptmaker/n8n-nodes-gptmaker`. Backup do `package.json` anterior em `/tmp/nodes-package.json.bak` dentro do container (some ao recriar o container).
 Observação: por ter sido instalado manualmente, o pacote pode não aparecer na tela "Community nodes" do n8n (não verificado na interface).
 
+### Atualização do n8n 2.18.4 → 3.6.6 (testado em 2026-12-17)
+1. Backup com o n8n parado, em `C:\Users\gabriel\Documents\GitHub\n8n-waha-local-backups\2026-12-17-pre-n8n3\` (fora dos repositórios): `n8n_data.tgz` (SQLite + chave de criptografia), `pgdata.tgz`, `pg_dumpall.sql.gz`, `waha_sessions.tgz`, `waha_media.tgz`. **Contém segredos — não versionar nem compartilhar.**
+2. Varredura dos workflows: nenhum node removido no 3.0, nenhum `$env`, nenhum `$getPairedItem`. Os dois `AI SDR whatsapp` (inativos) usam AI Agent v1.6 — o guia do 3.0 diz que o "AI Agent v1" foi removido: **verificar esses dois antes de usá-los**.
+3. Ensaio: 3.6.6 sobre uma cópia do volume (`gptm_n8n_upgrade_test`): migrações concluídas, `n8n-nodes-waha` e `@gptmaker/n8n-nodes-gptmaker` carregados, workflow ativo continua ativo. Volume de teste removido depois.
+4. Na stack: imagem `n8nio/n8n:3.6.6` e `N8N_UNVERIFIED_PACKAGES_ENABLED: true` (o 3.0 deixou de carregar pacotes não verificados por padrão).
+
+**Rollback:** trocar a imagem de volta **não** desfaz as migrações do banco. Para voltar à 2.18.4, parar o n8n e restaurar `n8n_data.tgz` no volume `n8n-waha-local_n8n_data`.
+
+Aviso não resolvido: o modo interno do task runner está obsoleto e o runner Python interno não sobe (sem Python na imagem). Não afeta Code nodes em JavaScript.
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
 | Instalar node GPT Maker no n8n | **Testado** (ver abaixo) |
-| Atualizar n8n para 3.x | Aguardando decisão (ver DECISION_LOG) |
+| Atualizar n8n para 3.x | **Testado** (ver abaixo) |
 | Cloudflare Tunnel | Pendente (`cloudflared` não instalado) |
 | Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | Pendente |
 | Migrações em `db/migrations/` | Pendente (Fase 2) |
