@@ -1,0 +1,38 @@
+# Matriz de integrações
+
+Estado em 2026-12-16. "Confirmado" só após teste registrado.
+
+## Serviços
+
+| Serviço | Papel | Estado | Dependência |
+|---|---|---|---|
+| GPT Maker API v2 | Dados, IA (analistas), escritas aprovadas | Documentado; token não disponibilizado ao projeto | `.env` do usuário |
+| GPT Maker webhooks | Entrada de eventos | Documentado parcialmente | Túnel + autorização para configurar |
+| n8n (`n8n-waha-local`) | Orquestração | Existente, parado; n8n 2.18.4 (imagem local) | Ajustes autorizados |
+| Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | Verificado no n8n.io; instalação local não verificada | — |
+| PostgreSQL (`gptm_intel`) | Persistência | A criar | Stack no ar |
+| Cloudflare Tunnel | URL pública | A configurar | Domínio (opcional) |
+| Google Sheets | Filas, aprovações, relatórios | A configurar | Conta Google do usuário |
+| WhatsApp via canal GPT Maker | Alertas internos | A criar (`GPTM \| ALERTAS`) | Número dedicado; autorização |
+| WAHA | Alternativa de alertas | Existente, sem API key | Ajuste autorizado |
+| HubSpot (gratuito) | Adaptador de referência de CRM | Não criado | Conta do usuário |
+| Stripe | Assinaturas (churn/conversão) | Sem acesso — fora da v1 | Acesso futuro |
+| Plataformas de anúncio | Origem (8) | Não informadas — fora da v1 | Informação do usuário |
+
+## Automação × fontes
+
+| Nº | Webhooks | API GPT Maker | Analista IA | Sheets | WhatsApp | CRM |
+|---|---|---|---|---|---|---|
+| 1 | onNewMessage | mensagens | sim | sim | sim | registro canônico |
+| 2 | — | chats, mensagens, send-message | sim | sim (aprovação) | — | registro canônico |
+| 15 | onNewMessage, onFirstInteraction | chats | só casos ambíguos | sim (revisão) | — | registro canônico |
+| 16 | onNewMessage | mensagens | sim | sim (sugestões) | — | canônico + adaptador |
+| 4 | onFinishInteraction, onTransfer | atendimentos, mensagens | sim | sim | sim | — |
+| 7 | onNewMessage | chats, mensagens | sim | sim | — | — |
+| 8 | onNewMessage, onFirstInteraction | chats | não | sim | — | status ganho/perdido |
+| 14 | — | créditos | não | sim | sim (anomalia) | — |
+| 18 | atendimento (início, transferência, humano, fim) | atendimentos | não | sim | sim | — |
+| 21 | onNewMessage, onFinishInteraction | mensagens | sim | sim | sim | — |
+| 9 | onLackKnowLedge | treinamentos, POST treinamento | sim | sim (aprovação) | — | — |
+| 10 | — | conversa, treinamentos | sim (avaliação) | sim | — | — |
+| 24 | — | agentes, settings, intenções, treinamentos | sim | sim | — | — |
