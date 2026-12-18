@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 — incremento 2.2 (início)
+- Comando da tarefa agendada do backup no RUNBOOK (usuário cria depois).
+- Levantamento do n8n 3.6.6 para credenciais e cliente da API registrado no status.
+
 ## 2026-12-18 — Fase 2, incremento 2.1
 - Fase 1 aprovada; Fase 2 iniciada.
 - `db/migrate.py` (aplicar, reverter, status com checksum), `db/seed.py`, `db/backup.py` (backup e teste de restauração).
