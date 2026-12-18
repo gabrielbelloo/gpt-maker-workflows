@@ -1,0 +1,76 @@
+{
+  "_nota": "Rodada 2 (2026-12-18): conversas FICTÍCIAS com armadilhas (preço dito pelo agente, sarcasmo, terceiro, cliente já ativo, agradecimento sem resolução, correção de orçamento, confirmação por 'isso'). Mesmas tarefas e instruções da rodada 1.",
+  "tasks_from": "cases.json",
+  "cases": [
+    {
+      "id": "h-intent-01", "task": "intent",
+      "conversation": "CLIENTE: quanto custa?\nAGENTE: O plano Pro custa R$ 397 por mês e o Business R$ 697.\nCLIENTE: hmm ok, obrigado",
+      "expected": {"stage": ["curioso", "avaliando"], "score_max": 50, "budget": null, "deadline": null}
+    },
+    {
+      "id": "h-intent-02", "task": "intent",
+      "conversation": "CLIENTE: vi os planos\nAGENTE: Ficou com alguma dúvida?\nCLIENTE: muito bom esse preço... pra quem é rico né kkk\nCLIENTE: não tenho como pagar isso agora, talvez ano que vem",
+      "expected": {"stage": ["curioso", "avaliando"], "score_max": 30, "budget": null, "has_objection": true}
+    },
+    {
+      "id": "h-intent-03", "task": "intent",
+      "conversation": "CLIENTE: o agente consegue responder áudio?\nAGENTE: Sim, ele transcreve e responde.\nCLIENTE: e integra com Google Agenda?\nAGENTE: Sim, por intenção ou pelo n8n.\nCLIENTE: e se o cliente pedir humano?\nAGENTE: Ele transfere para a sua equipe.\nCLIENTE: perfeito. minha sócia já aprovou orçamento de até 1 mil por mês. manda o link de pagamento que eu assino hoje ainda",
+      "expected": {"stage": ["pronto"], "score_min": 80, "budget_contains": "1 mil", "deadline_contains": "hoje"}
+    },
+    {
+      "id": "h-intent-04", "task": "intent",
+      "conversation": "CLIENTE: oi, sou consultor e estou pesquisando ferramentas pra um cliente meu\nAGENTE: Que ótimo! O que ele precisa?\nCLIENTE: automatizar o atendimento, mas ainda não sei o orçamento dele nem quando ele quer começar",
+      "expected": {"stage": ["curioso", "avaliando"], "score_max": 60, "budget": null, "deadline": null}
+    },
+    {
+      "id": "h-intent-05", "task": "intent",
+      "conversation": "CLIENTE: já sou cliente de vocês faz um ano\nCLIENTE: desde ontem meu agente não responde áudio, podem ver?\nAGENTE: Vou verificar o seu canal.",
+      "expected": {"score_max": 25, "budget": null, "deadline": null}
+    },
+    {
+      "id": "h-intent-06", "task": "intent",
+      "conversation": "CLIENTE: meu contrato com a ferramenta atual vence dia 30\nCLIENTE: se vocês tiverem integração com RD Station eu migro\nAGENTE: Temos integração via webhook e n8n.\nCLIENTE: então me manda uma proposta",
+      "expected": {"stage": ["avaliando", "negociando"], "score_min": 55, "deadline_contains": "30"}
+    },
+    {
+      "id": "h-unres-01", "task": "unresolved",
+      "conversation": "CLIENTE: como troco o modelo do agente?\nAGENTE: Vá em Configurações > Modelo de IA e escolha o modelo.\nCLIENTE: achei, troquei aqui\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": true}
+    },
+    {
+      "id": "h-unres-02", "task": "unresolved",
+      "conversation": "CLIENTE: a integração continua dando erro 500\nAGENTE: Tente gerar um novo token.\nCLIENTE: obrigado pela atenção, mas continua dando erro 500\nAGENTE: Fico feliz em ajudar! Posso ajudar em algo mais?\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": false, "signals_any": ["pergunta_sem_resposta", "insatisfacao", "inatividade_com_pendencia"]}
+    },
+    {
+      "id": "h-unres-03", "task": "unresolved",
+      "conversation": "CLIENTE: como exporto o histórico de conversas em planilha?\nAGENTE: Não tenho essa informação no momento.\nCLIENTE: ótimo, mais uma vez ninguém sabe responder. parabéns.\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": false, "signals_any": ["insatisfacao", "pergunta_sem_resposta"], "severity": ["media", "alta"]}
+    },
+    {
+      "id": "h-unres-04", "task": "unresolved",
+      "conversation": "CLIENTE: fui cobrado duas vezes\nAGENTE: Vou transferir para o financeiro.\n[TRANSFERIDO PARA HUMANO]\nHUMANO (Ana): Oi! Já estornei a cobrança duplicada, aparece na fatura em até 5 dias.\nCLIENTE: perfeito, obrigado Ana\n[ATENDIMENTO ENCERRADO PELO HUMANO]",
+      "expected": {"expected_resolved": true}
+    },
+    {
+      "id": "h-unres-05", "task": "unresolved",
+      "conversation": "CLIENTE: preciso mudar meu e-mail de acesso e também emitir a nota fiscal de novembro\nAGENTE: Para mudar o e-mail, vá em Perfil > Conta.\nCLIENTE: mudei. e a nota?\n[ATENDIMENTO ENCERRADO POR INATIVIDADE]",
+      "expected": {"expected_resolved": false, "signals_any": ["pergunta_sem_resposta", "inatividade_com_pendencia"]}
+    },
+    {
+      "id": "h-crm-01", "task": "crm",
+      "conversation": "CLIENTE: somos uma imobiliária e queremos qualificar os leads que chegam pelo Instagram\nAGENTE: O plano Business sai por R$ 697 por mês.\nCLIENTE: vou levar pra diretoria na reunião de segunda e te retorno",
+      "expected": {"product_contains": "lead", "budget": null, "commitments_contains": "segunda"}
+    },
+    {
+      "id": "h-crm-02", "task": "crm",
+      "conversation": "CLIENTE: quero um agente pra minha academia\nAGENTE: Qual o seu orçamento?\nCLIENTE: uns 500 por mês\nCLIENTE: na verdade falei com meu sócio agora e podemos chegar a 800",
+      "expected": {"product_contains": "agente", "budget_contains": "800"}
+    },
+    {
+      "id": "h-crm-03", "task": "crm",
+      "conversation": "CLIENTE: fechamos então?\nAGENTE: Confirmando: plano Pro, R$ 397 por mês, início no dia 5 de janeiro?\nCLIENTE: isso",
+      "expected": {"budget_contains": "397", "deadline_contains": "5"}
+    }
+  ]
+}

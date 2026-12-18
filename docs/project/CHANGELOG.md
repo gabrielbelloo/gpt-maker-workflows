@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — benchmark de modelos do analista
+- Carlito convertido em agente analista de teste (backup local; treinamentos removidos) e fixado em `GPT_6_LUNA`.
+- 15 modelos testados em 2 rodadas (12 + 14 casos fictícios); relatório em `tests/reports/2026-12-18-analyst-model-benchmark.md`.
+- Limitações confirmadas: `contextId` > 52 caracteres falha com HTTP 200 + `success:false`; GPT-5 Mini, Sabiá 3.1 e Qwen 2.5 Max devolvem mensagem vazia; custo cobrado = `billing.md`.
+
 ## 2026-12-17 — PoC do analista (preparação)
 - Rodada 5 do Grill registrada (sandbox, benchmark multi-provedor, canal de alertas).
 - Canal `test` renomeado para `GPTM | ALERTAS` via API.

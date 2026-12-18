@@ -32,9 +32,12 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-026 | 2026-12-17 | Benchmark do analista com modelos de vários provedores, créditos liberados | Grill R5-Q2 | Usuário |
 | D-027 | 2026-12-17 | Canal `test` renomeado para `GPTM \| ALERTAS` | Grill R5-Q3 | Usuário |
 | D-028 | 2026-12-17 | Benchmark para antes de cada modelo se o saldo ficar abaixo de 100 créditos | Não deixar o agente real do sandbox sem créditos | Agente |
+| D-029 | 2026-12-17 | Carlito convertido em `GPTM \| ANALISTA \| POC` (backup local, 7 treinamentos removidos) | Usuário: "pode modificá-lo da forma que for necessário" | Usuário |
+| D-030 | 2026-12-18 | Modelo padrão dos analistas: `GPT_6_LUNA`; alternativa `CLAUDE_5_5_HAIKU` | Benchmark: 100% nas 2 rodadas, 1 crédito, ~4 s; alternativas: Haiku 98%, V4 Flash 97%, GPT-6.1 Sol 97% a 5 créditos | Agente (R5-Q2 delegou a escolha) |
+| D-031 | 2026-12-18 | `contextId` dos analistas: `gptm-analyst-` + 20 hex (≤52 caracteres) | Limite confirmado por teste | Agente |
 
 ## Decisões aguardando o usuário
-- Como liberar espaço para o agente analista de teste (plano TRIAL permite 1 agente).
+- Widget "Chat do site - Gabriel Modas" segue ligado ao agente analista (responderia em JSON a visitantes reais): manter ou desvincular.
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

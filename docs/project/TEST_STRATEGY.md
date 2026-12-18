@@ -38,4 +38,6 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 | 24 | Recomendações fundamentadas; nenhuma mudança aplicada |
 
 ## Evidências
-Nenhum teste executado até 2026-12-16.
+| Data | Teste | Tipo | Resultado | Evidência |
+|---|---|---|---|---|
+| 2026-12-18 | PoC analista — benchmark de modelos | Integração real (fictício) | 15 modelos, 26 casos; `GPT_6_LUNA` 100% | `tests/reports/2026-12-18-analyst-model-benchmark.md` |
