@@ -99,4 +99,11 @@ Fato novo após a rodada: o plano TRIAL limita o workspace a **1 agente** (`AGEN
 
 Esclarecimentos do usuário na mesma rodada: o agente `Carlito` pode ser modificado como for necessário (virou `GPTM | ANALISTA | POC`, D-029); o canal Z_API "teste" (conectado, trial sem prazo) é o canal de testes (D-034). Depois do benchmark, o widget do site foi desvinculado do agente analista (D-032).
 
+## Rodada 7 — planejamento da Fase 1 (2026-12-18)
+
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Onde roda o analista | Sandbox durante o piloto (usuário recarrega créditos); por cliente-chave, escolha na entrada do cliente (D-039) |
+| Q2 | Análise por conversa ociosa (15 min) | Aguardando resposta |
+
 Estado dos canais em 2026-12-18 (após o desvínculo): Z_API "teste" conectado e **sem agente**; MERCADO_LIVRE desconectado, ligado ao agente analista; WIDGET conectado e sem agente; o canal WhatsApp `GPTM | ALERTAS` **não aparece mais** na listagem. As duas primeiras mudanças em relação a 2026-12-17 (Z_API sem agente e canal de alertas ausente) não vieram de chamadas do agente.

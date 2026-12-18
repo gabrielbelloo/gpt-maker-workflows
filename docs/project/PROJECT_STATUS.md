@@ -53,4 +53,4 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Usuário revisa [PHASE1_REPORT.md](PHASE1_REPORT.md), decide onde roda o analista e a espera de ociosidade, e autoriza (ou não) a Fase 2. Com a aprovação, o primeiro incremento é 2.1 (migrações base e backup do `gptm_intel`).
+Usuário revisa [PHASE1_REPORT.md](PHASE1_REPORT.md), decide a espera de ociosidade (onde roda o analista já foi decidido: D-039), e autoriza (ou não) a Fase 2. Com a aprovação, o primeiro incremento é 2.1 (migrações base e backup do `gptm_intel`).
