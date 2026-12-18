@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — widget e rodada 6
+- Widget "Chat do site - Gabriel Modas" desvinculado do agente analista via `PUT /v2/channel/{id}` (`agentId: null`), conferido por GET.
+- Rodada 6 do Grill registrada (fictícios no sandbox, ~50 casos reais rotulados na homologação) e Z_API "teste" como canal de testes.
+- Constatado: o canal `GPTM | ALERTAS` não existe mais e o Z_API "teste" está sem agente (mudanças externas ao agente).
+
 ## 2026-12-18 — benchmark de modelos do analista
 - Carlito convertido em agente analista de teste (backup local; treinamentos removidos) e fixado em `GPT_6_LUNA`.
 - 15 modelos testados em 2 rodadas (12 + 14 casos fictícios); relatório em `tests/reports/2026-12-18-analyst-model-benchmark.md`.

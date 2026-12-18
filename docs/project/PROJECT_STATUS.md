@@ -31,7 +31,8 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | WAHA no ar e protegido | Concluído; sessão WhatsApp desconectada | RUNBOOK |
 | Leitura da conta GPT Maker | Concluído (13 endpoints GET confirmados) — fatos reabrem decisões (rodada 5 do Grill) | API_CATALOG, GRILL_DECISIONS |
 | PoC do analista IA | **Concluído** — GPT Maker viável como provedor; 15 modelos em 2 rodadas (26 casos fictícios); recomendado `GPT_6_LUNA` (100%/100%, 1 crédito) | tests/reports/2026-12-18-analyst-model-benchmark.md |
-| Canal `GPTM \| ALERTAS` | Renomeado; aguarda conexão do número por QR code | GRILL_DECISIONS |
+| Canal `GPTM \| ALERTAS` | **Bloqueado** — o canal não existe mais na conta (2026-12-18); decidir recriar ou usar WAHA | DECISION_LOG |
+| Widget do site | Desvinculado do agente analista (D-032) | API_CATALOG |
 | Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
 | Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
 
@@ -39,8 +40,7 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da aprovação do plano).
 
 ## Pendências do usuário
-- Liberar espaço para um agente de teste no sandbox (ver próximo passo).
-- Conectar o número dedicado ao canal `GPTM | ALERTAS` (QR code no GPT Maker).
+- Canal de alertas: o `GPTM | ALERTAS` sumiu da conta; decidir entre recriá-lo ou usar o WAHA.
 - Fornecer depois o token do workspace real (piloto).
 - Informar plataformas de anúncio (automação 8).
 - Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
@@ -53,4 +53,4 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Seguir para o diagnóstico e o plano da Fase 1 (etapa 6). Pendências do usuário: conectar o número de `GPTM | ALERTAS`, decidir o widget ainda ligado ao agente analista, fornecer depois o token do workspace real.
+Seguir para o diagnóstico e o plano da Fase 1 (etapa 6). Pendências do usuário: decidir o canal de alertas (o `GPTM | ALERTAS` não existe mais), fornecer depois o token do workspace real.

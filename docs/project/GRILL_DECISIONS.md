@@ -90,3 +90,13 @@ Qualquer um desses fatos que contradiga uma decisão acima reabre a decisão com
 | Q3 | Canal de alertas | Reaproveitar o canal WhatsApp não oficial `test` como `GPTM \| ALERTAS` (renomeado em 2026-12-17); o usuário conecta o número por QR code |
 
 Fato novo após a rodada: o plano TRIAL limita o workspace a **1 agente** (`AGENTS_LIMIT_REACHED`), já ocupado pelo `Carlito`. A PoC do analista está bloqueada até haver espaço para um agente de teste.
+
+## Rodada 6 — dados de teste e homologação (2026-12-18)
+
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Dados de teste | Desenvolvimento e testes no sandbox com conversas fictícias; homologação com ~50 conversas reais por automação, do workspace real, propostas pelo agente e rotuladas pelo usuário |
+
+Esclarecimentos do usuário na mesma rodada: o agente `Carlito` pode ser modificado como for necessário (virou `GPTM | ANALISTA | POC`, D-029); o canal Z_API "teste" (conectado, trial sem prazo) é o canal de testes (D-034). Depois do benchmark, o widget do site foi desvinculado do agente analista (D-032).
+
+Estado dos canais em 2026-12-18 (após o desvínculo): Z_API "teste" conectado e **sem agente**; MERCADO_LIVRE desconectado, ligado ao agente analista; WIDGET conectado e sem agente; o canal WhatsApp `GPTM | ALERTAS` **não aparece mais** na listagem. As duas primeiras mudanças em relação a 2026-12-17 (Z_API sem agente e canal de alertas ausente) não vieram de chamadas do agente.
