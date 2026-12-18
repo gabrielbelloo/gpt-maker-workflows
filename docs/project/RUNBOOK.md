@@ -97,13 +97,19 @@ Register-ScheduledTask -TaskName "GPTM gptm_intel backup" -Action (New-Scheduled
 ```
 Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unregister-ScheduledTask -TaskName "GPTM gptm_intel backup" -Confirm:$false`.
 
+## Credenciais e workflows do projeto no n8n (testado em 2026-12-18)
+- `python -I workflows/tools/import_credentials.py` cria/atualiza `GPTM | GPT Maker | sandbox` (`gptMakerApi`, id `gptmSandboxGptMk`) e `GPTM | Postgres | gptm_intel` (`postgres`, id `gptmIntelPgCred1`, host `postgres:5432` na rede da stack). Os valores vêm do `.env` pelo stdin; o arquivo temporário no container é apagado.
+- Build, importação e testes dos workflows: ver `workflows/core/README.md`.
+- O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
+- Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário.
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
 | Instalar node GPT Maker no n8n | **Testado** (ver abaixo) |
 | Atualizar n8n para 3.x | **Testado** (ver abaixo) |
 | Cloudflare Tunnel | Pendente (`cloudflared` não instalado) |
-| Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | Pendente |
+| Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | GPT Maker e Postgres **testados** (2026-12-18); Google Sheets pendente |
 | Migrações em `db/migrations/` | **Testado** (2026-12-18) |
 | Backup e restauração | **Testado** manualmente (2026-12-18); agendamento diário pendente de autorização |
 | Reprocessar eventos com falha | Pendente |

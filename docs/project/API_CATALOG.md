@@ -78,6 +78,8 @@ Fatos de 2026-12-18 (teste, sandbox):
 - **Nem chats nem mensagens trazem `fromAd`/`referral`**: origem só pelo webhook `onNewMessage` (hipótese para canais não amostrados).
 - Mensagens trazem `userId`/`userName` (remetente humano), base para medir a entrada humana (18).
 - Webhooks não configurados agora vêm como `""` (antes `null`); tratar ambos como vazio.
+- `GET /v2/agent/{id}` com ID inexistente → **404** `{"error": "Agent not found!"}` (teste, pelo cliente CORE).
+- Atendimentos paginados com `pageSize=100`: 479 itens em 5 páginas + 1 vazia, sem IDs repetidos entre páginas (teste).
 
 ## Escritas testadas (2026-12-17, com autorização)
 

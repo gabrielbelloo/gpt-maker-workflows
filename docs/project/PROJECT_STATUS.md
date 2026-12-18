@@ -4,7 +4,7 @@
 
 ## Fase atual
 **Fase 2 — Infraestrutura compartilhada: Em desenvolvimento.**
-Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incremento 2.1 (banco base) concluído e testado; agendamento diário do backup aguarda autorização.
+Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base) e 2.2 (credenciais, cliente da API, tratamento de erros) concluídos e testados.
 
 ## Etapas da primeira execução
 
@@ -41,7 +41,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | Incremento | Estado | Evidência |
 |---|---|---|
 | 2.1 Banco base, cadastro do sandbox, backup | Concluído (agendamento do backup pendente) | tests/reports/2026-12-18-core-db-base.md |
-| 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Em desenvolvimento — levantamento feito (credencial `gptMakerApi`, campo `apiToken`; credencial `postgres`; `n8n import:credentials` aceita dados em claro e cifra; `n8n execute --id --rawOutput`; versões: httpRequest 4.5, code 2, executeWorkflowTrigger 1.3, postgres 2.9). Proposta a registrar: cliente CORE com HTTP Request + credencial `gptMakerApi`, pois o node não expõe status HTTP, paginação até página vazia nem retry só em leitura | — |
+| 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Concluído — publicação dos subworkflows aguarda autorização | tests/reports/2026-12-18-core-gptmaker-client.md |
 | 2.3–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
 
 ## Automações
@@ -61,4 +61,4 @@ Todas as 13: **Não iniciado** (Fase 3 em diante).
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Incremento 2.2: credenciais do GPT Maker e do `gptm_intel` no n8n, subworkflow `GPTM | CORE | GPTMAKER | CLIENTE` e Error Workflow. Pendência do usuário: criar a tarefa agendada do backup diário (comando no RUNBOOK; o usuário fará depois).
+Incremento 2.3: migrações de conversa e `GPTM | CORE | SINCRONIZACAO | API` (chats, mensagens, atendimentos, agentes e canais do sandbox). Pendências do usuário: autorizar a publicação dos subworkflows CORE no n8n local; criar a tarefa agendada do backup (comando no RUNBOOK).

@@ -1,0 +1,201 @@
+{
+  "id": "gptmTestErrosTr1",
+  "name": "GPTM | CORE | TESTES | ERROS",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": false,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "t2a00000-0000-4000-8000-000000000001",
+      "name": "Iniciar teste",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000002",
+      "name": "Montar evento de erro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const wf = { id: 'gptmTestErrosTr1', name: 'GPTM | CORE | TESTES | ERROS' };\nreturn [\n  { json: { execution: { id: 'teste-integracao-1', lastNodeExecuted: 'Chamar GPT Maker (sandbox)', error: { message: 'GPTMAKER_API transient transient_exhausted 503 ws=3FD62463B3B6203B7502DAA342B74000: cliente fulano.teste@exemplo.com +55 (11) 90000-0000' } }, workflow: wf } },\n  { json: { execution: { id: 'teste-integracao-2', lastNodeExecuted: 'Chamar GPT Maker (sandbox)', error: { message: 'GPTMAKER_API permanent tenant_not_found - ws=WSDESCONHECIDO: cliente não cadastrado' } }, workflow: wf } },\n];\n"
+      }
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000003",
+      "name": "Chamar tratamento de erros",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "{\n  \"id\": \"gptmCoreErrosTrt\",\n  \"name\": \"GPTM | CORE | ERROS | TRATAMENTO\",\n  \"active\": false,\n  \"settings\": {\n    \"executionOrder\": \"v1\",\n    \"saveDataSuccessExecution\": \"none\",\n    \"saveManualExecutions\": false,\n    \"callerPolicy\": \"workflowsFromSameOwner\",\n    \"saveDataErrorExecution\": \"all\"\n  },\n  \"pinData\": {},\n  \"nodes\": [\n    {\n      \"id\": \"e1a00000-0000-4000-8000-000000000001\",\n      \"name\": \"Ao falhar um workflow\",\n      \"type\": \"n8n-nodes-base.errorTrigger\",\n      \"typeVersion\": 1,\n      \"position\": [\n        0,\n        300\n      ],\n      \"parameters\": {}\n    },\n    {\n      \"id\": \"e1a00000-0000-4000-8000-000000000004\",\n      \"name\": \"Registro chamado por outro workflow\",\n      \"type\": \"n8n-nodes-base.executeWorkflowTrigger\",\n      \"typeVersion\": 1.3,\n      \"position\": [\n        0,\n        480\n      ],\n      \"parameters\": {\n        \"inputSource\": \"passthrough\"\n      }\n    },\n    {\n      \"id\": \"e1a00000-0000-4000-8000-000000000002\",\n      \"name\": \"Classificar e mascarar\",\n      \"type\": \"n8n-nodes-base.code\",\n      \"typeVersion\": 2,\n      \"position\": [\n        220,\n        300\n      ],\n      \"parameters\": {\n        \"mode\": \"runOnceForEachItem\",\n        \"jsCode\": \"// Mascaramento de dados pessoais em textos de erro e log (LGPD).\\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\\n\\nfunction maskPersonalData(text) {\\n  return String(text ?? '')\\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}/g, '[email]')\\n    .replace(/\\\\+?\\\\d[\\\\d\\\\s().-]{7,}\\\\d/g, (m) => (m.replace(/\\\\D/g, '').length >= 8 ? '[telefone]' : m));\\n}\\n\\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\\n\\n// Lógica do Error Workflow GPTM | CORE | ERROS | TRATAMENTO.\\n// Monta a linha de processing_failures a partir do item do Error Trigger (ou de quem\\n// chama o workflow como subworkflow), classificando a falha e mascarando dados pessoais.\\n// No n8n, src/mask.js é embutido antes deste arquivo.\\n\\nconst maskText = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\\n\\nconst TRANSIENT = /\\\\b(timeout|timed out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|rate limit|too many requests|429|50[0-4])\\\\b/i;\\nconst WORKSPACE_TAG = /\\\\bws=([A-Za-z0-9]{1,64})\\\\b/;\\n\\nfunction classify(message) {\\n  // Erros do cliente GPT Maker trazem a classe explícita: \\\"GPTMAKER_API <classe> <código> ...\\\".\\n  const tagged = /^GPTMAKER_API (transient|permanent)\\\\b/.exec(message || '');\\n  if (tagged) return tagged[1];\\n  return TRANSIENT.test(message || '') ? 'transient' : 'permanent';\\n}\\n\\nfunction buildFailure(event) {\\n  const execution = (event && event.execution) || {};\\n  const trigger = (event && event.trigger) || {};\\n  const error = execution.error || trigger.error || {};\\n  const raw = String(error.message || error.description || 'erro sem mensagem');\\n  const tag = WORKSPACE_TAG.exec(raw);\\n  const workspace = (event && typeof event.workspace_id === 'string' && event.workspace_id) || (tag && tag[1]) || null;\\n  return {\\n    workflow: (event && event.workflow && event.workflow.name) || 'desconhecido',\\n    node: execution.lastNodeExecuted || (error.node && error.node.name) || null,\\n    error_class: classify(raw),\\n    error_message: maskText(raw).slice(0, 1000),\\n    input_ref: execution.id ? `execution:${execution.id}` : (trigger.mode ? `trigger:${trigger.mode}` : null),\\n    // Só referência: a gravação confere no cadastro e grava NULL se o cliente não existir.\\n    workspace_id: workspace,\\n  };\\n}\\n\\nif (typeof module !== 'undefined') module.exports = { buildFailure, classify };\\n\\n// --- n8n ---\\nreturn { json: buildFailure($input.item.json) };\\n\"\n      }\n    },\n    {\n      \"id\": \"e1a00000-0000-4000-8000-000000000003\",\n      \"name\": \"Gravar falha\",\n      \"type\": \"n8n-nodes-base.postgres\",\n      \"typeVersion\": 2.9,\n      \"position\": [\n        440,\n        300\n      ],\n      \"parameters\": {\n        \"operation\": \"executeQuery\",\n        \"query\": \"INSERT INTO processing_failures (workflow, node, error_class, error_message, input_ref, workspace_id) VALUES ($1, $2, $3, $4, $5, (SELECT workspace_id FROM tenants WHERE workspace_id = $6)) RETURNING id;\",\n        \"options\": {\n          \"queryReplacement\": \"={{ [ $json.workflow, $json.node, $json.error_class, $json.error_message, $json.input_ref, $json.workspace_id ?? '' ] }}\"\n        }\n      },\n      \"credentials\": {\n        \"postgres\": {\n          \"id\": \"gptmIntelPgCred1\",\n          \"name\": \"GPTM | Postgres | gptm_intel\"\n        }\n      }\n    }\n  ],\n  \"connections\": {\n    \"Ao falhar um workflow\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Classificar e mascarar\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Classificar e mascarar\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Gravar falha\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Registro chamado por outro workflow\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Classificar e mascarar\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    }\n  }\n}\n",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000004",
+      "name": "Ler falha gravada",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT workflow, node, error_class, error_message, input_ref, workspace_id FROM processing_failures WHERE id = $1;",
+        "options": {
+          "queryReplacement": "={{ [ $json.id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000005",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $('Ler falha gravada').all().map((i) => i.json);\nconst byRef = Object.fromEntries(rows.map((r) => [r.input_ref, r]));\nconst a = byRef['execution:teste-integracao-1'] || {};\nconst b = byRef['execution:teste-integracao-2'] || {};\nconst pa = [];\nif (a.workflow !== 'GPTM | CORE | TESTES | ERROS') pa.push('workflow');\nif (a.node !== 'Chamar GPT Maker (sandbox)') pa.push('node');\nif (a.error_class !== 'transient') pa.push('error_class=' + a.error_class);\nif (/@|90000/.test(a.error_message || '')) pa.push('dado pessoal sem mascara');\nif (!/\\[email\\]/.test(a.error_message || '') || !/\\[telefone\\]/.test(a.error_message || '')) pa.push('mascara ausente');\nif (a.workspace_id !== '3FD62463B3B6203B7502DAA342B74000') pa.push('workspace_id=' + a.workspace_id);\nconst pb = [];\nif (b.error_class !== 'permanent') pb.push('error_class=' + b.error_class);\nif (b.workspace_id !== null) pb.push('workspace_id=' + b.workspace_id);\nconst details = [\n  { case: 'falha mascarada e associada ao cliente', pass: pa.length === 0, problems: pa, got: a },\n  { case: 'cliente desconhecido grava workspace nulo', pass: pb.length === 0, problems: pb, got: b },\n];\nreturn [{ json: { passed: details.filter((d) => d.pass).length, failed: details.filter((d) => !d.pass).length, details } }];\n"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000006",
+      "name": "Apagar registro de teste",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE input_ref LIKE 'execution:teste-integracao-%';",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "t2a00000-0000-4000-8000-000000000007",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Conferir').all();\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar teste": {
+      "main": [
+        [
+          {
+            "node": "Montar evento de erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar evento de erro": {
+      "main": [
+        [
+          {
+            "node": "Chamar tratamento de erros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chamar tratamento de erros": {
+      "main": [
+        [
+          {
+            "node": "Ler falha gravada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler falha gravada": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Apagar registro de teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apagar registro de teste": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

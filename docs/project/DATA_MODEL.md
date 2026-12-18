@@ -17,7 +17,7 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` (tabe
 | Tabela | Chave | Colunas principais | Uso |
 |---|---|---|---|
 | `tenants` ✅ | `workspace_id` | `name`, `status`, `webhook_secret_hash`, `created_at` | Cliente = workspace |
-| `tenant_configs` ✅ | `workspace_id, version` | `config jsonb` (validado), `active`, `created_by`, `created_at` | Regras, limites, produtos, telefones de alerta, planilha, adaptador de CRM, modo sombra, workspace do analista |
+| `tenant_configs` ✅ | `workspace_id, version` | `config jsonb` (validado), `active`, `created_by`, `created_at` | Regras, limites, produtos, telefones de alerta, planilha, adaptador de CRM, modo sombra, workspace do analista, chave da credencial do GPT Maker (`gptmaker.credential_key`) |
 | `agents` ✅ | `workspace_id, agent_id` | `name`, `type`, `model`, `role` (`analyzed`/`analyst`/`lab`/`ignored`), `active`, `synced_at` | Validação de eventos, 24 |
 | `channels` ✅ | `workspace_id, channel_id` | `type`, `name`, `agent_id`, `connected`, `synced_at` | Tipo de canal (janela de 24h), alertas |
 

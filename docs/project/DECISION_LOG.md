@@ -47,9 +47,13 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-041 | 2026-12-18 | Migrações por executor próprio em Python (`db/migrate.py`) via `docker exec` + `psql`, com reversão e checksum | Sem dependências novas (sem psycopg nem ferramenta de migração); psql e pg_dump já existem no container | Agente |
 | D-042 | 2026-12-18 | Backup do `gptm_intel` com `pg_dump -Fc` fora dos repositórios, 14 cópias, teste de restauração em banco temporário | Restauração verificável; dados pessoais fora do git | Agente |
 | D-043 | 2026-12-18 | `processing_failures.workspace_id` pode ser nulo | Falhas antes de identificar o cliente (segredo inválido) precisam ser registradas; tabela operacional, não de negócio | Agente |
+| D-044 | 2026-12-18 | Cliente CORE da API do GPT Maker com HTTP Request + credencial `gptMakerApi` (não o node verificado). Uma credencial por conta GPT Maker, escolhida por `tenant_configs.config.gptmaker.credential_key` e por uma saída fixa no node "Escolher credencial" | O node verificado não expõe o status HTTP, não pagina até a página vazia e não permite repetir só leituras; o n8n não escolhe credencial por expressão | Agente |
+| D-045 | 2026-12-18 | Workflows versionados como modelos (`workflows/<modulo>/templates/`) + JavaScript em `src/` testado com `node --test`; JSON final gerado por `workflows/tools/build.py` e importado pelo CLI | Lógica dos Code nodes testável fora do n8n; JSON gerado sempre igual ao modelo (`--check`) | Agente |
+| D-047 | 2026-12-18 | O cliente CORE do GPT Maker é só de leitura (GET). Escritas entram junto com a fila de aprovação (incremento 2.6), exigindo `approval_id` conferido no banco e chave de idempotência | Regra do projeto: toda escrita externa passa por aprovação e idempotência; nada hoje precisa escrever | Agente |
+| D-046 | 2026-12-18 | Testes de workflow chamam subworkflows com o JSON embutido; os subworkflows CORE só serão publicados com autorização do usuário | n8n 3.6.6 só executa por ID subworkflow publicado; publicar exige autorização (AGENTS §7) | Agente |
 
 ## Decisões aguardando o usuário
-- Aprovação do plano da Fase 1 e autorização para a Fase 2.
+- Publicar os subworkflows `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO` no n8n local (necessário para outros workflows chamarem por ID e para o Error Workflow disparar sozinho).
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._
