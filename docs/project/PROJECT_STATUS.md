@@ -41,7 +41,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | Incremento | Estado | Evidência |
 |---|---|---|
 | 2.1 Banco base, cadastro do sandbox, backup | Concluído (agendamento do backup pendente) | tests/reports/2026-12-18-core-db-base.md |
-| 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Concluído — publicação dos subworkflows aguarda autorização | tests/reports/2026-12-18-core-gptmaker-client.md |
+| 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Concluído — subworkflows CORE publicados no n8n local (autorizado em 2026-12-18) | tests/reports/2026-12-18-core-gptmaker-client.md |
 | 2.3–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
 
 ## Automações
@@ -61,4 +61,4 @@ Todas as 13: **Não iniciado** (Fase 3 em diante).
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Incremento 2.3: migrações de conversa e `GPTM | CORE | SINCRONIZACAO | API` (chats, mensagens, atendimentos, agentes e canais do sandbox). Pendências do usuário: autorizar a publicação dos subworkflows CORE no n8n local; criar a tarefa agendada do backup (comando no RUNBOOK).
+Incremento 2.3: migrações de conversa e `GPTM | CORE | SINCRONIZACAO | API` (chats, mensagens, atendimentos, agentes e canais do sandbox). Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).

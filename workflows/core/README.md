@@ -4,6 +4,8 @@ Componentes compartilhados (não são automações de negócio). Os arquivos `*.
 
 Todos os arquivos versionados têm `active: false`. **Publicar/ativar exige autorização expressa do usuário.**
 
+Publicados no n8n local (autorização do usuário em 2026-12-18): `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO`. Importar de novo cria uma versão nova que **não** fica publicada sozinha: depois de importar, publique outra vez (`n8n publish:workflow --id=<id>`, comando no RUNBOOK). Os workflows de teste nunca são publicados.
+
 ## GPTM | CORE | GPTMAKER | CLIENTE (`gptmCoreGptmCli1`)
 Cliente único da API do GPT Maker para os demais workflows. **Só leitura (GET)**: escritas entram quando existir a fila de aprovação com chave de idempotência (D-047).
 
@@ -30,12 +32,14 @@ Novo cliente com outra credencial: criar a credencial no n8n, acrescentar a chav
 | Classificação | Mensagem `GPTMAKER_API <classe>` usa a classe informada; senão, timeout/ECONNRESET/429/5xx → transitório, resto → permanente |
 | LGPD | E-mails viram `[email]` e sequências de 8+ dígitos viram `[telefone]` antes de gravar |
 | Dados de execução | Execuções bem-sucedidas não são guardadas (o evento chega sem máscara). As com erro são guardadas, porque são o único registro de uma falha do próprio tratamento (ex.: Postgres fora) |
-| Limitação | O n8n não dispara o Error Workflow em execuções manuais ou pelo CLI (confirmado por teste). O disparo automático só será verificado com workflows publicados |
+| Disparo automático | Confirmado por teste com o tratamento publicado: falha do cliente chamado por ID gravou `workflow = GPTM \| CORE \| GPTMAKER \| CLIENTE`, nó `Montar resultado`, cliente associado. Uma falha que passa por subworkflow gera um registro do subworkflow e outro do chamador (causa única, dois `input_ref`) |
+| Limitação | Pelo CLI, o Error Workflow do workflow **chamador** falha no n8n 3.6.6 ("Transaction is not started yet", SQLite do n8n). O do subworkflow funciona. Conferir o do chamador na primeira automação com gatilho real |
 
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |
 |---|---|
 | `GPTM \| CORE \| TESTES \| CLIENTE GPTMAKER` (`gptmTestGptmCli1`) | 8 casos contra o sandbox, só leituras: três envelopes, paginação até página vazia, limite de páginas, caminho inválido, cliente não cadastrado, 404, erro lançado |
+| `GPTM \| CORE \| TESTES \| FALHA PROPOSITAL` (`gptmTestFalhaPr1`) | Chama o cliente **publicado** pelo ID com um agente inexistente; a execução falha de propósito e o tratamento de erros deve gravar a falha (conferir em `processing_failures` e apagar o registro) |
 | `GPTM \| CORE \| TESTES \| ERROS` (`gptmTestErrosTr1`) | Dois eventos de erro fictícios → registros classificados, mascarados, com cliente conhecido associado e desconhecido como NULL → apaga os registros de teste |
 
 O `build.py` gera os workflows em memória até estabilizar, então o JSON embutido nos testes é sempre o da versão atual. Os testes chamam os subworkflows passando o JSON gerado (Execute Workflow com origem "parâmetro"), porque o n8n 3.6.6 só executa por ID um subworkflow publicado.
@@ -45,7 +49,7 @@ O `build.py` gera os workflows em memória até estabilizar, então o JSON embut
 python -I workflows/tools/build.py
 ```
 ```powershell
-python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json
+python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json
 ```
 ```powershell
 python -I workflows/tools/n8n.py run gptmTestGptmCli1
