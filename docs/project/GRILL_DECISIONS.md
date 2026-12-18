@@ -104,6 +104,6 @@ Esclarecimentos do usuário na mesma rodada: o agente `Carlito` pode ser modific
 | # | Tema | Decisão |
 |---|---|---|
 | Q1 | Onde roda o analista | Sandbox durante o piloto (usuário recarrega créditos); por cliente-chave, escolha na entrada do cliente (D-039) |
-| Q2 | Análise por conversa ociosa (15 min) | Aguardando resposta |
+| Q2 | Quando analisar | Cada mensagem agenda; análise após 15 min sem mensagem nova; automação 4 no fim do atendimento (D-040) |
 
 Estado dos canais em 2026-12-18 (após o desvínculo): Z_API "teste" conectado e **sem agente**; MERCADO_LIVRE desconectado, ligado ao agente analista; WIDGET conectado e sem agente; o canal WhatsApp `GPTM | ALERTAS` **não aparece mais** na listagem. As duas primeiras mudanças em relação a 2026-12-17 (Z_API sem agente e canal de alertas ausente) não vieram de chamadas do agente.

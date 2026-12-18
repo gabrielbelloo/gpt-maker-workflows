@@ -115,7 +115,7 @@ Leituras entre automações documentadas e permitidas (AGENTS.md §2, regra 4): 
 ## 8. Decisões que dependem do usuário
 
 1. ~~**Onde roda o analista**~~ — decidido (D-039): sandbox no piloto; por cliente na entrada de cada cliente-chave.
-2. **Quando analisar uma conversa**: a regra confirmada diz "por evento (nova mensagem do cliente)". Recomendação: o evento agenda a análise, que roda quando a conversa fica 15 minutos sem mensagem nova (uma análise por conversa ativa, não uma por mensagem).
+2. ~~**Quando analisar uma conversa**~~ — decidido (D-040): 15 min sem mensagem nova. Texto original: a regra confirmada diz "por evento (nova mensagem do cliente)". Recomendação: o evento agenda a análise, que roda quando a conversa fica 15 minutos sem mensagem nova (uma análise por conversa ativa, não uma por mensagem).
 3. **Autorizar o início da Fase 2** com o plano de [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## 9. Critérios de aceite

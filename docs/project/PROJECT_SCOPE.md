@@ -16,7 +16,7 @@ Responsabilidade: identificar, qualificar, acompanhar e recuperar oportunidades 
 ### 1 — Radar de intenção de compra
 Identificar sinais de intenção comercial nas conversas: interesse em produtos/serviços, urgência, orçamento, objeções, prazo de contratação, proximidade de compra.
 **Regras confirmadas (padrão do piloto, configuráveis por cliente):**
-- Por evento (nova mensagem do cliente): nota 0–100, etapa (curioso / avaliando / negociando / pronto para comprar) e sinais com trecho de evidência.
+- Por evento (nova mensagem do cliente; a análise roda após 15 min sem mensagem nova — D-040): nota 0–100, etapa (curioso / avaliando / negociando / pronto para comprar) e sinais com trecho de evidência.
 - Sem evidência → sinal vazio.
 - Nota ≥ 70 = oportunidade "quente": linha na planilha + alerta WhatsApp.
 - Lista de produtos e nota de corte na configuração do cliente.
