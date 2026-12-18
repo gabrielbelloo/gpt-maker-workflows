@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 — Fase 2, incremento 2.2
+- Credenciais `GPTM | GPT Maker | sandbox` e `GPTM | Postgres | gptm_intel` no n8n local (`workflows/tools/import_credentials.py`).
+- Subworkflow `GPTM | CORE | GPTMAKER | CLIENTE` e Error Workflow `GPTM | CORE | ERROS | TRATAMENTO`, gerados de modelos + JS testado (`workflows/tools/build.py`).
+- Configuração v2 do sandbox com `gptmaker.credential_key`.
+- Revisão do `workflow-reviewer` aplicada: cliente só de leitura, sem seguir redirecionamentos, erros sem corpo da resposta e mascarados, falhas associadas ao cliente, sem dados crus em execuções salvas.
+- 20 testes unitários e 2 workflows de teste (8/8 no sandbox; 2/2 no tratamento de erros). Decisões D-044 a D-047.
+
 ## 2026-12-18 — incremento 2.2 (início)
 - Comando da tarefa agendada do backup no RUNBOOK (usuário cria depois).
 - Levantamento do n8n 3.6.6 para credenciais e cliente da API registrado no status.

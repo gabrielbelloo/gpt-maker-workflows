@@ -1,0 +1,111 @@
+{
+  "id": "gptmCoreErrosTrt",
+  "name": "GPTM | CORE | ERROS | TRATAMENTO",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "e1a00000-0000-4000-8000-000000000001",
+      "name": "Ao falhar um workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000004",
+      "name": "Registro chamado por outro workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        480
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000002",
+      "name": "Classificar e mascarar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/error-handler.js@@\n// --- n8n ---\nreturn { json: buildFailure($input.item.json) };\n"
+      }
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000003",
+      "name": "Gravar falha",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO processing_failures (workflow, node, error_class, error_message, input_ref, workspace_id) VALUES ($1, $2, $3, $4, $5, (SELECT workspace_id FROM tenants WHERE workspace_id = $6)) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow, $json.node, $json.error_class, $json.error_message, $json.input_ref, $json.workspace_id ?? '' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ao falhar um workflow": {
+      "main": [
+        [
+          {
+            "node": "Classificar e mascarar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar e mascarar": {
+      "main": [
+        [
+          {
+            "node": "Gravar falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registro chamado por outro workflow": {
+      "main": [
+        [
+          {
+            "node": "Classificar e mascarar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

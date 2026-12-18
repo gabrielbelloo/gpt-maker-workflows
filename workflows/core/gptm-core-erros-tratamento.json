@@ -1,0 +1,111 @@
+{
+  "id": "gptmCoreErrosTrt",
+  "name": "GPTM | CORE | ERROS | TRATAMENTO",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataErrorExecution": "all"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "e1a00000-0000-4000-8000-000000000001",
+      "name": "Ao falhar um workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000004",
+      "name": "Registro chamado por outro workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        480
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000002",
+      "name": "Classificar e mascarar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Lógica do Error Workflow GPTM | CORE | ERROS | TRATAMENTO.\n// Monta a linha de processing_failures a partir do item do Error Trigger (ou de quem\n// chama o workflow como subworkflow), classificando a falha e mascarando dados pessoais.\n// No n8n, src/mask.js é embutido antes deste arquivo.\n\nconst maskText = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst TRANSIENT = /\\b(timeout|timed out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|rate limit|too many requests|429|50[0-4])\\b/i;\nconst WORKSPACE_TAG = /\\bws=([A-Za-z0-9]{1,64})\\b/;\n\nfunction classify(message) {\n  // Erros do cliente GPT Maker trazem a classe explícita: \"GPTMAKER_API <classe> <código> ...\".\n  const tagged = /^GPTMAKER_API (transient|permanent)\\b/.exec(message || '');\n  if (tagged) return tagged[1];\n  return TRANSIENT.test(message || '') ? 'transient' : 'permanent';\n}\n\nfunction buildFailure(event) {\n  const execution = (event && event.execution) || {};\n  const trigger = (event && event.trigger) || {};\n  const error = execution.error || trigger.error || {};\n  const raw = String(error.message || error.description || 'erro sem mensagem');\n  const tag = WORKSPACE_TAG.exec(raw);\n  const workspace = (event && typeof event.workspace_id === 'string' && event.workspace_id) || (tag && tag[1]) || null;\n  return {\n    workflow: (event && event.workflow && event.workflow.name) || 'desconhecido',\n    node: execution.lastNodeExecuted || (error.node && error.node.name) || null,\n    error_class: classify(raw),\n    error_message: maskText(raw).slice(0, 1000),\n    input_ref: execution.id ? `execution:${execution.id}` : (trigger.mode ? `trigger:${trigger.mode}` : null),\n    // Só referência: a gravação confere no cadastro e grava NULL se o cliente não existir.\n    workspace_id: workspace,\n  };\n}\n\nif (typeof module !== 'undefined') module.exports = { buildFailure, classify };\n\n// --- n8n ---\nreturn { json: buildFailure($input.item.json) };\n"
+      }
+    },
+    {
+      "id": "e1a00000-0000-4000-8000-000000000003",
+      "name": "Gravar falha",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO processing_failures (workflow, node, error_class, error_message, input_ref, workspace_id) VALUES ($1, $2, $3, $4, $5, (SELECT workspace_id FROM tenants WHERE workspace_id = $6)) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow, $json.node, $json.error_class, $json.error_message, $json.input_ref, $json.workspace_id ?? '' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ao falhar um workflow": {
+      "main": [
+        [
+          {
+            "node": "Classificar e mascarar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar e mascarar": {
+      "main": [
+        [
+          {
+            "node": "Gravar falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registro chamado por outro workflow": {
+      "main": [
+        [
+          {
+            "node": "Classificar e mascarar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
