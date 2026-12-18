@@ -6,7 +6,7 @@ Estado em 2026-12-17. "Confirmado" só após teste registrado.
 
 | Serviço | Papel | Estado | Dependência |
 |---|---|---|---|
-| GPT Maker API v2 | Dados, IA (analistas), escritas aprovadas | Documentado; token não disponibilizado ao projeto | `.env` do usuário |
+| GPT Maker API v2 | Dados, IA (analistas), escritas aprovadas | Leituras confirmadas (13 endpoints); workspace TRIAL com saldo finito | Definição do workspace piloto |
 | GPT Maker webhooks | Entrada de eventos | Documentado parcialmente | Túnel + autorização para configurar |
 | n8n (`n8n-waha-local`) | Orquestração | No ar em 127.0.0.1:5678; n8n 3.6.6 fixado | — |
 | Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | Instalado 1.0.5, 42 operações confirmadas; faltam start-conversation e mensagens do atendimento | Credencial com o token |

@@ -75,3 +75,8 @@ Resumo final **confirmado pelo usuário** em 2026-12-16. "Sim" = recomendação 
 3. Saldo de créditos e volume de conversas (impacto: automação 14 e necessidade de fila/Redis).
 
 Qualquer um desses fatos que contradiga uma decisão acima reabre a decisão com o usuário.
+
+### Resultado da leitura (2026-12-17)
+1. Um único workspace (`Meu Workspace`), status **TRIAL**, 608 créditos; 1 agente (`Carlito`, tipo SALE, modelo DEEPSEEK_V4_FLASH); canais WHATSAPP (não oficial, sem agente, desconectado), Z_API (conectado), MERCADO_LIVRE (desconectado), WIDGET (conectado). **Nenhum canal CLOUD_API** → janela de 24h não se aplica a este workspace.
+2. **Nenhum webhook configurado** → sem conflito com outro sistema.
+3. Volume: 4 chats e 8 atendimentos, criados entre 2026-12-11 e 2026-12-16; 392 créditos gastos em dezembro. **Contradiz "créditos ilimitados" (R1-Q5) e é pequeno demais para histórico de 90 dias e para ~50 casos rotulados por automação.** Decisões reabertas na rodada 5.

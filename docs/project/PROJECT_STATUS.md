@@ -29,7 +29,7 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | Node GPT Maker no n8n | Concluído — 1.0.5 instalado e carregado; 42 operações confirmadas | API_CATALOG |
 | Atualização do n8n para 3.6.6 | Concluído (backup + ensaio + atualização) | RUNBOOK |
 | WAHA no ar e protegido | Concluído; sessão WhatsApp desconectada | RUNBOOK |
-| Leitura da conta GPT Maker | Bloqueado — token vazio | — |
+| Leitura da conta GPT Maker | Concluído (13 endpoints GET confirmados) — fatos reabrem decisões (rodada 5 do Grill) | API_CATALOG, GRILL_DECISIONS |
 | PoC do analista IA | Bloqueado — depende do token | — |
 | Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
 | Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
@@ -38,7 +38,7 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da aprovação do plano).
 
 ## Pendências do usuário
-- Preencher `GPTMAKER_API_TOKEN` no `.env` (o arquivo já existe, com as credenciais do banco).
+- Responder a rodada 5 do Grill (workspace piloto, créditos, dados de homologação, canal de alertas).
 - Informar plataformas de anúncio (automação 8).
 - Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 

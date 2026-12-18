@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 — leitura da conta GPT Maker
+- 13 endpoints GET confirmados por teste; estruturas reais sem valores em `tests/fixtures/gptmaker/response-shapes-2026-12-17.json`.
+- Fatos: workspace TRIAL com 608 créditos, 1 agente, 4 canais (sem Cloud API), nenhum webhook configurado, 4 chats / 8 atendimentos.
+- Decisões do Grill reabertas (rodada 5): workspace piloto, créditos, dados de homologação, canal de alertas.
+
 ## 2026-12-17 — n8n 3.6.6 e WAHA
 - Backup completo dos volumes da stack; n8n atualizado de 2.18.4 para 3.6.6 após ensaio numa cópia; community nodes carregando com `N8N_UNVERIFIED_PACKAGES_ENABLED=true`.
 - WAHA no ar, fixado em 2026.9.2, protegido por chave e senha; credencial `WAHA account` do n8n atualizada.
