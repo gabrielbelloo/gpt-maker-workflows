@@ -65,6 +65,31 @@ Observação: por ter sido instalado manualmente, o pacote pode não aparecer na
 
 Aviso não resolvido: o modo interno do task runner está obsoleto e o runner Python interno não sobe (sem Python na imagem). Não afeta Code nodes em JavaScript.
 
+## Banco do projeto: migrações, cadastro e backup (testado em 2026-12-18)
+Pré-requisito: Postgres da stack no ar (`docker compose -f ..\n8n-waha-local\docker-compose.yml up -d postgres`). Os scripts usam `docker exec` no container `n8n-waha-local-postgres-1` e leem a senha do `.env` (nunca na linha de comando).
+```powershell
+python -I db/migrate.py status
+```
+```powershell
+python -I db/migrate.py up
+```
+```powershell
+python -I db/migrate.py down --steps 1
+```
+```powershell
+python -I db/seed.py 0001_sandbox_tenant.sql
+```
+```powershell
+python -I db/backup.py backup
+```
+```powershell
+python -I db/backup.py restore-test
+```
+- Migrações: `db/migrations/NNNN_nome.sql` + `NNNN_nome.down.sql`; cada uma em transação única com registro em `schema_migrations` (checksum). Arquivo alterado depois de aplicado bloqueia o `up`.
+- Backups em `..\n8n-waha-local-backups\gptm_intel\` (ou `GPTM_BACKUP_DIR`), mantidos os 14 mais recentes. **Podem conter dados pessoais.**
+- Restauração real: `pg_restore` num banco novo, conferir com `restore-test`, depois trocar. O teste usa o banco temporário `gptm_intel_restore_test` e o apaga.
+- Testes: `python -I tests/db/test_core_base.py` (cria e apaga `gptm_intel_test`).
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
@@ -72,7 +97,7 @@ Aviso não resolvido: o modo interno do task runner está obsoleto e o runner Py
 | Atualizar n8n para 3.x | **Testado** (ver abaixo) |
 | Cloudflare Tunnel | Pendente (`cloudflared` não instalado) |
 | Credenciais n8n: GPT Maker, Google Sheets, Postgres `gptm_intel` | Pendente |
-| Migrações em `db/migrations/` | Pendente (Fase 2) |
-| Backup e restauração | Pendente |
+| Migrações em `db/migrations/` | **Testado** (2026-12-18) |
+| Backup e restauração | **Testado** manualmente (2026-12-18); agendamento diário pendente de autorização |
 | Reprocessar eventos com falha | Pendente |
 | Rollback de workflow | Pendente |

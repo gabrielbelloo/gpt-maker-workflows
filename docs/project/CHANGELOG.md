@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 — Fase 2, incremento 2.1
+- Fase 1 aprovada; Fase 2 iniciada.
+- `db/migrate.py` (aplicar, reverter, status com checksum), `db/seed.py`, `db/backup.py` (backup e teste de restauração).
+- Migração `0001_core_base`: `tenants`, `tenant_configs`, `agents`, `channels`, `sync_watermarks`, `processing_failures`; aplicada no `gptm_intel`.
+- Sandbox cadastrado como cliente com a configuração do piloto (modo sombra ligado).
+- 14 testes de banco; backup e restauração conferidos. Tabelas do `DATA_MODEL.md` renomeadas para o plural.
+
 ## 2026-12-18 — decisão sobre o momento da análise
 - D-040: análise após 15 min sem mensagem nova; automação 4 no fim do atendimento.
 

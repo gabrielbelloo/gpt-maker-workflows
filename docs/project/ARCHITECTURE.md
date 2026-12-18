@@ -17,7 +17,7 @@ Status: **proposta da Fase 1 (2026-12-18), aguardando aprovação**. Fatos que s
                                         │  normalização (contatos, chats,
                                         │  mensagens, atendimentos, eventos)
                                         ▼
-                         analysis_job (fila no Postgres, com espera de ociosidade)
+                         analysis_jobs (fila no Postgres, com espera de ociosidade)
                                         │
                      CORE | ANALISTA | EXECUTOR ──► agente analista (/conversation)
                                         │           (workspace do analista)
@@ -49,17 +49,17 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 
 | Workflow | Gatilho | Responsabilidade |
 |---|---|---|
-| `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenant`), valida o agente no cadastro, grava `inbound_event` com chave de deduplicação, responde 200. Rejeita sem segredo válido |
+| `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenants`), valida o agente no cadastro, grava `inbound_events` com chave de deduplicação, responde 200. Rejeita sem segredo válido |
 | `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` | Chamado pela ingestão (sem esperar) + varredura a cada 5 min | Converte eventos brutos em entidades; agenda análises; marca evento processado ou falho |
 | `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) + manual para a importação inicial | Lê chats e atendimentos em ordem decrescente até a marca d'água; busca mensagens dos chats alterados; mesma normalização |
 | `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
-| `GPTM \| CORE \| ANALISTA \| EXECUTOR` | A cada minuto | Pega jobs vencidos (`SKIP LOCKED`), chama o analista, grava resultado e `analyst_run` |
+| `GPTM \| CORE \| ANALISTA \| EXECUTOR` | A cada minuto | Pega jobs vencidos (`SKIP LOCKED`), chama o analista, grava resultado e `analyst_runs` |
 | `GPTM \| CORE \| ANALISTA \| CHAMADA` | Subworkflow | Monta prompt (tarefa versionada + transcrição JSON), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
 | `GPTM \| CORE \| SAIDA \| SHEETS` | Subworkflow | Escreve linhas nas abas do cliente, guarda a referência da linha |
-| `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê a coluna `status` das abas de aprovação; aprovado → `external_action` aprovada |
+| `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê a coluna `status` das abas de aprovação; aprovado → `external_actions` aprovada |
 | `GPTM \| CORE \| ACAO \| EXECUTOR` | A cada 5 min | Executa ações aprovadas uma vez (chave de idempotência), registra resultado |
 | `GPTM \| CORE \| SAIDA \| ALERTA` | Subworkflow | Envia pelo canal `GPTM \| ALERTAS` (`start-conversation`) ou WAHA; deduplica; em modo sombra envia só ao usuário |
-| `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failure` (transitório × permanente), alerta falhas permanentes |
+| `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failures` (transitório × permanente), alerta falhas permanentes |
 | `GPTM \| CORE \| MANUTENCAO \| RETENCAO` | Diário | Apaga texto de mensagens > 12 meses e eventos brutos processados; agregados ficam |
 
 Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n local por CLI (`n8n import:workflow`) e exportados de volta após edição. Credenciais nunca vão para o JSON.
@@ -72,13 +72,13 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 - Gatilho por conversa (D-040): o evento agenda a análise, que roda após 15 min sem mensagem nova (configurável por cliente); o job é reprogramado a cada mensagem. Fim de atendimento dispara a análise da automação 4 sem espera.
 - Tarefas iniciais (uma chamada cada; a fusão de tarefas numa chamada só entra se um novo benchmark mantiver a qualidade): `intent` (1), `crm_extract` (16), `unresolved` (4), `voc` (7), `churn` (21), `recovery_draft` (2), `knowledge_cluster`/`knowledge_draft` (9), `lab_grade` (10), `agent_audit` (24).
 - Saída sempre com `confidence` e `evidence` (ID e trecho literal da mensagem). Evidência que não aparece na transcrição invalida o item.
-- Saída inválida: uma nova tentativa; persistindo, `analyst_run` com falha e o job vai para `failed` sem efeito.
+- Saída inválida: uma nova tentativa; persistindo, `analyst_runs` com falha e o job vai para `failed` sem efeito.
 
 ## 5. Desenho por automação
 
 | Nº | Workflow(s) | Fluxo |
 |---|---|---|
-| 14 | `GPTM \| ESTRATEGICO \| CREDITOS \| COLETA`, `… \| RELATORIO` | Diário: saldo do workspace + consumo por agente/dia/modelo → `credit_*`; anomalia = dia > 2× mediana de 14 dias → alerta; projeção = saldo ÷ média de 14 dias; relatório semanal |
+| 14 | `GPTM \| ESTRATEGICO \| CREDITOS \| COLETA`, `… \| RELATORIO` | Diário: saldo do workspace + consumo por agente/dia/modelo → `credit_balance_snapshots`/`daily_credit_usages`; anomalia = dia > 2× mediana de 14 dias → alerta; projeção = saldo ÷ média de 14 dias; relatório semanal |
 | 15 | `GPTM \| VENDEDOR \| IDENTIDADE \| VINCULO` | Na normalização de contato: telefone E.164 e e-mail minúsculo; coincidência exata → vínculo automático; nome parecido → fila de revisão; vínculo reversível |
 | 1 | `GPTM \| VENDEDOR \| RADAR DE INTENCAO \| ANALISE` | Job `intent` → oportunidade (nota, etapa, sinais com evidência) + histórico; cruzou a nota de corte → planilha + alerta (uma vez por oportunidade e etapa) |
 | 16 | `GPTM \| VENDEDOR \| CRM AUTOMATICO \| EXTRACAO`, `… \| SINCRONIZACAO` | Job `crm_extract` → campos com confiança; regra: humano nunca sobrescrito, ≥0,8 substitui, abaixo vira sugestão; histórico; adaptador envia ao CRM configurado |
@@ -103,7 +103,7 @@ Operações que todo adaptador implementa (entrada e saída no formato canônico
 | `set_fields` | campos comerciais alterados + origem | resultado por campo |
 | `add_activity` | nota/compromisso com evidência | `remote_id` |
 
-Adaptadores: `canonical_only` (padrão, só Postgres) e `hubspot` (homologação, gravação automática). CRM real de produção: gravação só com aprovação. Mapeamento por cliente fica na configuração; `crm_sync` guarda `remote_id` e hash do último envio para não repetir.
+Adaptadores: `canonical_only` (padrão, só Postgres) e `hubspot` (homologação, gravação automática). CRM real de produção: gravação só com aprovação. Mapeamento por cliente fica na configuração; `crm_sync_states` guarda `remote_id` e hash do último envio para não repetir.
 
 ## 7. Segurança e isolamento
 

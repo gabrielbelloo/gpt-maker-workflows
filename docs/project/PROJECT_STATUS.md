@@ -3,8 +3,8 @@
 Última atualização: 2026-12-18
 
 ## Fase atual
-**Etapa 7 / Fase 1 — Aguardando aprovação.**
-Investigação e planejamento concluídos: [PHASE1_REPORT.md](PHASE1_REPORT.md). Nenhuma implementação antes da aprovação expressa.
+**Fase 2 — Infraestrutura compartilhada: Em desenvolvimento.**
+Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incremento 2.1 (banco base) concluído e testado; agendamento diário do backup aguarda autorização.
 
 ## Etapas da primeira execução
 
@@ -16,7 +16,7 @@ Investigação e planejamento concluídos: [PHASE1_REPORT.md](PHASE1_REPORT.md).
 | 4. Arquivos de contexto | Concluído — carregamento de `CLAUDE.md`, `AGENTS.md`, regras, skills e subagentes confirmado na sessão de 2026-12-17 |
 | 5. Investigação do ambiente | Concluído (pendentes: amostras de webhook e dados reais, dependentes de autorização e token) |
 | 6. Planejamento | Concluído (2026-12-18) |
-| 7. Aprovação do plano | Aguardando aprovação |
+| 7. Aprovação do plano | Concluído (2026-12-18) |
 
 ## Investigação — progresso
 
@@ -36,8 +36,16 @@ Investigação e planejamento concluídos: [PHASE1_REPORT.md](PHASE1_REPORT.md).
 | Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
 | Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
 
+## Fase 2 — progresso
+
+| Incremento | Estado | Evidência |
+|---|---|---|
+| 2.1 Banco base, cadastro do sandbox, backup | Concluído (agendamento do backup pendente) | tests/reports/2026-12-18-core-db-base.md |
+| 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Não iniciado | — |
+| 2.3–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
+
 ## Automações
-Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da aprovação do plano).
+Todas as 13: **Não iniciado** (Fase 3 em diante).
 
 ## Pendências do usuário
 - Conectar o número dedicado ao canal `GPTM | ALERTAS` (QR code no painel do GPT Maker).
@@ -53,4 +61,4 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Decisões do planejamento registradas (D-039, D-040). Falta o usuário autorizar (ou não) a Fase 2 com base em [PHASE1_REPORT.md](PHASE1_REPORT.md). Com a aprovação, o primeiro incremento é 2.1 (migrações base e backup do `gptm_intel`).
+Incremento 2.2: credenciais do GPT Maker e do `gptm_intel` no n8n, subworkflow `GPTM | CORE | GPTMAKER | CLIENTE` e Error Workflow. Pendência do usuário: autorizar a tarefa agendada do backup diário.
