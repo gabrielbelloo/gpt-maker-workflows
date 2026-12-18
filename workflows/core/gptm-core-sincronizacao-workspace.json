@@ -1,0 +1,900 @@
+{
+  "id": "gptmCoreSyncWs01",
+  "name": "GPTM | CORE | SINCRONIZACAO | WORKSPACE",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 3000,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000002",
+      "name": "Travar execucao",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Tenta pegar a trava de sincronização do cliente por 55 minutos. $1 workspace_id.\n-- Devolve uma linha (acquired = true) se conseguiu; nenhuma linha se outra execução está com ela.\nINSERT INTO sync_locks AS t (workspace_id, lock_name, locked_until)\nSELECT $1, 'sync_api', now() + interval '55 minutes'\nWHERE EXISTS (SELECT 1 FROM tenants WHERE workspace_id = $1)\nON CONFLICT (workspace_id, lock_name) DO UPDATE\n  SET locked_until = EXCLUDED.locked_until\n  WHERE t.locked_until < now()\nRETURNING true AS acquired;\n",
+        "options": {
+          "queryReplacement": "={{ [ String($json.workspace_id ?? '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000003",
+      "name": "Ler estado",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        400,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Estado da sincronização de um cliente. $1 = workspace_id. Datas em epoch ms (formato da API).\nSELECT\n  (SELECT status = 'active' FROM tenants WHERE workspace_id = $1) AS tenant_active,\n  (SELECT (extract(epoch FROM last_seen_at) * 1000)::bigint FROM sync_watermarks\n    WHERE workspace_id = $1 AND resource = 'chats') AS chats_watermark_ms,\n  (SELECT (extract(epoch FROM last_seen_at) * 1000)::bigint FROM sync_watermarks\n    WHERE workspace_id = $1 AND resource = 'interactions') AS interactions_watermark_ms,\n  (SELECT (extract(epoch FROM min(start_at)) * 1000)::bigint FROM interactions\n    WHERE workspace_id = $1 AND status IN ('RUNNING', 'WAITING')) AS oldest_open_interaction_ms,\n  (SELECT config -> 'sync' FROM tenant_configs WHERE workspace_id = $1 AND active) AS sync_config;\n",
+        "options": {
+          "queryReplacement": "={{ [ String($('Entrada').first().json.workspace_id ?? '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000004",
+      "name": "Planejar leituras",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst entrada = $('Entrada').all();\nif (entrada.length !== 1) throw new Error('GPTMAKER_API permanent invalid_input: um cliente por chamada');\nconst ws = entrada[0].json.workspace_id;\nif (typeof ws !== 'string' || !/^[A-Za-z0-9]{1,64}$/.test(ws)) throw new Error('GPTMAKER_API permanent invalid_input: workspace_id invalido');\nconst state = $input.first().json;\nif (state.tenant_active !== true) return [{ json: { _skip: 'tenant_not_active' } }];\nif ($('Travar execucao').first().json.acquired !== true) return [{ json: { _skip: 'locked' } }];\nreturn planRequests(ws, state, state.sync_config, Date.now()).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000005",
+      "name": "Pode sincronizar",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        800,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._skip ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000006",
+      "name": "Ignorado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        520
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const reason = $input.first().json._skip;\nreturn [{ json: { workspace_id: $('Entrada').first().json.workspace_id, ok: reason === 'locked', skipped: reason } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000007",
+      "name": "Ler API",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000008",
+      "name": "Normalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst plan = $('Planejar leituras').all().map((i) => i.json);\nconst n = normalize(plan, $input.all().map((i) => i.json), Date.now());\nreturn [{ json: { workspace_id: $('Entrada').first().json.workspace_id, agents: JSON.stringify(n.agents), channels: JSON.stringify(n.channels),\n  contacts: JSON.stringify(n.contacts), interactions: JSON.stringify(n.interactions), chats: JSON.stringify(n.chats),\n  watermarks: JSON.stringify(n.watermarks), errors: n.errors, read: n.counts, future_items: n.future_items } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000009",
+      "name": "Gravar conversas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1400,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Grava cadastro e conversas lidos da API. Idempotente (ON CONFLICT).\n-- $1 workspace_id; $2..$6 listas JSON: agentes, canais, contatos, atendimentos, chats.\n-- Os CTEs veem o banco como estava antes do comando: agente novo de papel analyst/lab\n-- só marca chats como sintéticos na execução seguinte.\nWITH\na AS (\n  INSERT INTO agents AS t (workspace_id, agent_id, name, agent_type, api_status, synced_at)\n  SELECT $1, x.agent_id, x.name, x.agent_type, x.api_status, now()\n  FROM jsonb_to_recordset($2::jsonb) AS x(agent_id text, name text, agent_type text, api_status text)\n  ON CONFLICT (workspace_id, agent_id) DO UPDATE\n    SET name = EXCLUDED.name, agent_type = EXCLUDED.agent_type, api_status = EXCLUDED.api_status, synced_at = EXCLUDED.synced_at\n  RETURNING 1\n),\nch AS (\n  INSERT INTO channels AS t (workspace_id, channel_id, channel_type, name, agent_id, connected, synced_at)\n  SELECT $1, x.channel_id, x.channel_type, x.name, x.agent_id, x.connected, now()\n  FROM jsonb_to_recordset($3::jsonb) AS x(channel_id text, channel_type text, name text, agent_id text, connected boolean)\n  ON CONFLICT (workspace_id, channel_id) DO UPDATE\n    SET channel_type = EXCLUDED.channel_type, name = EXCLUDED.name, agent_id = EXCLUDED.agent_id,\n        connected = EXCLUDED.connected, synced_at = EXCLUDED.synced_at\n  RETURNING 1\n),\nco AS (\n  INSERT INTO contacts AS t (workspace_id, contact_id, name, phone_e164, email, first_seen_at, last_seen_at, updated_at)\n  SELECT $1, x.contact_id, x.name, x.phone_e164, x.email, x.first_seen_at, x.last_seen_at, now()\n  FROM jsonb_to_recordset($4::jsonb)\n       AS x(contact_id text, name text, phone_e164 text, email text, first_seen_at timestamptz, last_seen_at timestamptz)\n  ON CONFLICT (workspace_id, contact_id) DO UPDATE\n    SET name = COALESCE(EXCLUDED.name, t.name),\n        phone_e164 = COALESCE(EXCLUDED.phone_e164, t.phone_e164),\n        email = COALESCE(EXCLUDED.email, t.email),\n        first_seen_at = LEAST(t.first_seen_at, EXCLUDED.first_seen_at),\n        last_seen_at = GREATEST(t.last_seen_at, EXCLUDED.last_seen_at),\n        updated_at = now()\n  RETURNING 1\n),\ni AS (\n  INSERT INTO interactions AS t (workspace_id, interaction_id, chat_id, agent_id, contact_id, channel_type, protocol, status,\n                                 start_at, transfer_at, resolved_at, human_user_id, category_id, category_name, observation, synced_at)\n  SELECT $1, x.interaction_id, x.chat_id, x.agent_id, x.contact_id, x.channel_type, x.protocol, x.status,\n         x.start_at, x.transfer_at, x.resolved_at, x.human_user_id, x.category_id, x.category_name, x.observation, now()\n  FROM jsonb_to_recordset($5::jsonb)\n       AS x(interaction_id text, chat_id text, agent_id text, contact_id text, channel_type text, protocol text, status text,\n            start_at timestamptz, transfer_at timestamptz, resolved_at timestamptz, human_user_id text,\n            category_id text, category_name text, observation text)\n  ON CONFLICT (workspace_id, interaction_id) DO UPDATE\n    SET chat_id = COALESCE(EXCLUDED.chat_id, t.chat_id), agent_id = COALESCE(EXCLUDED.agent_id, t.agent_id),\n        contact_id = COALESCE(EXCLUDED.contact_id, t.contact_id), channel_type = COALESCE(EXCLUDED.channel_type, t.channel_type),\n        protocol = COALESCE(EXCLUDED.protocol, t.protocol), status = COALESCE(EXCLUDED.status, t.status),\n        start_at = COALESCE(EXCLUDED.start_at, t.start_at), transfer_at = COALESCE(EXCLUDED.transfer_at, t.transfer_at),\n        resolved_at = COALESCE(EXCLUDED.resolved_at, t.resolved_at), human_user_id = COALESCE(EXCLUDED.human_user_id, t.human_user_id),\n        category_id = COALESCE(EXCLUDED.category_id, t.category_id), category_name = COALESCE(EXCLUDED.category_name, t.category_name),\n        observation = COALESCE(EXCLUDED.observation, t.observation), synced_at = EXCLUDED.synced_at\n  RETURNING 1\n),\nc AS (\n  INSERT INTO chats AS t (workspace_id, chat_id, context_id, agent_id, channel_id, contact_id, chat_type, is_synthetic,\n                          human_talk, finished, created_at, last_message_at, last_message_id, synced_at)\n  SELECT $1, x.chat_id, x.context_id, x.agent_id, x.channel_id, x.contact_id, x.chat_type,\n         COALESCE(x.context_id LIKE 'gptm-%', false)\n           OR EXISTS (SELECT 1 FROM agents g WHERE g.workspace_id = $1 AND g.agent_id = x.agent_id AND g.role IN ('analyst', 'lab')),\n         x.human_talk, x.finished, x.created_at, x.last_message_at, x.last_message_id, now()\n  FROM jsonb_to_recordset($6::jsonb)\n       AS x(chat_id text, context_id text, agent_id text, channel_id text, contact_id text, chat_type text,\n            human_talk boolean, finished boolean, created_at timestamptz, last_message_at timestamptz, last_message_id text)\n  ON CONFLICT (workspace_id, chat_id) DO UPDATE\n    SET context_id = COALESCE(EXCLUDED.context_id, t.context_id),\n        agent_id = COALESCE(EXCLUDED.agent_id, t.agent_id),\n        channel_id = COALESCE(EXCLUDED.channel_id, t.channel_id),\n        contact_id = COALESCE(EXCLUDED.contact_id, t.contact_id),\n        chat_type = COALESCE(EXCLUDED.chat_type, t.chat_type),\n        is_synthetic = t.is_synthetic OR EXCLUDED.is_synthetic,\n        human_talk = COALESCE(EXCLUDED.human_talk, t.human_talk),\n        finished = COALESCE(EXCLUDED.finished, t.finished),\n        created_at = COALESCE(t.created_at, EXCLUDED.created_at),\n        last_message_id = CASE WHEN t.last_message_at IS NULL OR EXCLUDED.last_message_at >= t.last_message_at\n                               THEN EXCLUDED.last_message_id ELSE t.last_message_id END,\n        last_message_at = GREATEST(t.last_message_at, EXCLUDED.last_message_at),\n        synced_at = EXCLUDED.synced_at\n  RETURNING 1\n)\nSELECT (SELECT count(*) FROM a) AS agents, (SELECT count(*) FROM ch) AS channels, (SELECT count(*) FROM co) AS contacts,\n       (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM c) AS chats;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.agents, $json.channels, $json.contacts, $json.interactions, $json.chats ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000010",
+      "name": "Listar chats sem mensagens",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1600,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Chats cujas mensagens ainda não cobrem a última atividade, fora da espera de nova tentativa.\n-- $1 workspace_id, $2 limite por execução. synced_through_ms: até onde marcar se a leitura terminar bem\n-- (chat sem data de atividade usa a criação ou agora, para não ficar pendente para sempre).\nSELECT chat_id,\n       (extract(epoch FROM COALESCE(last_message_at, created_at, now())) * 1000)::bigint AS synced_through_ms,\n       (extract(epoch FROM messages_synced_at) * 1000)::bigint AS messages_synced_ms\nFROM chats\nWHERE workspace_id = $1\n  AND (messages_synced_at IS NULL OR messages_synced_at < last_message_at)\n  AND (messages_sync_next_at IS NULL OR messages_sync_next_at <= now())\nORDER BY last_message_at DESC NULLS LAST\nLIMIT $2;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Entrada').first().json.workspace_id, Math.min(2000, Math.max(1, Number(($('Ler estado').first().json.sync_config || {}).max_chats_per_run) || 500)) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000011",
+      "name": "Planejar mensagens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst cfg = syncConfig($('Ler estado').first().json.sync_config);\nconst reqs = messageRequests($('Entrada').first().json.workspace_id, $input.all().map((i) => i.json), cfg);\nreturn reqs.length ? reqs.map((json) => ({ json: Object.assign(json, { batch_size: cfg.message_batch_size }) })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000012",
+      "name": "Ha mensagens a buscar",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2000,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000013",
+      "name": "Lotes de chats",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "batchSize": "={{ $('Planejar mensagens').first().json.batch_size || 25 }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000014",
+      "name": "Pedidos do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map((i) => ({ json: i.json }));\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000015",
+      "name": "Ler mensagens",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        60
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000016",
+      "name": "Normalizar mensagens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst reqs = $('Pedidos do lote').all().map((i) => i.json);\nconst n = normalizeMessages(reqs, $input.all().map((i) => i.json));\nreturn [{ json: { messages: JSON.stringify(n.messages), done: JSON.stringify(n.done), failed: JSON.stringify(n.failed),\n  errors: n.errors, chats: reqs.length, chat_ids: JSON.stringify(reqs.map((r) => ({ chat_id: r.chat_id }))) } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000017",
+      "name": "Gravar mensagens",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3000,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Grava mensagens lidas da API e o resultado por chat. Idempotente.\n-- $1 workspace_id; $2 mensagens (JSON); $3 chats concluídos (JSON: chat_id, synced_through);\n-- $4 chats com falha (JSON: chat_id) — ganham espera crescente (1 h, 2 h, 4 h... até 24 h).\n-- Campos que só o webhook traz (from_ad, referral) e a origem (source) do primeiro registro são preservados.\nWITH\nm AS (\n  INSERT INTO messages AS t (workspace_id, message_id, chat_id, role, message_type, text, media, sent_at, sequence,\n                             agent_id, human_user_id, has_error, source)\n  SELECT $1, x.message_id, x.chat_id, x.role, x.message_type, x.text, x.media, x.sent_at, x.sequence,\n         x.agent_id, x.human_user_id, x.has_error, 'api'\n  FROM jsonb_to_recordset($2::jsonb)\n       AS x(message_id text, chat_id text, role text, message_type text, text text, media jsonb, sent_at timestamptz,\n            sequence integer, agent_id text, human_user_id text, has_error boolean)\n  ON CONFLICT (workspace_id, message_id) DO UPDATE\n    SET chat_id = COALESCE(EXCLUDED.chat_id, t.chat_id), role = COALESCE(EXCLUDED.role, t.role),\n        message_type = COALESCE(EXCLUDED.message_type, t.message_type), text = COALESCE(EXCLUDED.text, t.text),\n        media = COALESCE(EXCLUDED.media, t.media), sent_at = COALESCE(EXCLUDED.sent_at, t.sent_at),\n        sequence = COALESCE(EXCLUDED.sequence, t.sequence), agent_id = COALESCE(EXCLUDED.agent_id, t.agent_id),\n        human_user_id = COALESCE(EXCLUDED.human_user_id, t.human_user_id), has_error = COALESCE(EXCLUDED.has_error, t.has_error)\n  RETURNING 1\n),\nd AS (\n  UPDATE chats AS c\n     SET messages_synced_at = GREATEST(c.messages_synced_at, x.synced_through),\n         messages_sync_attempts = 0, messages_sync_next_at = NULL\n    FROM jsonb_to_recordset($3::jsonb) AS x(chat_id text, synced_through timestamptz)\n   WHERE c.workspace_id = $1 AND c.chat_id = x.chat_id\n  RETURNING 1\n),\nf AS (\n  UPDATE chats AS c\n     SET messages_sync_attempts = c.messages_sync_attempts + 1,\n         messages_sync_next_at = now() + LEAST(interval '1 hour' * power(2, LEAST(c.messages_sync_attempts, 10)), interval '24 hours')\n    FROM jsonb_to_recordset($4::jsonb) AS x(chat_id text)\n   WHERE c.workspace_id = $1 AND c.chat_id = x.chat_id\n  RETURNING 1\n)\nSELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM d) AS chats, (SELECT count(*) FROM f) AS failed;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Entrada').first().json.workspace_id, $json.messages, $json.done, $json.failed ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000018",
+      "name": "Resumo do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst ws = $('Entrada').first().json.workspace_id;\nconst g = $input.first().json;\nconst n = $('Normalizar mensagens').first().json;\nconst writeFailed = g.messages === undefined;\nconst reqs = $('Pedidos do lote').all().map((i) => i.json);\nconst errors = writeFailed\n  ? reqs.map((r) => ({ resource: 'messages', chat_id: r.chat_id, error_class: 'transient', error_code: 'write_failed', error: g.error }))\n  : n.errors;\nreturn [{ json: { chats: n.chats, completed: writeFailed ? 0 : Number(g.chats), failed: writeFailed ? n.chats : Number(g.failed),\n  messages_written: writeFailed ? 0 : Number(g.messages), errors: errors.length,\n  error_codes: errors.map((e) => e.error_code), defer_json: writeFailed ? n.chat_ids : '[]', events: failureEvents(ws, errors) } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000019",
+      "name": "Adiar chats do lote",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3400,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Adia chats cujo lote não pôde ser gravado (mesma espera crescente das falhas de leitura).\n-- $1 workspace_id; $2 JSON: [{chat_id}].\nUPDATE chats AS c\n   SET messages_sync_attempts = c.messages_sync_attempts + 1,\n       messages_sync_next_at = now() + LEAST(interval '1 hour' * power(2, LEAST(c.messages_sync_attempts, 10)), interval '24 hours')\n  FROM jsonb_to_recordset($2::jsonb) AS x(chat_id text)\n WHERE c.workspace_id = $1 AND c.chat_id = x.chat_id\nRETURNING c.chat_id;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Entrada').first().json.workspace_id, $('Resumo do lote').first().json.defer_json ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000020",
+      "name": "Lote com falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3600,
+        60
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $('Resumo do lote').first().json.events.length > 0 ? 0 : 1 }}"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000021",
+      "name": "Eventos do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        -60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $('Resumo do lote').first().json.events.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000022",
+      "name": "Registrar falhas do lote",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4000,
+        -60
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000023",
+      "name": "Fim do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4200,
+        60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo do lote').first().json);\ndelete s.events;\ndelete s.defer_json;\nreturn [{ json: s }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000024",
+      "name": "Atualizar marcas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2400,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Avança as marcas d'água dos recursos lidos sem erro. Nunca retrocede nem passa de agora.\n-- $1 workspace_id; $2 JSON: [{resource, last_seen_at}].\nINSERT INTO sync_watermarks AS t (workspace_id, resource, last_seen_at, last_run_at)\n-- LEAST ignora NULL: sem leitura (NULL) a marca não pode virar \"agora\".\nSELECT $1, x.resource, CASE WHEN x.last_seen_at IS NULL THEN NULL ELSE LEAST(x.last_seen_at, now()) END, now()\nFROM jsonb_to_recordset($2::jsonb) AS x(resource text, last_seen_at timestamptz)\nON CONFLICT (workspace_id, resource) DO UPDATE\n  SET last_seen_at = GREATEST(t.last_seen_at, EXCLUDED.last_seen_at), last_run_at = EXCLUDED.last_run_at\nRETURNING resource, last_seen_at;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Entrada').first().json.workspace_id, $('Normalizar').first().json.watermarks ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000025",
+      "name": "Liberar trava",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2600,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Libera a trava de sincronização do cliente. $1 workspace_id.\nUPDATE sync_locks SET locked_until = now() WHERE workspace_id = $1 AND lock_name = 'sync_api'\nRETURNING workspace_id;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Entrada').first().json.workspace_id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000026",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica do subworkflow GPTM | CORE | SINCRONIZACAO | WORKSPACE.\n// Funções puras: testadas em tests/workflows/sync.test.mjs e embutidas nos Code nodes.\n//\n// Fluxo: planRequests → cliente GPT Maker → normalize → SQL de gravação →\n//        messageRequests → (lotes) cliente → normalizeMessages → SQL de mensagens → marcas d'água.\n// Pedidos e respostas do cliente são casados pela referência (ref), nunca pela posição.\n\nconst SYNC_LIMITS = {\n  // nome: [padrão, mínimo, máximo] — sobrescrevíveis por cliente em tenant_configs.config.sync\n  interactions_lookback_hours: [72, 1, 720],\n  open_lookback_days: [30, 1, 90],\n  initial_import_days: [90, 1, 3650],\n  overlap_ms: [5 * 60 * 1000, 0, 3600 * 1000],\n  max_chats_per_run: [500, 1, 2000],\n  message_batch_size: [25, 1, 100],\n};\nconst FUTURE_TOLERANCE_MS = 60 * 1000;\nconst DAY_MS = 24 * 3600 * 1000;\nconst CHAT_API_ID = /^public-api-([0-9A-Fa-f]{32})?-(.+)$/;\n\n// Configuração validada: valor fora do intervalo ou não numérico volta ao padrão.\nfunction syncConfig(raw) {\n  const cfg = {};\n  const src = raw && typeof raw === 'object' ? raw : {};\n  for (const [k, [def, min, max]] of Object.entries(SYNC_LIMITS)) {\n    const n = num(src[k]);\n    cfg[k] = n !== null && n >= min && n <= max ? n : def;\n  }\n  return cfg;\n}\n\n// O Postgres devolve bigint como texto ao n8n: aceitar número ou texto numérico.\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(v);\n  return Number.isFinite(n) ? n : null;\n}\n\n// Remove o caractere NUL (o Postgres rejeita em text/jsonb e travaria o lote inteiro).\nfunction clean(v) {\n  return typeof v === 'string' ? v.replace(/\\u0000/g, '') : v;\n}\n\nfunction str(v) {\n  const s = clean(v);\n  return typeof s === 'string' && s.trim() !== '' ? s.trim() : null;\n}\n\nfunction toIso(ms) {\n  const n = num(ms);\n  if (n === null || n <= 0 || n > 8.64e15) return null;\n  return new Date(n).toISOString();\n}\n\n// Hash curto e estável (FNV-1a 32 bits) para citar um chat em falhas sem expor o ID.\nfunction shortHash(text) {\n  let h = 0x811c9dc5;\n  for (const ch of String(text)) {\n    h ^= ch.codePointAt(0);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// \"public-api-<agentId>-<contextId>\" (chats criados pela API de conversa; confirmado por teste).\nfunction contextIdOf(chatId) {\n  const m = CHAT_API_ID.exec(String(chatId || ''));\n  return m ? m[2] : null;\n}\n\n// Só dígitos com \"+\". Formato de origem (com ou sem DDI) é hipótese: sem DDI fica como veio.\nfunction normalizePhone(v) {\n  const digits = String(v ?? '').replace(/\\D/g, '');\n  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;\n}\n\n// state: linha de sync-state.sql. Devolve as leituras pedidas ao cliente GPT Maker.\nfunction planRequests(workspaceId, state, config, nowMs) {\n  const cfg = syncConfig(config);\n  const now = num(nowMs) ?? Date.now();\n  const firstRunLimit = now - cfg.initial_import_days * DAY_MS;\n  const ws = encodeURIComponent(workspaceId);\n  const base = { workspace_id: workspaceId, method: 'GET', paginate: true, page_size: 100, max_pages: 1000, return_errors: true };\n  const req = (resource, extra) => Object.assign({ ref: resource, resource, path: `/v2/workspace/${ws}/${resource}` }, base, extra || {});\n\n  const iw = num(state && state.interactions_watermark_ms);\n  let interactionsLimit = firstRunLimit;\n  if (iw !== null) {\n    // Relê a janela de retroatividade e os atendimentos ainda abertos (status muda sem mudar startAt),\n    // mas nunca mais que open_lookback_days para trás.\n    interactionsLimit = iw - cfg.interactions_lookback_hours * 3600 * 1000;\n    const open = num(state.oldest_open_interaction_ms);\n    if (open !== null) interactionsLimit = Math.min(interactionsLimit, Math.max(open - 1, now - cfg.open_lookback_days * DAY_MS));\n  }\n  const cw = num(state && state.chats_watermark_ms);\n  const chatsLimit = cw !== null ? cw - cfg.overlap_ms : firstRunLimit;\n  return [\n    req('agents'),\n    req('channels'),\n    req('interactions', { stop_when: { field: 'startAt', at_or_below: interactionsLimit } }),\n    req('chats', { stop_when: { field: 'time', at_or_below: chatsLimit } }),\n  ];\n}\n\nfunction mergeContact(map, c) {\n  if (!c.contact_id) return;\n  const prev = map.get(c.contact_id);\n  if (!prev) { map.set(c.contact_id, c); return; }\n  for (const k of ['name', 'phone_e164', 'email']) if (!prev[k] && c[k]) prev[k] = c[k];\n  if (c.first_seen_at && (!prev.first_seen_at || c.first_seen_at < prev.first_seen_at)) prev.first_seen_at = c.first_seen_at;\n  if (c.last_seen_at && (!prev.last_seen_at || c.last_seen_at > prev.last_seen_at)) prev.last_seen_at = c.last_seen_at;\n}\n\nfunction uniqueBy(rows, key) {\n  const map = new Map();\n  for (const r of rows) if (r[key]) map.set(r[key], r);\n  return [...map.values()];\n}\n\n// Maior data lida, ignorando datas no futuro (relógio errado não pode empurrar a marca d'água).\nfunction watermarkOf(rows, field, now) {\n  let max = null;\n  for (const r of rows) {\n    const v = num(r[field]);\n    if (v !== null && v <= now + FUTURE_TOLERANCE_MS && (max === null || v > max)) max = v;\n  }\n  return max;\n}\n\nfunction errorText(e) {\n  if (typeof e === 'string') return e.slice(0, 300);\n  if (e && typeof e.message === 'string') return e.message.slice(0, 300);\n  return 'sem resultado';\n}\n\nfunction resultError(resource, r, extra) {\n  return Object.assign({ resource, error_class: r.error_class === 'transient' ? 'transient' : 'permanent',\n    error_code: r.error_code || 'no_result', error: errorText(r.error) }, extra || {});\n}\n\n// plan: itens de planRequests; results: saídas do cliente (casadas por ref).\nfunction normalize(plan, results, nowMs) {\n  const now = num(nowMs) ?? Date.now();\n  const out = { agents: [], channels: [], interactions: [], chats: [], contacts: [], watermarks: [], errors: [], counts: {}, future_items: 0 };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  const contacts = new Map();\n  for (const req of plan) {\n    const r = byRef.get(req.ref) || {};\n    if (r.ok !== true || !Array.isArray(r.data)) {\n      out.errors.push(resultError(req.resource, r));\n      continue;\n    }\n    if (r.truncated) {\n      out.errors.push({ resource: req.resource, error_class: 'permanent', error_code: 'truncated', error: `limite de ${req.max_pages} páginas atingido` });\n    }\n    const rows = r.data.filter((x) => x && typeof x === 'object' && str(x.id));\n    out.counts[req.resource] = rows.length;\n    if (req.resource === 'agents') {\n      out.agents = uniqueBy(rows.map((a) => ({ agent_id: str(a.id), name: str(a.name) || str(a.id), agent_type: str(a.type), api_status: str(a.status) })), 'agent_id');\n    } else if (req.resource === 'channels') {\n      out.channels = uniqueBy(rows.map((c) => ({\n        channel_id: str(c.id), channel_type: str(c.type) || 'UNKNOWN', name: str(c.name) || str(c.id),\n        agent_id: str(c.agentId), connected: typeof c.connected === 'boolean' ? c.connected : null,\n      })), 'channel_id');\n    } else if (req.resource === 'interactions') {\n      out.interactions = uniqueBy(rows.map((x) => ({\n        interaction_id: str(x.id), chat_id: str(x.chatId), agent_id: str(x.agentId), contact_id: str(x.contactId),\n        channel_type: str(x.channelType), protocol: x.protocol == null ? null : str(String(x.protocol)), status: str(x.status),\n        start_at: toIso(x.startAt), transfer_at: toIso(x.transferAt), resolved_at: toIso(x.resolvedAt),\n        human_user_id: str(x.userId), category_id: str(x.categoryId), category_name: str(x.categoryName), observation: str(x.observation),\n      })), 'interaction_id');\n      for (const x of rows) {\n        mergeContact(contacts, { contact_id: str(x.contactId), name: str(x.contactName), phone_e164: normalizePhone(x.contactPhone),\n          email: str(x.contactEmail), first_seen_at: toIso(x.startAt), last_seen_at: toIso(x.resolvedAt || x.startAt) });\n      }\n      out.future_items += rows.filter((x) => num(x.startAt) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'interactions', last_seen_at: toIso(watermarkOf(rows, 'startAt', now)) });\n    } else if (req.resource === 'chats') {\n      out.chats = uniqueBy(rows.map((c) => ({\n        chat_id: str(c.id), context_id: contextIdOf(str(c.id)), agent_id: str(c.agentId), channel_id: str(c.channelId),\n        contact_id: str(c.contactId), chat_type: str(c.type), human_talk: typeof c.humanTalk === 'boolean' ? c.humanTalk : null,\n        finished: typeof c.finished === 'boolean' ? c.finished : null, created_at: toIso(c.createdAt),\n        last_message_at: toIso(c.time), last_message_id: str(c.lastMessageId),\n      })), 'chat_id');\n      for (const c of rows) {\n        mergeContact(contacts, { contact_id: str(c.contactId), name: null, phone_e164: normalizePhone(c.whatsappPhone),\n          email: null, first_seen_at: toIso(c.createdAt), last_seen_at: toIso(c.time) });\n      }\n      out.future_items += rows.filter((x) => num(x.time) > now + FUTURE_TOLERANCE_MS).length;\n      if (!r.truncated) out.watermarks.push({ resource: 'chats', last_seen_at: toIso(watermarkOf(rows, 'time', now)) });\n    }\n  }\n  out.contacts = [...contacts.values()];\n  return out;\n}\n\n// pending: linhas de sync-pending-chats.sql (chat_id, synced_through_ms, messages_synced_ms).\nfunction messageRequests(workspaceId, pending, config) {\n  const cfg = syncConfig(config);\n  return (pending || []).filter((p) => p && str(p.chat_id)).map((p) => {\n    const synced = num(p.messages_synced_ms);\n    return {\n      ref: p.chat_id, chat_id: p.chat_id, synced_through: toIso(p.synced_through_ms), is_new: synced === null,\n      workspace_id: workspaceId, method: 'GET', path: `/v2/chat/${encodeURIComponent(p.chat_id)}/messages`,\n      paginate: true, page_size: 100, max_pages: 1000, return_errors: true,\n      // Mensagens: página 1 = mais novas; páginas vazias podem aparecer no meio (confirmado por teste).\n      max_empty_pages: 3,\n      stop_when: synced === null ? { field: 'sequence', at_or_below: 1 } : { field: 'time', at_or_below: synced - cfg.overlap_ms },\n    };\n  });\n}\n\nfunction mediaOf(m) {\n  const media = {};\n  for (const k of ['imageUrl', 'audioUrl', 'videoUrl', 'documentUrl', 'fileName']) if (str(m[k])) media[k] = str(m[k]);\n  return Object.keys(media).length ? media : null;\n}\n\n// requests: pedidos do lote (messageRequests); results: respostas do cliente (casadas por ref = chat_id).\n// Um chat só é marcado como sincronizado se a leitura chegou ao ponto pedido (stop_when) ou à\n// sequência 1; terminar por páginas vazias antes disso é histórico incompleto (falha, nova tentativa).\nfunction normalizeMessages(requests, results) {\n  const out = { messages: [], done: [], failed: [], errors: [] };\n  const byRef = new Map((results || []).filter((r) => r && typeof r.ref === 'string').map((r) => [r.ref, r]));\n  for (const req of requests) {\n    const r = byRef.get(req.ref) || {};\n    const rows = r.ok === true && Array.isArray(r.data) ? r.data.filter((m) => m && str(m.id)) : [];\n    for (const m of rows) {\n      out.messages.push({\n        message_id: str(m.id), chat_id: req.chat_id, role: str(m.role), message_type: str(m.type),\n        text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),\n        sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),\n        human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,\n      });\n    }\n    const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);\n    const complete = r.ok === true && Array.isArray(r.data) && !r.truncated\n      && (r.ended_by === 'stop_when' || reachedStart || rows.length === 0);\n    if (complete) {\n      out.done.push({ chat_id: req.chat_id, synced_through: req.synced_through });\n      continue;\n    }\n    out.failed.push({ chat_id: req.chat_id });\n    const code = r.ok !== true ? (r.error_code || 'no_result') : (r.truncated ? 'truncated' : 'incomplete_history');\n    out.errors.push(resultError('messages', Object.assign({}, r, { error_code: code,\n      error: r.ok === true ? `leitura terminou em ${r.ended_by || 'fim'} antes do início do histórico` : r.error }), { chat_id: req.chat_id }));\n  }\n  out.messages = uniqueBy(out.messages, 'message_id');\n  return out;\n}\n\n// Eventos no formato do Error Trigger, para GPTM | CORE | ERROS | TRATAMENTO.\n// Referência estável por recurso/chat (sem ID da execução) e chat citado só por hash.\nfunction failureEvents(workspaceId, errors) {\n  return errors.map((e) => {\n    const chat = e.chat_id ? `:chat#${shortHash(e.chat_id)}` : '';\n    return {\n      workspace_id: workspaceId,\n      workflow: { name: 'GPTM | CORE | SINCRONIZACAO | WORKSPACE' },\n      execution: {\n        id: `sync:${e.resource}${chat}`,\n        lastNodeExecuted: e.resource === 'messages' ? 'Ler mensagens' : 'Ler API',\n        error: { message: `GPTMAKER_API ${e.error_class} ${e.error_code} - ws=${workspaceId}: ${e.resource}${chat}: ${errorText(e.error)}` },\n      },\n    };\n  });\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { planRequests, normalize, messageRequests, normalizeMessages, failureEvents, syncConfig,\n    contextIdOf, normalizePhone, toIso, shortHash, clean, SYNC_LIMITS };\n}\n\n// --- n8n ---\nconst ws = $('Entrada').first().json.workspace_id;\nconst n = $('Normalizar').first().json;\nconst written = $('Gravar conversas').first().json;\nlet batches = [];\ntry { batches = $('Lotes de chats').all(0).map((i) => i.json).filter((b) => b.chats !== undefined); } catch (e) { batches = []; }\nconst sum = (k) => batches.reduce((a, b) => a + (Number(b[k]) || 0), 0);\nconst marks = $('Atualizar marcas').all().map((i) => i.json).filter((r) => r.resource);\nreturn [{ json: { workspace_id: ws, ok: n.errors.length === 0 && sum('errors') === 0, read: n.read, future_items: n.future_items,\n  written: { agents: Number(written.agents), channels: Number(written.channels), contacts: Number(written.contacts),\n    interactions: Number(written.interactions), chats: Number(written.chats) },\n  messages: { batches: batches.length, chats_requested: sum('chats'), chats_completed: sum('completed'), chats_failed: sum('failed'),\n    written: sum('messages_written'), errors: sum('errors') },\n  watermarks: marks, errors: n.errors.length, error_codes: n.errors.map((e) => `${e.resource}:${e.error_code}`).slice(0, 20),\n  failure_events: failureEvents(ws, n.errors) } }];\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000027",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3000,
+        400
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.errors > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000028",
+      "name": "Montar eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $json.failure_events.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000029",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3400,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5a1a0000-0000-4000-8000-000000000030",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Travar execucao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travar execucao": {
+      "main": [
+        [
+          {
+            "node": "Ler estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler estado": {
+      "main": [
+        [
+          {
+            "node": "Planejar leituras",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejar leituras": {
+      "main": [
+        [
+          {
+            "node": "Pode sincronizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pode sincronizar": {
+      "main": [
+        [
+          {
+            "node": "Ler API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignorado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler API": {
+      "main": [
+        [
+          {
+            "node": "Normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar": {
+      "main": [
+        [
+          {
+            "node": "Gravar conversas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar conversas": {
+      "main": [
+        [
+          {
+            "node": "Listar chats sem mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar chats sem mensagens": {
+      "main": [
+        [
+          {
+            "node": "Planejar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Ha mensagens a buscar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha mensagens a buscar": {
+      "main": [
+        [
+          {
+            "node": "Lotes de chats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Atualizar marcas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lotes de chats": {
+      "main": [
+        [
+          {
+            "node": "Atualizar marcas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pedidos do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos do lote": {
+      "main": [
+        [
+          {
+            "node": "Ler mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler mensagens": {
+      "main": [
+        [
+          {
+            "node": "Normalizar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Gravar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Resumo do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo do lote": {
+      "main": [
+        [
+          {
+            "node": "Adiar chats do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adiar chats do lote": {
+      "main": [
+        [
+          {
+            "node": "Lote com falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lote com falhas": {
+      "main": [
+        [
+          {
+            "node": "Eventos do lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos do lote": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas do lote": {
+      "main": [
+        [
+          {
+            "node": "Fim do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fim do lote": {
+      "main": [
+        [
+          {
+            "node": "Lotes de chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar marcas": {
+      "main": [
+        [
+          {
+            "node": "Liberar trava",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Liberar trava": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Montar eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

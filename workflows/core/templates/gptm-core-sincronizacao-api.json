@@ -1,0 +1,160 @@
+{
+  "id": "gptmCoreSyncApi1",
+  "name": "GPTM | CORE | SINCRONIZACAO | API",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionTimeout": 3300,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "5a2a0000-0000-4000-8000-000000000001",
+      "name": "A cada hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5a2a0000-0000-4000-8000-000000000002",
+      "name": "Clientes ativos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT workspace_id FROM tenants WHERE status = 'active' ORDER BY workspace_id;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5a2a0000-0000-4000-8000-000000000003",
+      "name": "Sincronizar cliente",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreSyncWs01",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5a2a0000-0000-4000-8000-000000000004",
+      "name": "Falhas de cliente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Uma saída por cliente, na ordem da entrada (modo \"um por item\"). Erro do subworkflow chega como item com \"error\".\nconst clientes = $('Clientes ativos').all().map((i) => i.json.workspace_id);\nreturn $input.all()\n  .map((i, k) => ({ out: i.json, ws: clientes[k] }))\n  .filter((x) => x.out.error !== undefined)\n  .map((x) => ({ json: { workspace_id: x.ws, workflow: { name: 'GPTM | CORE | SINCRONIZACAO | API' },\n    execution: { id: 'sync:workspace', lastNodeExecuted: 'Sincronizar cliente',\n      error: { message: `${String((x.out.error && x.out.error.message) || x.out.error).slice(0, 300)} ws=${x.ws}` } } } }));\n"
+      }
+    },
+    {
+      "id": "5a2a0000-0000-4000-8000-000000000005",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A cada hora": {
+      "main": [
+        [
+          {
+            "node": "Clientes ativos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clientes ativos": {
+      "main": [
+        [
+          {
+            "node": "Sincronizar cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sincronizar cliente": {
+      "main": [
+        [
+          {
+            "node": "Falhas de cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas de cliente": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -75,6 +75,10 @@ Fatos derivados:
 Fatos de 2026-12-18 (teste, sandbox):
 - **Cada chamada de `/conversation` cria um chat (`type: API`) e um atendimento (`channelType: API`, `RESOLVED`)** no workspace do agente: o benchmark deixou 479 atendimentos.
 - Chats vêm em ordem de `time` decrescente e atendimentos em ordem de `startAt` decrescente → leitura incremental até a marca d'água. Sem parâmetros, ambos devolvem 10 itens.
+- **ID de chat criado pela API de conversa = `public-api-<agentId>-<contextId>`** (471 de 475 chats do sandbox; 2026-12-18). Não há campo `contextId` no chat; ele é extraído do ID. Atendimentos trazem `chatId` igual ao `id` do chat (479/479).
+- **Paginação de mensagens irregular** (2026-12-18): página 1 = mensagens mais novas (em ordem crescente dentro da página); sequências faltantes deixam páginas vazias **no meio** (com `pageSize=1`, um chat de 4 mensagens parou após 2). Sem parâmetros vêm 8–10 mensagens. Sincronização usa `pageSize=100`, tolera 3 páginas vazias seguidas e para ao chegar em `sequence` 1 ou na última mensagem já gravada. Sequência começar em 1: **hipótese** (3/3 chats).
+- `GET /v2/workspace/{id}/agents` e `/channels` aceitam `page`/`pageSize` e devolvem página vazia ao passar do fim (2026-12-18).
+- O status do atendimento muda (RUNNING → RESOLVED) sem mudar `startAt`: a leitura incremental relê uma janela (72 h) e todo atendimento ainda aberto.
 - **Nem chats nem mensagens trazem `fromAd`/`referral`**: origem só pelo webhook `onNewMessage` (hipótese para canais não amostrados).
 - Mensagens trazem `userId`/`userName` (remetente humano), base para medir a entrada humana (18).
 - Webhooks não configurados agora vêm como `""` (antes `null`); tratar ambos como vazio.

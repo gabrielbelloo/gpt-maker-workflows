@@ -12,7 +12,7 @@ Cliente único da API do GPT Maker para os demais workflows. **Só leitura (GET)
 | Item | Descrição |
 |---|---|
 | Gatilho | Execute Workflow Trigger (dados repassados como vieram). Uma requisição por chamada |
-| Entradas | `workspace_id` (obrigatório), `method` (só `GET`), `path` (começa com `/v2/`, sem `{}`, `//`, `..`, `?`, `@`), `query` (objeto de valores simples; com `paginate`, sem `page`/`pageSize`), `paginate`, `page_size` (1–100, padrão 100), `max_pages` (1–1000, padrão 50), `timeout_ms` (1000–120000, padrão 30000), `return_errors` |
+| Entradas | `workspace_id` (obrigatório), `method` (só `GET`), `path` (começa com `/v2/`, sem `{}`, `//`, `..`, `?`, `@`), `query` (objeto de valores simples; com `paginate`, sem `page`/`pageSize`), `paginate`, `stop_when` (`{field, at_or_below}`: para na página que alcança o valor, em lista decrescente), `max_empty_pages` (1–5, padrão 1), `page_size` (1–100, padrão 100), `max_pages` (1–1000, padrão 50), `timeout_ms` (1000–120000, padrão 30000), `return_errors` |
 | Saída (sucesso) | `{ok: true, workspace_id, status, attempts, envelope, data}`; com paginação, `data` é a lista de todas as páginas e vêm também `count`, `pages_read`, `truncated` |
 | Saída (falha) | Com `return_errors: true`: `{ok: false, error_class, error_code, error, status}`. Sem: lança `GPTMAKER_API <transient\|permanent> <código> <status> ws=<workspace>: <mensagem>`. A mensagem é só o campo `error`/`message` da API, mascarada e truncada, nunca o corpo inteiro |
 | Efeitos externos | Nenhum (só leitura). Idempotente |
@@ -35,10 +35,30 @@ Novo cliente com outra credencial: criar a credencial no n8n, acrescentar a chav
 | Disparo automático | Confirmado por teste com o tratamento publicado: falha do cliente chamado por ID gravou `workflow = GPTM \| CORE \| GPTMAKER \| CLIENTE`, nó `Montar resultado`, cliente associado. Uma falha que passa por subworkflow gera um registro do subworkflow e outro do chamador (causa única, dois `input_ref`) |
 | Limitação | Pelo CLI, o Error Workflow do workflow **chamador** falha no n8n 3.6.6 ("Transaction is not started yet", SQLite do n8n). O do subworkflow funciona. Conferir o do chamador na primeira automação com gatilho real |
 
+## GPTM | CORE | SINCRONIZACAO | WORKSPACE (`gptmCoreSyncWs01`)
+Sincroniza um cliente a partir da API (D-048). Não publicado.
+
+| Item | Descrição |
+|---|---|
+| Gatilho | Execute Workflow Trigger. Entrada: `{workspace_id}` (um por chamada). Pega a trava do cliente (`sync_locks`, 55 min); se outra execução está com ela devolve `skipped: locked`; cliente inativo → `skipped: tenant_not_active` |
+| Leituras | Pelo cliente CORE publicado (por ID), casando pedido e resposta pela referência (`ref`): agentes, canais, atendimentos, chats; depois mensagens dos chats com atividade nova, em lotes de 25 chats (`sync.message_batch_size`), cada lote gravado e marcado |
+| Gravações | `gptm_intel`: `agents` (sem mudar `role`), `channels`, `contacts`, `interactions`, `chats`, `messages`, `sync_watermarks`. SQL em `sql/`, em lote (`jsonb_to_recordset`) |
+| Idempotência | `INSERT … ON CONFLICT`; duplicatas do mesmo lote removidas antes; `last_message_at` e marcas d'água nunca retrocedem nem passam de agora (data futura é ignorada); campo nulo vindo da API não apaga valor conhecido; caractere NUL removido |
+| Incremental | 1ª execução: 90 dias (`sync.initial_import_days`). Depois: chats até a marca d'água − 5 min; atendimentos 72 h para trás e os `RUNNING`/`WAITING` (até 30 dias); mensagens de chats com `messages_synced_at < last_message_at` (até 500 por execução, mais recentes primeiro); chat novo lê até `sequence` 1, chat conhecido até a última mensagem gravada − 5 min. Chat só é marcado como sincronizado se a leitura chegou a esse ponto; parar antes (páginas vazias) é `incomplete_history` |
+| Erros | Leitura com falha ou truncada não avança a marca do recurso; chat com falha (leitura ou gravação do lote) espera 1 h, 2 h, 4 h… até 24 h antes de nova tentativa; cada falha vai para `processing_failures` com o cliente e referência estável `sync:<recurso>[:chat#<hash>]`, sem o ID do chat (chama `GPTM \| CORE \| ERROS \| TRATAMENTO`) |
+| Saída | Resumo sem dados pessoais: lidos, gravados, chats com mensagens buscadas, marcas, quantidade e códigos de falha |
+| Dados de execução | Não guarda execuções (`saveDataSuccessExecution`/`saveDataErrorExecution: none`); tempo-limite 50 min |
+| Efeitos externos | Nenhum (só GET no GPT Maker) |
+| Sintético | `chats.is_synthetic` quando o `contextId` começa com `gptm-` ou o agente tem papel `analyst`/`lab` (D-049) |
+
+## GPTM | CORE | SINCRONIZACAO | API (`gptmCoreSyncApi1`)
+Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada um (falha de um cliente não para os outros e é registrada em `processing_failures`; tempo-limite 55 min; não guarda execuções). **Não ativado**: ativar exige autorização, e `… | WORKSPACE` precisa estar publicado.
+
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |
 |---|---|
 | `GPTM \| CORE \| TESTES \| CLIENTE GPTMAKER` (`gptmTestGptmCli1`) | 8 casos contra o sandbox, só leituras: três envelopes, paginação até página vazia, limite de páginas, caminho inválido, cliente não cadastrado, 404, erro lançado |
+| `GPTM \| CORE \| TESTES \| SINCRONIZACAO` (`gptmTestSync0001`) | Sincroniza o sandbox duas vezes (subworkflow embutido) e confere contagens, marcação de sintético, mensagens em lotes com todos os chats concluídos, que a 2ª execução não duplica e para na marca d'água, e que a trava foi liberada |
 | `GPTM \| CORE \| TESTES \| FALHA PROPOSITAL` (`gptmTestFalhaPr1`) | Chama o cliente **publicado** pelo ID com um agente inexistente; a execução falha de propósito e o tratamento de erros deve gravar a falha (conferir em `processing_failures` e apagar o registro) |
 | `GPTM \| CORE \| TESTES \| ERROS` (`gptmTestErrosTr1`) | Dois eventos de erro fictícios → registros classificados, mascarados, com cliente conhecido associado e desconhecido como NULL → apaga os registros de teste |
 
@@ -49,7 +69,10 @@ O `build.py` gera os workflows em memória até estabilizar, então o JSON embut
 python -I workflows/tools/build.py
 ```
 ```powershell
-python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json
+python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json
+```
+```powershell
+python -I workflows/tools/n8n.py run gptmTestSync0001
 ```
 ```powershell
 python -I workflows/tools/n8n.py run gptmTestGptmCli1
@@ -58,5 +81,5 @@ python -I workflows/tools/n8n.py run gptmTestGptmCli1
 python -I workflows/tools/n8n.py run gptmTestErrosTr1
 ```
 ```powershell
-node --test tests/workflows/gptmaker-client.test.mjs tests/workflows/error-handler.test.mjs
+node --test tests/workflows/gptmaker-client.test.mjs tests/workflows/error-handler.test.mjs tests/workflows/sync.test.mjs
 ```

@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` (tabelas de cadastro e operação marcadas abaixo). As migrações em `db/migrations/` são criadas na Fase 2, por incremento, somente com as tabelas que o incremento usa.
+Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `0002_conversations` (tabelas marcadas abaixo). As migrações em `db/migrations/` são criadas na Fase 2, por incremento, somente com as tabelas que o incremento usa.
 
 ## Regras gerais
 - Banco `gptm_intel` (PostgreSQL 18), papel próprio, separado do banco do n8n.
@@ -25,12 +25,13 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` (tabe
 | Tabela | Chave | Colunas principais | Uso |
 |---|---|---|---|
 | `inbound_events` | `id`; único `dedupe_key` | `workspace_id`, `event_type`, `payload jsonb`, `received_at`, `status`, `error` | Webhook bruto, reprocessamento |
-| `contacts` | `workspace_id, contact_id` | `name`, `phone_e164`, `email`, `first_seen_at`, `last_seen_at` | 15 e todas |
-| `chats` | `workspace_id, chat_id` | `context_id`, `agent_id`, `channel_id`, `contact_id`, `type`, `is_synthetic`, `created_at`, `last_message_at` | Base das análises |
-| `messages` | `workspace_id, message_id` | `chat_id`, `role`, `text`, `type`, `media jsonb`, `sent_at`, `sequence`, `human_user_id`, `from_ad`, `referral jsonb`, `source` (`webhook`/`api`) | Análises, 8 |
-| `interactions` | `workspace_id, interaction_id` | `chat_id`, `agent_id`, `contact_id`, `protocol`, `status`, `start_at`, `transfer_at`, `resolved_at`, `human_user_id`, `category`, `observation` | 4, 18 |
+| `contacts` ✅ | `workspace_id, contact_id` | `name`, `phone_e164`, `email`, `first_seen_at`, `last_seen_at` | 15 e todas |
+| `chats` ✅ | `workspace_id, chat_id` | `context_id`, `agent_id`, `channel_id`, `contact_id`, `chat_type`, `is_synthetic`, `human_talk`, `finished`, `created_at`, `last_message_at`, `last_message_id`, `messages_synced_at`, `messages_sync_attempts`, `messages_sync_next_at` | Base das análises; `messages_*` controlam a busca de mensagens e a espera entre tentativas |
+| `messages` ✅ | `workspace_id, message_id` | `chat_id`, `role`, `text`, `message_type`, `media jsonb`, `sent_at`, `sequence`, `agent_id`, `human_user_id`, `has_error`, `from_ad`, `referral jsonb`, `source` (`webhook`/`api`) | Análises, 8 |
+| `interactions` ✅ | `workspace_id, interaction_id` | `chat_id`, `agent_id`, `contact_id`, `channel_type`, `protocol`, `status`, `start_at`, `transfer_at`, `resolved_at`, `human_user_id`, `category_id`, `category_name`, `observation` | 4, 18 |
 | `interaction_events` | `id`; único `dedupe_key` | `workspace_id`, `interaction_id` (pode ser nulo em `onTransfer`), `context_id`, `event_type`, `occurred_at` | 18, ordem dos eventos |
 | `sync_watermarks` ✅ | `workspace_id, resource` | `last_seen_at`, `last_run_at` | Sincronização incremental |
+| `sync_locks` ✅ | `workspace_id, lock_name` | `locked_until` | Uma sincronização por cliente por vez |
 
 ### Identidade (15)
 | Tabela | Chave | Colunas principais |
@@ -87,4 +88,4 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` (tabe
 ## Fora do modelo
 Nada de pagamentos, assinaturas ou anúncios (Stripe e plataformas de anúncio fora da v1).
 
-✅ = criada pela migração `0001_core_base` (2026-12-18). `schema_migrations` é a tabela do executor de migrações.
+✅ = criada pelas migrações `0001_core_base` e `0002_conversations` (2026-12-18). Conversas não têm chave estrangeira entre si (eventos fora de ordem); `chats.is_synthetic` = `context_id` começa com `gptm-` ou agente com papel `analyst`/`lab`. `schema_migrations` é a tabela do executor de migrações.

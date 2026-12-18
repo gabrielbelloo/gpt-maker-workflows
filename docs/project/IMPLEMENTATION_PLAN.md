@@ -6,7 +6,7 @@ A ordem segue o Grill (automação 14 logo após a infraestrutura). Cada increme
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 | Investigação e planejamento | **Concluída e aprovada (2026-12-18)** ([PHASE1_REPORT.md](PHASE1_REPORT.md)) |
-| 2 | Infraestrutura compartilhada (CORE) | **Em desenvolvimento** — 2.1 e 2.2 concluídos (pendente: agendamento do backup pelo usuário; subworkflows CORE publicados no n8n local) |
+| 2 | Infraestrutura compartilhada (CORE) | **Em desenvolvimento** — 2.1, 2.2 e 2.3 concluídos (pendente: agendamento do backup pelo usuário; subworkflows CORE publicados no n8n local) |
 | 3 | Automação 14 — Créditos | Planejado |
 | 4 | Vendedor — 15, 1, 16, 2 | Planejado |
 | 5 | Atendente — 4 | Planejado |
@@ -23,7 +23,7 @@ Ordem interna ajustada por dependência técnica, sem mudar módulos nem respons
 |---|---|---|---|
 | 2.1 ✅ | Migrações base: `tenants`, `tenant_configs`, `agents`, `channels`, `processing_failures`, `sync_watermarks`; cadastro do sandbox; backup diário do `gptm_intel` | — | Migração aplica e reverte; restauração do backup testada |
 | 2.2 ✅ | Credenciais n8n (GPT Maker do sandbox, Postgres `gptm_intel`); `CORE \| GPTMAKER \| CLIENTE`; `CORE \| ERROS \| TRATAMENTO` | 2.1 | Os três envelopes, paginação até página vazia, 4xx sem retry, 5xx/timeout com backoff (mock), erro registrado sem dados pessoais |
-| 2.3 | Migrações de conversa; `CORE \| SINCRONIZACAO \| API` com marca d'água; cadastro de agentes e canais | 2.2 | Sincroniza os ~479 atendimentos do sandbox; segunda execução não duplica; tráfego sintético marcado |
+| 2.3 ✅ | Migrações de conversa; `CORE \| SINCRONIZACAO \| API` com marca d'água; cadastro de agentes e canais | 2.2 | Sincroniza os ~479 atendimentos do sandbox; segunda execução não duplica; tráfego sintético marcado |
 | 2.4 | `CORE \| INGESTAO \| WEBHOOK` + `NORMALIZACAO` com fixtures | 2.3 | Segredo inválido rejeitado; agente de outro cliente rejeitado; duplicata e fora de ordem; reprocessamento |
 | 2.5 | `analysis_jobs`, `analyst_runs`, `CORE \| ANALISTA \| EXECUTOR` e `CHAMADA`; prompts versionados | 2.3 | Espera de ociosidade; concorrência (dois executores, um job); `success:false`, mensagem vazia, JSON inválido, evidência inexistente |
 | 2.6 | `external_actions`; `CORE \| SAIDA \| SHEETS`, `APROVACAO \| LEITURA`, `ACAO \| EXECUTOR` (inclui as escritas no GPT Maker com aprovação e idempotência, D-047), `SAIDA \| ALERTA` (modo sombra) | 2.2 + conta Google + número de alertas | Ação aprovada executada uma vez mesmo com leitura repetida; alerta deduplicado |
