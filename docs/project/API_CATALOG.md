@@ -61,7 +61,7 @@ Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUD
 | `GET /v2/agent/{id}/credits-spent?year&month` | 200 | `{total, data:[{year,month,day,model,credits}]}` — consumo por dia **e por modelo** |
 | `GET /v2/workspace/{id}/chats` | 200, **lista direta** (sem `data`) | `page`/`pageSize` aceitos; página vazia ao passar do fim. Campos extras: `contactId`, `channelId`, `type` (API/WIDGET/Z_API), `conversationType`, `lastMessageMetadata`… |
 | `GET /v2/chat/{id}/messages` | 200, lista | `role`: user/assistant/system; `type`: TEXT/NOTIFICATION; `time` epoch ms; `metadata.protocol` |
-| `GET /v2/workspace/{id}/interactions` | 200, lista | Campos extras: `contactId`, `contactName`, `channelType`, `protocol`, `userLogin`, `categoryName`, `observation`; status observados RUNNING/RESOLVED |
+| `GET /v2/workspace/{id}/interactions` | 200; em 2026-12-18 veio como `{pages, count, pageSize, page, data}` (pageSize padrão 10; antes registrado como lista) | Campos extras: `contactId`, `contactName`, `channelType`, `protocol`, `userLogin`, `categoryName`, `observation`; status observados RUNNING/RESOLVED |
 | `GET /v2/interaction/{id}/messages` | 200, lista | Mesma estrutura das mensagens do chat |
 
 Fatos derivados:
@@ -71,6 +71,13 @@ Fatos derivados:
 - `contactId` existe em chats e atendimentos: candidato a chave de identidade (automação 15) — **hipótese** a validar.
 - `chat.id` nem sempre tem o formato dos demais IDs (1 de 3 amostras): relação com `contextId` segue **pendente**.
 - Latência observada: 94–203 ms por chamada.
+
+Fatos de 2026-12-18 (teste, sandbox):
+- **Cada chamada de `/conversation` cria um chat (`type: API`) e um atendimento (`channelType: API`, `RESOLVED`)** no workspace do agente: o benchmark deixou 479 atendimentos.
+- Chats vêm em ordem de `time` decrescente e atendimentos em ordem de `startAt` decrescente → leitura incremental até a marca d'água. Sem parâmetros, ambos devolvem 10 itens.
+- **Nem chats nem mensagens trazem `fromAd`/`referral`**: origem só pelo webhook `onNewMessage` (hipótese para canais não amostrados).
+- Mensagens trazem `userId`/`userName` (remetente humano), base para medir a entrada humana (18).
+- Webhooks não configurados agora vêm como `""` (antes `null`); tratar ambos como vazio.
 
 ## Escritas testadas (2026-12-17, com autorização)
 

@@ -1,25 +1,62 @@
 # Plano de implementação
 
-Status: **esqueleto de fases aprovado**; o plano detalhado será produzido ao fim da Fase 1 e submetido à aprovação.
-A ordem foi ajustada por decisão do usuário: automação 14 logo após a infraestrutura.
+Status: **plano detalhado proposto em 2026-12-18, aguardando aprovação expressa** para iniciar a Fase 2.
+A ordem segue o Grill (automação 14 logo após a infraestrutura). Cada incremento termina com testes, evidências, commit e merge, e com `PROJECT_STATUS.md`/`CHANGELOG.md` atualizados.
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 | Investigação e planejamento: ambiente, n8n, banco, API, webhooks, PoC do analista; diagnóstico, viabilidade das 13, arquitetura, modelo de dados, riscos, plano, testes, critérios de aceite | Não iniciado |
-| 2 | Infraestrutura compartilhada (CORE): ingestão de webhooks, normalização, persistência, cliente da API, chamada ao analista, idempotência, logs, erros, configuração por cliente, fila de aprovação no Sheets, alertas, importação do histórico | Não iniciado |
-| 3 | Automação 14 — Créditos | Não iniciado |
-| 4 | Vendedor — 1, 2, 15, 16 (+ adaptador HubSpot de homologação) | Não iniciado |
-| 5 | Atendente — 4 | Não iniciado |
-| 6 | Estratégico — 7, 8, 18, 21 | Não iniciado |
-| 7 | Treinador — 9, 10, 24 | Não iniciado |
-| 8 | Integração e homologação (rótulos ≥80%, 2 semanas em modo sombra) | Não iniciado |
-| 9 | Preparação para produção (hospedagem, backups, runbook, plano de implantação) | Não iniciado |
+| 1 | Investigação e planejamento | **Concluída — aguardando aprovação** ([PHASE1_REPORT.md](PHASE1_REPORT.md)) |
+| 2 | Infraestrutura compartilhada (CORE) | Planejado |
+| 3 | Automação 14 — Créditos | Planejado |
+| 4 | Vendedor — 15, 1, 16, 2 | Planejado |
+| 5 | Atendente — 4 | Planejado |
+| 6 | Estratégico — 18, 7, 21, 8 | Planejado |
+| 7 | Treinador — 24, 9, 10 | Planejado |
+| 8 | Integração e homologação | Planejado |
+| 9 | Preparação para produção | Planejado |
 
-## Fase 1 — atividades previstas
-1. Stack local: aplicar ajustes autorizados em branch do repo `n8n-waha-local`; subir; registrar versões (n8n, node GPT Maker, Postgres, WAHA).
-2. Confirmar instalação do node `@gptmaker/n8n-nodes-gptmaker` e suas operações na versão instalada.
-3. Ler a conta GPT Maker (GET): workspaces, agentes, configurações, canais, webhooks atuais, créditos, amostra de chats/interações.
-4. PoC do analista (autorizada): 1 agente de teste, ~20 chamadas fictícias — medir latência, aderência a JSON, consumo, efeitos colaterais (chats criados, webhooks disparados).
-5. Capturar amostras de webhooks (exige autorização específica para configurar URL em um agente).
-6. Produzir diagnóstico, matriz de viabilidade, arquitetura, modelo de dados, riscos, plano detalhado, estratégia de testes e critérios de aceite.
-7. Apresentar ao usuário e **aguardar autorização expressa** para a Fase 2.
+Ordem interna ajustada por dependência técnica, sem mudar módulos nem responsabilidades: 15 antes de 1 (identidade é base das oportunidades); 18 e 7 antes de 21 (21 lê 4 e 7); 24 antes de 9 e 10 (mesma leitura de agentes, sem efeito externo).
+
+## Fase 2 — CORE
+
+| Inc. | Entrega | Depende de | Testes de saída |
+|---|---|---|---|
+| 2.1 | Migrações base: `tenant`, `tenant_config`, `agent`, `channel`, `processing_failure`, `sync_watermark`; cadastro do sandbox; backup diário do `gptm_intel` | — | Migração aplica e reverte; restauração do backup testada |
+| 2.2 | Credenciais n8n (GPT Maker do sandbox, Postgres `gptm_intel`); `CORE \| GPTMAKER \| CLIENTE`; `CORE \| ERROS \| TRATAMENTO` | 2.1 | Os três envelopes, paginação até página vazia, 4xx sem retry, 5xx/timeout com backoff (mock), erro registrado sem dados pessoais |
+| 2.3 | Migrações de conversa; `CORE \| SINCRONIZACAO \| API` com marca d'água; cadastro de agentes e canais | 2.2 | Sincroniza os ~479 atendimentos do sandbox; segunda execução não duplica; tráfego sintético marcado |
+| 2.4 | `CORE \| INGESTAO \| WEBHOOK` + `NORMALIZACAO` com fixtures | 2.3 | Segredo inválido rejeitado; agente de outro cliente rejeitado; duplicata e fora de ordem; reprocessamento |
+| 2.5 | `analysis_job`, `analyst_run`, `CORE \| ANALISTA \| EXECUTOR` e `CHAMADA`; prompts versionados | 2.3 | Espera de ociosidade; concorrência (dois executores, um job); `success:false`, mensagem vazia, JSON inválido, evidência inexistente |
+| 2.6 | `external_action`; `CORE \| SAIDA \| SHEETS`, `APROVACAO \| LEITURA`, `ACAO \| EXECUTOR`, `SAIDA \| ALERTA` (modo sombra) | 2.2 + conta Google + número de alertas | Ação aprovada executada uma vez mesmo com leitura repetida; alerta deduplicado |
+| 2.7 | `CORE \| MANUTENCAO \| RETENCAO`; importação dos 90 dias (quando houver token real) | 2.3 | Retenção apaga só o que passou de 12 meses; importação retomável |
+| 2.8 | Amostras reais de webhooks: túnel + configuração dos webhooks **(exige autorização)**; contrato no WEBHOOK_CATALOG | 2.4 + autorização | Payloads reais validados contra as fixtures |
+
+Sem token real, 2.1–2.6 avançam no sandbox; 2.7 (importação) e a homologação dependem do token.
+
+## Fase 3 — Automação 14
+Coleta diária, anomalia (> 2× mediana de 14 dias), projeção de esgotamento, relatório semanal, alerta. Testável com dados reais do sandbox. Critério de produção: sem rotulagem (exceção do Grill).
+
+## Fase 4 — Vendedor
+1. **15** — normalização E.164/e-mail, vínculo exato, fila de revisão, reversão.
+2. **1** — tarefa `intent`, oportunidades, nota de corte por cliente, alerta.
+3. **16** — tarefa `crm_extract`, regras de sobrescrita, histórico, adaptador `canonical_only`; adaptador `hubspot` quando houver conta.
+4. **2** — seleção diária, rascunho, aprovação, `send-message` idempotente, limites de tentativa, opt-out.
+
+## Fase 5 — Atendente
+**4** — sinais determinísticos + tarefa `unresolved`, casos, planilha com status, alerta de graves, resumo semanal.
+
+## Fase 6 — Estratégico
+**18** (indicadores, p90) → **7** (categorias após amostra real, aprovação de categorias) → **21** (sinais + tarefa `churn`, fila de retenção) → **8** (origem por webhook, marcação humana, relatório).
+
+## Fase 7 — Treinador
+**24** (checagens + tarefa `agent_audit`) → **9** (registro, agrupamento, rascunho com fontes, aprovação, criação de treinamento) → **10** (perguntas de referência, execução `gptm-lab-*`, regressões; só em agentes autorizados após revisão das intenções).
+
+## Fase 8 — Integração e homologação
+Por automação: ~50 casos reais propostos pelo agente e rotulados pelo usuário (≥80% de concordância, exceto 14) e 2 semanas em modo sombra. Testes integrados das leituras entre automações (2←1, 21←4/7, 8←1, 10←9).
+
+## Fase 9 — Preparação para produção
+Hospedagem 24×7, backups e restauração, runbook final, plano de implantação, ativação só com autorização expressa por workflow.
+
+## Autorizações previstas (a pedir no momento de cada ação)
+- Configurar webhooks em agentes (2.8 e piloto).
+- Criar credencial Google e planilhas na conta do usuário (2.6).
+- Envios reais de alerta fora do modo sombra; `send-message` (2); criação de treinamento (9); execuções do laboratório em agente real (10); gravação no HubSpot (16).

@@ -1,10 +1,10 @@
 # Status do projeto
 
-Última atualização: 2026-12-17
+Última atualização: 2026-12-18
 
 ## Fase atual
-**Etapa 5 / Fase 1 — Investigação do ambiente: Em investigação.**
-Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchido em `.env`.
+**Etapa 7 / Fase 1 — Aguardando aprovação.**
+Investigação e planejamento concluídos: [PHASE1_REPORT.md](PHASE1_REPORT.md). Nenhuma implementação antes da aprovação expressa.
 
 ## Etapas da primeira execução
 
@@ -14,9 +14,9 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | 2. Entrevista | Concluído |
 | 3. Confirmação do entendimento | Concluído (2026-12-16) |
 | 4. Arquivos de contexto | Concluído — carregamento de `CLAUDE.md`, `AGENTS.md`, regras, skills e subagentes confirmado na sessão de 2026-12-17 |
-| 5. Investigação do ambiente | Em investigação |
-| 6. Planejamento | Não iniciado |
-| 7. Aprovação do plano | Não iniciado |
+| 5. Investigação do ambiente | Concluído (pendentes: amostras de webhook e dados reais, dependentes de autorização e token) |
+| 6. Planejamento | Concluído (2026-12-18) |
+| 7. Aprovação do plano | Aguardando aprovação |
 
 ## Investigação — progresso
 
@@ -53,4 +53,4 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Seguir para o diagnóstico e o plano da Fase 1 (etapa 6). Pendências do usuário: conectar o número ao `GPTM | ALERTAS` recriado, fornecer depois o token do workspace real.
+Usuário revisa [PHASE1_REPORT.md](PHASE1_REPORT.md), decide onde roda o analista e a espera de ociosidade, e autoriza (ou não) a Fase 2. Com a aprovação, o primeiro incremento é 2.1 (migrações base e backup do `gptm_intel`).

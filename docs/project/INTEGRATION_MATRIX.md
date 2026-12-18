@@ -1,6 +1,6 @@
 # Matriz de integrações
 
-Estado em 2026-12-17. "Confirmado" só após teste registrado.
+Estado em 2026-12-18. "Confirmado" só após teste registrado.
 
 ## Serviços
 
