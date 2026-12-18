@@ -30,7 +30,8 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | Atualização do n8n para 3.6.6 | Concluído (backup + ensaio + atualização) | RUNBOOK |
 | WAHA no ar e protegido | Concluído; sessão WhatsApp desconectada | RUNBOOK |
 | Leitura da conta GPT Maker | Concluído (13 endpoints GET confirmados) — fatos reabrem decisões (rodada 5 do Grill) | API_CATALOG, GRILL_DECISIONS |
-| PoC do analista IA | Bloqueado — depende do token | — |
+| PoC do analista IA | **Bloqueado** — plano TRIAL permite 1 agente (`AGENTS_LIMIT_REACHED`); casos e script prontos em `tests/poc/analyst-benchmark/` | API_CATALOG |
+| Canal `GPTM \| ALERTAS` | Renomeado; aguarda conexão do número por QR code | GRILL_DECISIONS |
 | Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
 | Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
 
@@ -38,7 +39,9 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da aprovação do plano).
 
 ## Pendências do usuário
-- Responder a rodada 5 do Grill (workspace piloto, créditos, dados de homologação, canal de alertas).
+- Liberar espaço para um agente de teste no sandbox (ver próximo passo).
+- Conectar o número dedicado ao canal `GPTM | ALERTAS` (QR code no GPT Maker).
+- Fornecer depois o token do workspace real (piloto).
 - Informar plataformas de anúncio (automação 8).
 - Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 

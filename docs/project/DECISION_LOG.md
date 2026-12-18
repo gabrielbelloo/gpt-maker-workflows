@@ -28,9 +28,13 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-022 | 2026-12-17 | `N8N_UNVERIFIED_PACKAGES_ENABLED=true` | Preservar o `n8n-nodes-waha` do usuário, que deixaria de carregar no 3.x | Agente |
 | D-023 | 2026-12-17 | Subir o WAHA (fixado em 2026.9.2) e atualizar a credencial `WAHA account` no n8n | Usuário autorizou; credencial precisa da nova chave | Usuário |
 | D-024 | 2026-12-17 | Enviar e mesclar `chore/gptm-local-hardening` na `main` do `n8n-waha-local` | Usuário autorizou | Usuário |
+| D-025 | 2026-12-17 | Workspace atual vira sandbox; piloto no workspace real (token futuro) | Grill R5-Q1 | Usuário |
+| D-026 | 2026-12-17 | Benchmark do analista com modelos de vários provedores, créditos liberados | Grill R5-Q2 | Usuário |
+| D-027 | 2026-12-17 | Canal `test` renomeado para `GPTM \| ALERTAS` | Grill R5-Q3 | Usuário |
+| D-028 | 2026-12-17 | Benchmark para antes de cada modelo se o saldo ficar abaixo de 100 créditos | Não deixar o agente real do sandbox sem créditos | Agente |
 
 ## Decisões aguardando o usuário
-_Nenhuma no momento._
+- Como liberar espaço para o agente analista de teste (plano TRIAL permite 1 agente).
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

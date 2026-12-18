@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17 — PoC do analista (preparação)
+- Rodada 5 do Grill registrada (sandbox, benchmark multi-provedor, canal de alertas).
+- Canal `test` renomeado para `GPTM | ALERTAS` via API.
+- Casos fictícios rotulados (12, três tarefas) e script do benchmark em `tests/poc/analyst-benchmark/`.
+- Criação do agente de teste falhou: limite de 1 agente no plano TRIAL.
+
 ## 2026-12-17 — leitura da conta GPT Maker
 - 13 endpoints GET confirmados por teste; estruturas reais sem valores em `tests/fixtures/gptmaker/response-shapes-2026-12-17.json`.
 - Fatos: workspace TRIAL com 608 créditos, 1 agente, 4 canais (sem Cloud API), nenhum webhook configurado, 4 chats / 8 atendimentos.
