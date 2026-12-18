@@ -42,9 +42,9 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-036 | 2026-12-18 | Proposta da Fase 1: API como fonte de verdade com reconciliação periódica; webhook como sinal | 11 das 13 automações funcionam só com a API; contrato de webhook desconhecido | Agente (aguarda aprovação) |
 | D-037 | 2026-12-18 | Proposta: fila de análises no Postgres (`SKIP LOCKED`), sem Redis | Volume previsto pequeno; menos infraestrutura | Agente (aguarda aprovação) |
 | D-038 | 2026-12-18 | Proposta: ordem interna 15→1→16→2, 18→7→21→8, 24→9→10 | Dependências entre automações; módulos inalterados | Agente (aguarda aprovação) |
+| D-039 | 2026-12-18 | Analista de IA roda no sandbox durante o piloto (separado do workspace real; usuário recarrega os créditos). Para cada cliente-chave, configuração `analysis_workspace_id`/`analyst_agent_id` decidida na entrada do cliente (workspace do usuário ou do cliente) | Chamadas criam chats/atendimentos e consomem créditos no workspace do analista; cobrança e LGPD variam por cliente | Usuário (R7-Q1) |
 
 ## Decisões aguardando o usuário
-- Onde roda o analista de IA (workspace e cobrança dos créditos), no piloto e com clientes-chave (PHASE1_REPORT §8).
 - Análise por conversa ociosa (15 min sem mensagem nova) em vez de uma análise por mensagem (PHASE1_REPORT §8).
 - Aprovação do plano da Fase 1 e autorização para a Fase 2.
 

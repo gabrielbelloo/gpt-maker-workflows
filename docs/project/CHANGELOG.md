@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-18 — decisão sobre o analista
+- D-039: analista no sandbox durante o piloto; por cliente-chave, escolha na entrada do cliente.
+
 ## 2026-12-18 — planejamento da Fase 1
 - `PHASE1_REPORT.md`: diagnóstico, inventário, viabilidade das 13 automações, integrações, dependências, riscos e decisões pendentes.
 - `ARCHITECTURE.md`, `DATA_MODEL.md`, `IMPLEMENTATION_PLAN.md` e `TEST_STRATEGY.md` com a proposta detalhada.

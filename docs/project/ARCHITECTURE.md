@@ -68,7 +68,7 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 
 - Um agente analista genérico por workspace de análise, comportamento "responda só JSON" (validado no benchmark). As instruções de cada tarefa vão no prompt, versionadas no repositório (`prompts/<tarefa>/vN.md`) com o schema JSON correspondente.
 - Modelo: `GPT_6_LUNA`; reserva `CLAUDE_5_5_HAIKU` (D-030), trocado por configuração.
-- **Onde roda: decisão pendente do usuário** (PHASE1_REPORT §8). Configuração por cliente: `analysis_workspace_id`, `analyst_agent_id`.
+- **Onde roda (D-039)**: no piloto, no sandbox, separado do workspace real. Para cada cliente-chave, a configuração `analysis_workspace_id`/`analyst_agent_id` é decidida na entrada do cliente (workspace do usuário ou do cliente).
 - Gatilho por conversa: o evento agenda a análise com espera de ociosidade (proposta: 15 min sem mensagem nova; job reprogramado a cada mensagem). Fim de atendimento dispara a análise da automação 4 sem espera.
 - Tarefas iniciais (uma chamada cada; a fusão de tarefas numa chamada só entra se um novo benchmark mantiver a qualidade): `intent` (1), `crm_extract` (16), `unresolved` (4), `voc` (7), `churn` (21), `recovery_draft` (2), `knowledge_cluster`/`knowledge_draft` (9), `lab_grade` (10), `agent_audit` (24).
 - Saída sempre com `confidence` e `evidence` (ID e trecho literal da mensagem). Evidência que não aparece na transcrição invalida o item.
@@ -114,7 +114,6 @@ Adaptadores: `canonical_only` (padrão, só Postgres) e `hubspot` (homologação
 
 ## 8. Pontos em aberto
 
-- Workspace e cobrança do analista (decisão do usuário).
 - Espera de ociosidade antes da análise (decisão do usuário).
 - Formato real dos webhooks, deduplicação e ordem (amostras exigem túnel + autorização para configurar webhooks).
 - Hospedagem de produção (antes da Fase 9).
