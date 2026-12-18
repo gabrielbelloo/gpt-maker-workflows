@@ -1,0 +1,85 @@
+{
+  "id": "gptmTestFalhaPr1",
+  "name": "GPTM | CORE | TESTES | FALHA PROPOSITAL",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "t3a00000-0000-4000-8000-000000000001",
+      "name": "Iniciar teste",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "t3a00000-0000-4000-8000-000000000002",
+      "name": "Montar pedido invalido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { workspace_id: '3FD62463B3B6203B7502DAA342B74000', path: '/v2/agent/00000000000000000000000000000000' } }];\n"
+      }
+    },
+    {
+      "id": "t3a00000-0000-4000-8000-000000000003",
+      "name": "Chamar cliente pelo ID",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar teste": {
+      "main": [
+        [
+          {
+            "node": "Montar pedido invalido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedido invalido": {
+      "main": [
+        [
+          {
+            "node": "Chamar cliente pelo ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 — Publicação dos subworkflows CORE
+- Publicados no n8n local, com autorização do usuário: `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO`.
+- Novo teste `GPTM | CORE | TESTES | FALHA PROPOSITAL`: chamada por ID e disparo automático do tratamento de erros confirmados. Error Workflow do chamador pelo CLI falha (limitação do n8n 3.6.6), a verificar com gatilho real.
+
 ## 2026-12-18 — Fase 2, incremento 2.2
 - Credenciais `GPTM | GPT Maker | sandbox` e `GPTM | Postgres | gptm_intel` no n8n local (`workflows/tools/import_credentials.py`).
 - Subworkflow `GPTM | CORE | GPTMAKER | CLIENTE` e Error Workflow `GPTM | CORE | ERROS | TRATAMENTO`, gerados de modelos + JS testado (`workflows/tools/build.py`).

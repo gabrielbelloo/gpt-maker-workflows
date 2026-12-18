@@ -25,6 +25,13 @@ Cenários cobertos: caminho feliz, dados incompletos/inválidos, isolamento (cli
 - No modo "um por item", o erro do subworkflow derrubou a execução inteira mesmo com `continueRegularOutput` → o caso de erro lançado roda num node próprio com saída de erro.
 - O Error Workflow não dispara para execuções manuais ou do CLI → o caminho de gravação foi testado por um segundo gatilho (subworkflow) no próprio workflow de erros.
 
+## Publicação (autorizada pelo usuário em 2026-12-18)
+| Teste | Tipo | Esperado | Obtido |
+|---|---|---|---|
+| `n8n publish:workflow` nos dois CORE | Local | `activeVersionId` = versão importada | Os dois publicados, versão atual |
+| `n8n.py run gptmTestFalhaPr1` (execução 312) | Integração real (leitura) | Chamada por ID executa a versão publicada; falha lança erro e o tratamento grava | 404 `Agent not found!` lançado; linha em `processing_failures` com workflow do cliente, nó `Montar resultado`, `workspace_id` do sandbox; linha apagada depois |
+| Error Workflow do chamador pelo CLI | Integração local | Segunda linha, do chamador | **Não gravou**: n8n 3.6.6 responde "Transaction is not started yet" ao chamar o Error Workflow pelo CLI. Pendente de verificação com gatilho real |
+
 ## Revisão (subagente `workflow-reviewer`) e correções
 - Cliente aceitava POST/PUT/DELETE sem aprovação nem idempotência → só GET (D-047).
 - HTTP Request seguia redirecionamentos (risco de levar a credencial a outro host, hipótese) → `followRedirects: false`, conferido por teste.
@@ -36,5 +43,5 @@ Cenários cobertos: caminho feliz, dados incompletos/inválidos, isolamento (cli
 - Aceitos sem mudança: biblioteca JS inteira em cada Code node (gerado pelo build, verificado por `--check`); nomes de nodes sem acento (padrão dos nomes de workflow).
 
 ## Pendente
-- Disparo automático do Error Workflow por falha real (depende de workflows publicados).
+- Error Workflow do workflow chamador: verificar na primeira automação com gatilho real (no CLI falha por limitação do n8n).
 - Nova tentativa por 5xx/429/timeout só foi testada por mock (a API real não falhou durante os testes).

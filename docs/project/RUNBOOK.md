@@ -101,7 +101,16 @@ Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unre
 - `python -I workflows/tools/import_credentials.py` cria/atualiza `GPTM | GPT Maker | sandbox` (`gptMakerApi`, id `gptmSandboxGptMk`) e `GPTM | Postgres | gptm_intel` (`postgres`, id `gptmIntelPgCred1`, host `postgres:5432` na rede da stack). Os valores vêm do `.env` pelo stdin; o arquivo temporário no container é apagado.
 - Build, importação e testes dos workflows: ver `workflows/core/README.md`.
 - O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
-- Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário.
+- Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`.
+- Depois de reimportar um workflow publicado, publicar a nova versão (o n8n continua rodando a versão publicada anterior):
+
+```powershell
+docker exec -u node n8n-waha-local-n8n-1 n8n publish:workflow --id=gptmCoreGptmCli1
+```
+
+```powershell
+docker exec -u node n8n-waha-local-n8n-1 n8n publish:workflow --id=gptmCoreErrosTrt
+```
 
 ## Procedimentos pendentes
 | Procedimento | Estado |

@@ -53,7 +53,6 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-046 | 2026-12-18 | Testes de workflow chamam subworkflows com o JSON embutido; os subworkflows CORE só serão publicados com autorização do usuário | n8n 3.6.6 só executa por ID subworkflow publicado; publicar exige autorização (AGENTS §7) | Agente |
 
 ## Decisões aguardando o usuário
-- Publicar os subworkflows `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO` no n8n local (necessário para outros workflows chamarem por ID e para o Error Workflow disparar sozinho).
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

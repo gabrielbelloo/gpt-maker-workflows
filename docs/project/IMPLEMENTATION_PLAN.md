@@ -6,7 +6,7 @@ A ordem segue o Grill (automação 14 logo após a infraestrutura). Cada increme
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 | Investigação e planejamento | **Concluída e aprovada (2026-12-18)** ([PHASE1_REPORT.md](PHASE1_REPORT.md)) |
-| 2 | Infraestrutura compartilhada (CORE) | **Em desenvolvimento** — 2.1 e 2.2 concluídos (pendentes: agendamento do backup pelo usuário; publicação dos subworkflows CORE com autorização) |
+| 2 | Infraestrutura compartilhada (CORE) | **Em desenvolvimento** — 2.1 e 2.2 concluídos (pendente: agendamento do backup pelo usuário; subworkflows CORE publicados no n8n local) |
 | 3 | Automação 14 — Créditos | Planejado |
 | 4 | Vendedor — 15, 1, 16, 2 | Planejado |
 | 5 | Atendente — 4 | Planejado |
