@@ -1,7 +1,7 @@
 # Catálogo da API do GPT Maker
 
 Base: `https://api.gptmaker.ai` · Autenticação: header `Authorization: Bearer <token>` (token em app.gptmaker.ai → developers) — **documentado**.
-Fonte: <https://developer.gptmaker.ai/> (lida em 2026-12-16). Nenhum endpoint foi **confirmado por teste** ainda.
+Fonte: <https://developer.gptmaker.ai/> (lida em 2026-12-16). Leituras confirmadas por teste em 2026-12-17 — ver seção "Confirmado por teste". Estruturas reais (sem valores) em `tests/fixtures/gptmaker/response-shapes-2026-12-17.json`.
 
 Legenda de status: **doc** = documentado · **teste** = confirmado por teste · **pend** = pendente de investigação.
 
@@ -45,6 +45,32 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 
 Tipos de canal (enum): `Z_API`, `WHATSAPP`, `INSTAGRAM`, `CLOUD_API`, `TELEGRAM`, `WIDGET`, `MESSENGER`, `MERCADO_LIVRE`, `TWILIO_SMS` (doc).
 Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUDE_5_5_OPUS`, família GPT, DeepSeek, Sabiá; **sem Gemini** (doc).
+
+## Confirmado por teste (2026-12-17, somente GET, token do workspace do usuário)
+
+| Endpoint | Resultado | Observações |
+|---|---|---|
+| `GET /v2/workspaces` | 200, lista direta | Campos: id, tenant, tenantOwner, createdAt (epoch ms), name… |
+| `GET /v2/workspace/{id}/credits` | 200 | `{"credits": int, "status": "TRIAL"}` — saldo **finito** |
+| `GET /v2/workspace/{id}/agents` | 200, `{data:[], count}` | Agente traz `status`, `type`, `behavior`, `job*` |
+| `GET /v2/workspace/{id}/channels` | 200, `{data:[], count}` | Traz `type`, `connected`, `agentId`, `disparaAiEnabled`, `send_permission` |
+| `GET /v2/agent/{id}/settings` | 200 | Chaves extras não documentadas: `enabledContactFields`, `resumeTransferHumanAI` |
+| `GET /v2/agent/{id}/webhooks` | 200 | Objeto com as 8 chaves de evento; todas `null` quando não configuradas |
+| `GET /v2/agent/{id}/intentions` | 200, `{data:[], count}` | Intenção = chamada HTTP configurada (`url`, `httpMethod`, `requestBody`, `instructions`…) |
+| `GET /v2/agent/{id}/trainings` | 200, `{data:[], count}` | Tipos observados: só `TEXT` |
+| `GET /v2/agent/{id}/credits-spent?year&month` | 200 | `{total, data:[{year,month,day,model,credits}]}` — consumo por dia **e por modelo** |
+| `GET /v2/workspace/{id}/chats` | 200, **lista direta** (sem `data`) | `page`/`pageSize` aceitos; página vazia ao passar do fim. Campos extras: `contactId`, `channelId`, `type` (API/WIDGET/Z_API), `conversationType`, `lastMessageMetadata`… |
+| `GET /v2/chat/{id}/messages` | 200, lista | `role`: user/assistant/system; `type`: TEXT/NOTIFICATION; `time` epoch ms; `metadata.protocol` |
+| `GET /v2/workspace/{id}/interactions` | 200, lista | Campos extras: `contactId`, `contactName`, `channelType`, `protocol`, `userLogin`, `categoryName`, `observation`; status observados RUNNING/RESOLVED |
+| `GET /v2/interaction/{id}/messages` | 200, lista | Mesma estrutura das mensagens do chat |
+
+Fatos derivados:
+- Formato de envelope **varia**: alguns endpoints devolvem `{data, count}`, outros a lista direta. O cliente precisa tratar os dois.
+- Datas em **epoch em milissegundos**.
+- Chats criados pela API de conversa aparecem com `type = "API"` → filtro natural para excluir chats de analistas e do laboratório.
+- `contactId` existe em chats e atendimentos: candidato a chave de identidade (automação 15) — **hipótese** a validar.
+- `chat.id` nem sempre tem o formato dos demais IDs (1 de 3 amostras): relação com `contextId` segue **pendente**.
+- Latência observada: 94–203 ms por chamada.
 
 ## Limitações documentadas ou ausências
 - Endpoint de conversa: sem prompt de sistema, sem saída estruturada; resposta em texto livre (limitação).
