@@ -43,9 +43,9 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-037 | 2026-12-18 | Proposta: fila de análises no Postgres (`SKIP LOCKED`), sem Redis | Volume previsto pequeno; menos infraestrutura | Agente (aguarda aprovação) |
 | D-038 | 2026-12-18 | Proposta: ordem interna 15→1→16→2, 18→7→21→8, 24→9→10 | Dependências entre automações; módulos inalterados | Agente (aguarda aprovação) |
 | D-039 | 2026-12-18 | Analista de IA roda no sandbox durante o piloto (separado do workspace real; usuário recarrega os créditos). Para cada cliente-chave, configuração `analysis_workspace_id`/`analyst_agent_id` decidida na entrada do cliente (workspace do usuário ou do cliente) | Chamadas criam chats/atendimentos e consomem créditos no workspace do analista; cobrança e LGPD variam por cliente | Usuário (R7-Q1) |
+| D-040 | 2026-12-18 | Análises por conversa: cada mensagem do cliente agenda a análise, que roda após 15 min sem mensagem nova (prazo configurável por cliente); a automação 4 roda no fim do atendimento, sem espera | Uma análise por conversa ativa, não por mensagem (custo) | Usuário (R7-Q2) |
 
 ## Decisões aguardando o usuário
-- Análise por conversa ociosa (15 min sem mensagem nova) em vez de uma análise por mensagem (PHASE1_REPORT §8).
 - Aprovação do plano da Fase 1 e autorização para a Fase 2.
 
 ## Sugestões opcionais (fora do escopo — não implementar)

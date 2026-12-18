@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-18 — decisão sobre o momento da análise
+- D-040: análise após 15 min sem mensagem nova; automação 4 no fim do atendimento.
+
 ## 2026-12-18 — decisão sobre o analista
 - D-039: analista no sandbox durante o piloto; por cliente-chave, escolha na entrada do cliente.
 
