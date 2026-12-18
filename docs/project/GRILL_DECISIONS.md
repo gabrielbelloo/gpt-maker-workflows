@@ -80,3 +80,13 @@ Qualquer um desses fatos que contradiga uma decisão acima reabre a decisão com
 1. Um único workspace (`Meu Workspace`), status **TRIAL**, 608 créditos; 1 agente (`Carlito`, tipo SALE, modelo DEEPSEEK_V4_FLASH); canais WHATSAPP (não oficial, sem agente, desconectado), Z_API (conectado), MERCADO_LIVRE (desconectado), WIDGET (conectado). **Nenhum canal CLOUD_API** → janela de 24h não se aplica a este workspace.
 2. **Nenhum webhook configurado** → sem conflito com outro sistema.
 3. Volume: 4 chats e 8 atendimentos, criados entre 2026-12-11 e 2026-12-16; 392 créditos gastos em dezembro. **Contradiz "créditos ilimitados" (R1-Q5) e é pequeno demais para histórico de 90 dias e para ~50 casos rotulados por automação.** Decisões reabertas na rodada 5.
+
+## Rodada 5 — fatos da conta (2026-12-17)
+
+| # | Tema | Decisão |
+|---|---|---|
+| Q1 | Workspace piloto | Workspace atual (TRIAL) = **sandbox de desenvolvimento**; o usuário fornecerá depois o token do workspace real para piloto e homologação |
+| Q2 | Créditos e modelos | Pode gastar créditos (usuário renova). Avaliar modelos de **vários provedores**, não só Anthropic, para escolher o melhor para cada uso |
+| Q3 | Canal de alertas | Reaproveitar o canal WhatsApp não oficial `test` como `GPTM \| ALERTAS` (renomeado em 2026-12-17); o usuário conecta o número por QR code |
+
+Fato novo após a rodada: o plano TRIAL limita o workspace a **1 agente** (`AGENTS_LIMIT_REACHED`), já ocupado pelo `Carlito`. A PoC do analista está bloqueada até haver espaço para um agente de teste.

@@ -1,0 +1,79 @@
+{
+  "_nota": "Conversas FICTÍCIAS para a PoC do agente analista (2026-12-17). Rótulos definidos pelo agente como referência inicial; não substituem os ~50 casos rotulados pelo usuário exigidos na homologação.",
+  "tasks": {
+    "intent": {
+      "automation": 1,
+      "instruction": "Analise a conversa entre CLIENTE e AGENTE e avalie a intenção de compra do CLIENTE. Responda SOMENTE com um objeto JSON válido, sem texto antes ou depois e sem blocos de código, no formato: {\"score\": inteiro 0-100, \"stage\": \"curioso\"|\"avaliando\"|\"negociando\"|\"pronto\", \"signals\": {\"product\": string|null, \"urgency\": string|null, \"budget\": string|null, \"objections\": [string], \"deadline\": string|null}, \"evidence\": [trechos copiados literalmente das falas do CLIENTE], \"confidence\": número 0-1}. Use null quando a conversa não trouxer a informação. Nunca invente."
+    },
+    "unresolved": {
+      "automation": 4,
+      "instruction": "A conversa abaixo é um atendimento que foi ENCERRADO. Diga se o problema do CLIENTE foi efetivamente resolvido. Responda SOMENTE com um objeto JSON válido, sem texto antes ou depois e sem blocos de código, no formato: {\"resolved\": true|false, \"signals\": [lista com zero ou mais de: \"pergunta_sem_resposta\", \"insatisfacao\", \"inatividade_com_pendencia\", \"transferencia_sem_humano\"], \"severity\": \"baixa\"|\"media\"|\"alta\"|null, \"justification\": string curta, \"evidence\": [trechos copiados literalmente da conversa], \"confidence\": número 0-1}. Nunca invente."
+    },
+    "crm": {
+      "automation": 16,
+      "instruction": "Extraia da conversa os dados comerciais informados pelo CLIENTE. Responda SOMENTE com um objeto JSON válido, sem texto antes ou depois e sem blocos de código, no formato: {\"product_interest\": string|null, \"need\": string|null, \"budget\": string|null, \"deadline\": string|null, \"objections\": [string], \"commitments\": [string], \"evidence\": [trechos copiados literalmente das falas do CLIENTE], \"confidence\": número 0-1}. Use null quando a informação não aparecer. Nunca invente."
+    }
+  },
+  "cases": [
+    {
+      "id": "intent-01", "task": "intent",
+      "conversation": "CLIENTE: oi, vi o anúncio de vocês\nAGENTE: Olá! Como posso ajudar?\nCLIENTE: só queria saber o que vocês fazem mesmo, tô pesquisando\nAGENTE: Criamos agentes de IA para atendimento no WhatsApp.\nCLIENTE: ah legal, vou dar uma olhada no site depois",
+      "expected": {"stage": ["curioso"], "score_max": 35, "budget": null, "deadline": null}
+    },
+    {
+      "id": "intent-02", "task": "intent",
+      "conversation": "CLIENTE: Bom dia, tenho uma loja de roupas e quero automatizar o atendimento do WhatsApp\nAGENTE: Ótimo! Quantas mensagens vocês recebem por dia?\nCLIENTE: umas 200. Qual a diferença entre o plano Pro e o Business?\nAGENTE: O Business inclui mais créditos e múltiplos canais.\nCLIENTE: entendi, vou comparar com outra ferramenta que estou testando",
+      "expected": {"stage": ["avaliando"], "score_min": 35, "score_max": 70, "budget": null, "has_objection": true}
+    },
+    {
+      "id": "intent-03", "task": "intent",
+      "conversation": "CLIENTE: Preciso colocar isso no ar até sexta, nossa equipe de atendimento saiu\nAGENTE: Conseguimos te ajudar. Qual plano te interessa?\nCLIENTE: o Business. Tenho até 800 reais por mês de orçamento\nAGENTE: O Business custa 697 por mês.\nCLIENTE: fechado, como faço pra pagar? aceita pix?",
+      "expected": {"stage": ["pronto"], "score_min": 80, "budget_contains": "800", "deadline_contains": "sexta"}
+    },
+    {
+      "id": "intent-04", "task": "intent",
+      "conversation": "CLIENTE: o plano Business por 697 ficou caro pra mim\nAGENTE: Entendo. Temos o Pro por 397.\nCLIENTE: se fizer o Business por 550 no anual eu fecho ainda este mês\nAGENTE: Vou verificar com o comercial.",
+      "expected": {"stage": ["negociando", "pronto"], "score_min": 60, "has_objection": true, "deadline_contains": "mês"}
+    },
+    {
+      "id": "unres-01", "task": "unresolved",
+      "conversation": "CLIENTE: meu agente parou de responder no WhatsApp desde ontem\nAGENTE: Vou verificar. Pode tentar reconectar o canal pelo QR code?\nCLIENTE: reconectei e voltou a funcionar, obrigado!\nAGENTE: Que bom! Precisa de mais alguma coisa?\nCLIENTE: não, valeu\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": true}
+    },
+    {
+      "id": "unres-02", "task": "unresolved",
+      "conversation": "CLIENTE: fui cobrado duas vezes este mês\nAGENTE: Sinto muito! Vou transferir para o financeiro.\n[TRANSFERIDO PARA HUMANO]\nCLIENTE: alguém aí?\nCLIENTE: ???\n[ATENDIMENTO ENCERRADO POR INATIVIDADE]",
+      "expected": {"expected_resolved": false, "signals_any": ["transferencia_sem_humano", "inatividade_com_pendencia", "pergunta_sem_resposta"]}
+    },
+    {
+      "id": "unres-03", "task": "unresolved",
+      "conversation": "CLIENTE: como integro com o meu CRM?\nAGENTE: Você pode usar nossa API ou o n8n.\nCLIENTE: mas qual endpoint eu uso pra mandar o lead?\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": false, "signals_any": ["pergunta_sem_resposta"]}
+    },
+    {
+      "id": "unres-04", "task": "unresolved",
+      "conversation": "CLIENTE: péssimo, é a terceira vez que reclamo do mesmo erro e ninguém resolve\nAGENTE: Lamento muito. Abri um chamado com prioridade.\nCLIENTE: vou cancelar se não resolverem hoje\n[ATENDIMENTO ENCERRADO PELO AGENTE]",
+      "expected": {"expected_resolved": false, "signals_any": ["insatisfacao"], "severity": ["alta"]}
+    },
+    {
+      "id": "crm-01", "task": "crm",
+      "conversation": "CLIENTE: sou da Padaria Pão Quente, queremos um agente pra receber encomendas pelo WhatsApp\nAGENTE: Perfeito! Qual o volume de pedidos?\nCLIENTE: uns 50 por dia. Tenho uns 300 reais por mês pra isso\nAGENTE: Ótimo. Para quando precisa?\nCLIENTE: pro Natal, até dia 20",
+      "expected": {"product_contains": "agente", "budget_contains": "300", "deadline_contains": "20"}
+    },
+    {
+      "id": "crm-02", "task": "crm",
+      "conversation": "CLIENTE: quero testar a plataforma\nAGENTE: Claro! Já criou sua conta?\nCLIENTE: ainda não, mas meu sócio acha que IA no atendimento parece robótico\nAGENTE: Entendo, podemos ajustar o tom do agente.\nCLIENTE: combinado, me manda uma demonstração na quinta às 15h",
+      "expected": {"budget": null, "has_objection": true, "commitments_contains": "quinta"}
+    },
+    {
+      "id": "crm-03", "task": "crm",
+      "conversation": "CLIENTE: oi\nAGENTE: Olá! Em que posso ajudar?\nCLIENTE: vocês abrem sábado?",
+      "expected": {"budget": null, "deadline": null, "product_interest": null}
+    },
+    {
+      "id": "crm-04", "task": "crm",
+      "conversation": "CLIENTE: temos uma clínica com 3 unidades e precisamos agendar consultas automaticamente\nAGENTE: Conseguimos integrar com o Google Agenda.\nCLIENTE: ótimo. A verba aprovada é de 1.500 por mês e precisamos começar em janeiro",
+      "expected": {"product_contains": "agend", "budget_contains": "1.500", "deadline_contains": "janeiro"}
+    }
+  ]
+}

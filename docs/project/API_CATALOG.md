@@ -72,6 +72,17 @@ Fatos derivados:
 - `chat.id` nem sempre tem o formato dos demais IDs (1 de 3 amostras): relação com `contextId` segue **pendente**.
 - Latência observada: 94–203 ms por chamada.
 
+## Escritas testadas (2026-12-17, com autorização)
+
+| Endpoint | Resultado |
+|---|---|
+| `POST /v2/workspace/{id}/agents` | **HTTP 500** com corpo `{"error": "403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}` — o plano TRIAL permite 1 agente. Erro de limite chega como 500, não 403 |
+| `PUT /v2/channel/{id}` `{"name": ...}` | 200; renomeou o canal `test` para `GPTM \| ALERTAS`. Resposta traz `agentId` (a documentação diz `assistantId`) |
+
+## Custo por resposta (documentado, <https://developer.gptmaker.ai/billing.md>)
+Créditos por resposta do agente: 1 — Claude 5.5 Haiku, GPT-6 Luna, GPT-5.6 Luna, GPT-5 Mini, GPT-4.1 Mini, GPT-4o Mini, LLaMA 3.3, DeepSeek V4 Flash, DeepSeek V3 · 2 — GPT-5.4 Mini · 3 — Qwen 2.5 Max, Sabiá 3.1/3, o4-mini, o3-mini, Claude 4.5 Haiku · 5 — Claude 5.5 Sonnet, GPT-6.1 Sol, GPT-6 Sol, GPT-5.2, DeepSeek V4 Pro, o3, GPT-4o · 7 — GPT-5.6 Terra, GPT-5.4 · 10 — Claude 5/4.6/4.5 Sonnet · 14 — Claude 5.5 Opus, GPT-5.6 Sol, GPT-5.5 · 20 — GPT-4 Turbo · 25 — o1.
+Crédito avulso: R$ 0,04–0,06 conforme o plano. Custo de mídia: não documentado. Mapeamento nome↔enum (ex.: "Deepseek V3" = `DEEPSEEK_CHAT`?) é **hipótese**.
+
 ## Limitações documentadas ou ausências
 - Endpoint de conversa: sem prompt de sistema, sem saída estruturada; resposta em texto livre (limitação).
 - Retenção de contexto por `contextId`: implícita, não explícita (pend).
