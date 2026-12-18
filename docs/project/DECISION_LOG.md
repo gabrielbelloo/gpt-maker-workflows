@@ -44,6 +44,9 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-038 | 2026-12-18 | Proposta: ordem interna 15→1→16→2, 18→7→21→8, 24→9→10 | Dependências entre automações; módulos inalterados | Agente (aguarda aprovação) |
 | D-039 | 2026-12-18 | Analista de IA roda no sandbox durante o piloto (separado do workspace real; usuário recarrega os créditos). Para cada cliente-chave, configuração `analysis_workspace_id`/`analyst_agent_id` decidida na entrada do cliente (workspace do usuário ou do cliente) | Chamadas criam chats/atendimentos e consomem créditos no workspace do analista; cobrança e LGPD variam por cliente | Usuário (R7-Q1) |
 | D-040 | 2026-12-18 | Análises por conversa: cada mensagem do cliente agenda a análise, que roda após 15 min sem mensagem nova (prazo configurável por cliente); a automação 4 roda no fim do atendimento, sem espera | Uma análise por conversa ativa, não por mensagem (custo) | Usuário (R7-Q2) |
+| D-041 | 2026-12-18 | Migrações por executor próprio em Python (`db/migrate.py`) via `docker exec` + `psql`, com reversão e checksum | Sem dependências novas (sem psycopg nem ferramenta de migração); psql e pg_dump já existem no container | Agente |
+| D-042 | 2026-12-18 | Backup do `gptm_intel` com `pg_dump -Fc` fora dos repositórios, 14 cópias, teste de restauração em banco temporário | Restauração verificável; dados pessoais fora do git | Agente |
+| D-043 | 2026-12-18 | `processing_failures.workspace_id` pode ser nulo | Falhas antes de identificar o cliente (segredo inválido) precisam ser registradas; tabela operacional, não de negócio | Agente |
 
 ## Decisões aguardando o usuário
 - Aprovação do plano da Fase 1 e autorização para a Fase 2.

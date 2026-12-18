@@ -58,4 +58,5 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
+| 2026-12-18 | 2.1 — banco base do CORE (migração, cadastro, backup/restauração) | Integração local | 14/14 testes; restauração 7/7 tabelas | `tests/reports/2026-12-18-core-db-base.md` |
 | 2026-12-18 | PoC analista — benchmark de modelos | Integração real (fictício) | 15 modelos, 26 casos; `GPT_6_LUNA` 100% | `tests/reports/2026-12-18-analyst-model-benchmark.md` |
