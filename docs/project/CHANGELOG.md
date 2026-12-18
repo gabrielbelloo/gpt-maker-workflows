@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 — canal de alertas recriado
+- `GPTM | ALERTAS` recriado via `POST /v2/workspace/{id}/create-channel` (WhatsApp não oficial, sem agente), conferido por GET; aguarda conexão do número.
+- `GET /v2/channel/{id}/qr-code` num canal ainda não conectado responde `Instance not found`.
+
 ## 2026-12-18 — widget e rodada 6
 - Widget "Chat do site - Gabriel Modas" desvinculado do agente analista via `PUT /v2/channel/{id}` (`agentId: null`), conferido por GET.
 - Rodada 6 do Grill registrada (fictícios no sandbox, ~50 casos reais rotulados na homologação) e Z_API "teste" como canal de testes.

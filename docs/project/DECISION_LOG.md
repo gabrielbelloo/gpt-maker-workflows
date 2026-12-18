@@ -38,9 +38,10 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-032 | 2026-12-18 | Widget "Chat do site - Gabriel Modas" desvinculado do agente analista (`PUT /v2/channel/{id}` com `agentId: null`) | Evitar respostas em JSON a visitantes reais | Usuário |
 | D-033 | 2026-12-18 | Desenvolvimento e testes com conversas fictícias no sandbox; homologação com ~50 conversas reais do workspace real por automação, propostas pelo agente e rotuladas pelo usuário | Grill R6-Q1 | Usuário |
 | D-034 | 2026-12-18 | Canal Z_API "teste" (conectado, trial sem prazo) é o canal de testes do sandbox | Usuário | Usuário |
+| D-035 | 2026-12-18 | Canal `GPTM \| ALERTAS` recriado (`POST /v2/workspace/{id}/create-channel`, tipo `WHATSAPP`, sem agente; id `3FDD0BEC…`) | O anterior sumiu da conta; usuário escolheu recriar | Usuário |
 
 ## Decisões aguardando o usuário
-- O canal WhatsApp `GPTM | ALERTAS` (`3FDBB839…`) não existe mais na conta (constatado em 2026-12-18; não foi removido pelo agente). Definir: recriar o canal (`POST /v2/workspace/{id}/create-channel`, exige autorização) ou usar o WAHA para alertas.
+_Nenhuma no momento._
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._
