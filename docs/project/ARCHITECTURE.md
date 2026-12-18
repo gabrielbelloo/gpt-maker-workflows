@@ -43,7 +43,7 @@ GPT Maker (webhooks por agente) ──► Cloudflare Tunnel ──► n8n local 
 Entidades decididas: contato, oportunidade, atividade, campo customizado. Operações e mapeamento serão definidos na Fase 1.
 
 ## Pontos em aberto
-- Viabilidade do GPT Maker como provedor de IA (PoC).
+- ~~Viabilidade do GPT Maker como provedor de IA (PoC)~~ — confirmada em 2026-12-18 (D-030).
 - Formato real dos webhooks, deduplicação e ordem de entrega.
 - Hospedagem de produção (decidir antes da Fase 9).
 - Necessidade de Redis/filas (depende do volume).

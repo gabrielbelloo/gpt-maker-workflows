@@ -30,7 +30,7 @@ Parte local concluída; parte GPT Maker **bloqueada** até o token ser preenchid
 | Atualização do n8n para 3.6.6 | Concluído (backup + ensaio + atualização) | RUNBOOK |
 | WAHA no ar e protegido | Concluído; sessão WhatsApp desconectada | RUNBOOK |
 | Leitura da conta GPT Maker | Concluído (13 endpoints GET confirmados) — fatos reabrem decisões (rodada 5 do Grill) | API_CATALOG, GRILL_DECISIONS |
-| PoC do analista IA | **Bloqueado** — plano TRIAL permite 1 agente (`AGENTS_LIMIT_REACHED`); casos e script prontos em `tests/poc/analyst-benchmark/` | API_CATALOG |
+| PoC do analista IA | **Concluído** — GPT Maker viável como provedor; 15 modelos em 2 rodadas (26 casos fictícios); recomendado `GPT_6_LUNA` (100%/100%, 1 crédito) | tests/reports/2026-12-18-analyst-model-benchmark.md |
 | Canal `GPTM \| ALERTAS` | Renomeado; aguarda conexão do número por QR code | GRILL_DECISIONS |
 | Amostras de webhooks | Não iniciado — depende de túnel + autorização | WEBHOOK_CATALOG |
 | Cloudflare Tunnel | Não iniciado — `cloudflared` ausente | — |
@@ -53,4 +53,4 @@ Todas as 13: **Não iniciado** (nenhuma implementação autorizada antes da apro
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Com o token: ler a conta GPT Maker (agentes, canais, webhooks, créditos, chats), executar a PoC do analista e seguir para diagnóstico e plano.
+Seguir para o diagnóstico e o plano da Fase 1 (etapa 6). Pendências do usuário: conectar o número de `GPTM | ALERTAS`, decidir o widget ainda ligado ao agente analista, fornecer depois o token do workspace real.

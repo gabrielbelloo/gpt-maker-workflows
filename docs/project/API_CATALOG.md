@@ -77,11 +77,22 @@ Fatos derivados:
 | Endpoint | Resultado |
 |---|---|
 | `POST /v2/workspace/{id}/agents` | **HTTP 500** com corpo `{"error": "403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}` — o plano TRIAL permite 1 agente. Erro de limite chega como 500, não 403 |
+| `PUT /v2/agent/{id}` (perfil) | 200; devolve o agente atualizado. Agente ficou `ACTIVE` |
+| `DELETE /v2/training/{id}` | 200 `{"success": true}` (7 treinamentos do Carlito, com backup local) |
+| `PUT /v2/agent/{id}/settings` com todos os campos documentados | 200; troca de `prefferModel` confirmada por GET logo em seguida |
+| `POST /v2/agent/{id}/conversation` | 200 `{message, images, audios, documents, success}` — síncrono, 2–13 s; ver limitações abaixo |
 | `PUT /v2/channel/{id}` `{"name": ...}` | 200; renomeou o canal `test` para `GPTM \| ALERTAS`. Resposta traz `agentId` (a documentação diz `assistantId`) |
 
 ## Custo por resposta (documentado, <https://developer.gptmaker.ai/billing.md>)
 Créditos por resposta do agente: 1 — Claude 5.5 Haiku, GPT-6 Luna, GPT-5.6 Luna, GPT-5 Mini, GPT-4.1 Mini, GPT-4o Mini, LLaMA 3.3, DeepSeek V4 Flash, DeepSeek V3 · 2 — GPT-5.4 Mini · 3 — Qwen 2.5 Max, Sabiá 3.1/3, o4-mini, o3-mini, Claude 4.5 Haiku · 5 — Claude 5.5 Sonnet, GPT-6.1 Sol, GPT-6 Sol, GPT-5.2, DeepSeek V4 Pro, o3, GPT-4o · 7 — GPT-5.6 Terra, GPT-5.4 · 10 — Claude 5/4.6/4.5 Sonnet · 14 — Claude 5.5 Opus, GPT-5.6 Sol, GPT-5.5 · 20 — GPT-4 Turbo · 25 — o1.
 Crédito avulso: R$ 0,04–0,06 conforme o plano. Custo de mídia: não documentado. Mapeamento nome↔enum (ex.: "Deepseek V3" = `DEEPSEEK_CHAT`?) é **hipótese**.
+
+## Limitações confirmadas por teste (2026-12-17/18)
+- **`contextId` com mais de 52 caracteres falha** na conversa: HTTP **200** com `{"success": false, "error": "Transaction silently rolled back because it has been marked as rollback-only"}`. Até 52 funciona. Usar IDs curtos (ex.: `gptm-analyst-` + 20 hex = 33).
+- **HTTP 200 não significa sucesso**: o cliente precisa checar `success` e `message` não vazio.
+- **Modelos que devolvem `message` vazio** (`success` verdadeiro, 0 crédito cobrado) em 100% das chamadas: `GPT_5_MINI`, `SABIA_3_1`, `QWEN_2_5_MAX` (36/36). Tratar como indisponíveis via API.
+- **Custo cobrado = tabela de `billing.md`** em todos os modelos que responderam (saldo conferido antes e depois de cada modelo).
+- Uma chamada de conversa = 1 resposta cobrada; não houve cobrança em chamadas com falha.
 
 ## Limitações documentadas ou ausências
 - Endpoint de conversa: sem prompt de sistema, sem saída estruturada; resposta em texto livre (limitação).

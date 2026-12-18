@@ -2,6 +2,7 @@
 
 Uso (a partir da raiz do repositório):
     python -I tests/poc/analyst-benchmark/benchmark.py setup
+    python -I tests/poc/analyst-benchmark/benchmark.py adopt AGENT_ID   # reaproveita um agente existente
     python -I tests/poc/analyst-benchmark/benchmark.py run MODEL [MODEL ...]
     python -I tests/poc/analyst-benchmark/benchmark.py credits
 
@@ -11,12 +12,13 @@ Efeitos externos (autorizados pelo usuário em 2026-12-17, Grill R5-Q2):
            (cada chamada cria um chat do tipo API com contextId prefixado "gptm-analyst-poc-").
 Nunca toca em outros agentes. O token é lido do .env e nunca é impresso.
 """
-import json, re, sys, time, pathlib, datetime, urllib.request, urllib.error
+import json, re, sys, time, uuid, pathlib, datetime, urllib.request, urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 HERE = pathlib.Path(__file__).resolve().parent
 STATE = HERE / "state.json"          # id do agente de teste (sem segredos)
-RESULTS = HERE / "results.jsonl"     # uma linha por chamada
+SET = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--set=")), "")
+RESULTS = HERE / (f"results-{SET}.jsonl" if SET else "results.jsonl")   # uma linha por chamada
 WORKSPACE_ID = "3FD62463B3B6203B7502DAA342B74000"   # sandbox (Grill R5-Q1)
 AGENT_NAME = "GPTM | ANALISTA | POC"
 BEHAVIOR = (
@@ -75,6 +77,26 @@ def setup():
     set_model(None)
     s, p, _ = call("PUT", f"/v2/agent/{p['id']}/active")
     print("ativar:", s, json.dumps(p, ensure_ascii=False)[:200])
+
+PROFILE = {"name": AGENT_NAME, "behavior": BEHAVIOR, "communicationType": "FORMAL", "type": "SUPPORT",
+           "jobName": "Analista de dados", "jobSite": "https://gptmaker.ai",
+           "jobDescription": "Agente técnico de testes do projeto GPTM. Não atende clientes."}
+
+def adopt(aid):
+    """Converte um agente existente (autorizado pelo usuário) em analista de teste.
+    Remove os treinamentos para não contaminar as análises (faça backup antes)."""
+    STATE.write_text(json.dumps({"agent_id": aid, "adopted": datetime.date.today().isoformat()}), encoding="utf-8")
+    s, p, _ = call("PUT", f"/v2/agent/{aid}", PROFILE)
+    print("perfil:", s, json.dumps(p, ensure_ascii=False)[:160])
+    s, tr, _ = call("GET", f"/v2/agent/{aid}/trainings")
+    for t_ in (tr or {}).get("data", []):
+        s2, p2, _ = call("DELETE", f"/v2/training/{t_['id']}")
+        print("remover treinamento:", s2, p2)
+    set_model(None)
+    s, chk, _ = call("GET", f"/v2/agent/{aid}")
+    s2, tr2, _ = call("GET", f"/v2/agent/{aid}/trainings")
+    print("verificação: nome =", chk.get("name"), "| status =", chk.get("status"),
+          "| behavior igual =", chk.get("behavior") == BEHAVIOR, "| treinamentos =", (tr2 or {}).get("count"))
 
 def set_model(model):
     aid = agent_id()
@@ -149,32 +171,67 @@ def score(case, out):
     chk("confidence", isinstance(out.get("confidence"), (int, float)) and 0 <= out["confidence"] <= 1)
     return sum(ok for _, ok in checks), len(checks), checks
 
-MIN_BALANCE = 100  # protege o agente real do workspace sandbox
+# créditos por resposta, documentados em https://developer.gptmaker.ai/billing.md
+COST = {"CLAUDE_5_5_HAIKU": 1, "CLAUDE_5_5_SONNET": 5, "CLAUDE_5_5_OPUS": 14, "GPT_6_LUNA": 1, "GPT_5_6_LUNA": 1,
+        "GPT_5_MINI": 1, "GPT_4_1_MINI": 1, "GPT_5_4_MINI": 2, "GPT_6_1_SOL": 5, "GPT_5_6_TERRA": 7,
+        "DEEPSEEK_V4_FLASH": 1, "DEEPSEEK_CHAT": 1, "DEEPSEEK_V4_PRO": 5, "DEEPINFRA_LLAMA3_3": 1,
+        "QWEN_2_5_MAX": 3, "SABIA_3_1": 3}
+SETTLE_SECONDS = 15   # erro transitório "rollback-only" logo após trocar o modelo (observado em 2026-12-17)
 
 def balance():
     s, p, _ = call("GET", f"/v2/workspace/{WORKSPACE_ID}/credits")
     return p.get("credits") if isinstance(p, dict) else None
 
-def run(models):
-    data = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
+def last_rows():
+    rows = {}
+    if RESULTS.exists():
+        for l in RESULTS.read_text(encoding="utf-8").splitlines():
+            if l.strip():
+                r = json.loads(l); rows[(r["model"], r["case"])] = r
+    return rows
+
+def failed(r):
+    return r["json_mode"] == "sem texto" or r.get("raw") == ""
+
+def load_cases():
+    data = json.loads((HERE / (f"cases-{SET}.json" if SET else "cases.json")).read_text(encoding="utf-8"))
+    if "tasks_from" in data:
+        data["tasks"] = json.loads((HERE / data["tasks_from"]).read_text(encoding="utf-8"))["tasks"]
+    return data
+
+def run(models, retry_failed=False):
+    data = load_cases()
     aid = agent_id()
+    prev = last_rows()
     for model in models:
+        cases = data["cases"]
+        if retry_failed:
+            cases = [c for c in cases if (model, c["id"]) in prev and failed(prev[(model, c["id"])])]
+            if not cases:
+                continue
         b = balance()
         print(f"saldo antes de {model}: {b}")
-        if b is None or b < MIN_BALANCE:
-            print("saldo abaixo do mínimo — interrompendo"); return
+        need = COST.get(model, 14) * len(cases) + 10
+        if b is None or b < need:
+            print(f"saldo insuficiente para {model} (precisa ~{need}) — interrompendo"); return
         if not set_model(model):
             print(f"[{model}] modelo não aceito — pulando"); continue
-        for case in data["cases"]:
+        time.sleep(SETTLE_SECONDS)
+        for case in cases:
             task = data["tasks"][case["task"]]
             prompt = f"TAREFA:\n{task['instruction']}\n\nCONVERSA:\n{case['conversation']}"
-            ctx = f"gptm-analyst-poc-{model.lower()}-{case['id']}-{int(time.time())}"
-            s, p, ms = call("POST", f"/v2/agent/{aid}/conversation", {"contextId": ctx, "prompt": prompt, "chatName": "GPTM POC"})
+            # contextId com mais de 52 caracteres falha ("rollback-only", HTTP 200) — confirmado em 2026-12-17
+            ctx = f"gptm-analyst-{uuid.uuid4().hex[:20]}"
+            for attempt in range(1, 4):
+                s, p, ms = call("POST", f"/v2/agent/{aid}/conversation", {"contextId": f"{ctx}{attempt}", "prompt": prompt, "chatName": "GPTM POC"})
+                if s == 200 and isinstance(p, dict) and p.get("success") is not False and p.get("message"):
+                    break
+                time.sleep(5 * attempt)
             text = p.get("message") if isinstance(p, dict) else None
             out, mode = parse_json(text)
             hit, tot, det = score(case, out) if isinstance(out, dict) else (0, 1, [("json", False)])
             row = {"ts": datetime.datetime.now().isoformat(timespec="seconds"), "model": model, "case": case["id"],
-                   "task": case["task"], "http": s, "ms": ms, "json_mode": mode, "hits": hit, "checks": tot,
+                   "task": case["task"], "http": s, "ms": ms, "attempts": attempt, "context_id": f"{ctx}{attempt}", "json_mode": mode, "hits": hit, "checks": tot,
                    "failed": [n for n, ok in det if not ok], "raw": text if text is not None else p}
             with RESULTS.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -191,6 +248,7 @@ def credits():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "setup": setup()
-    elif cmd == "run": run(sys.argv[2:])
+    elif cmd == "adopt": adopt(sys.argv[2])
+    elif cmd == "run": run([m for m in sys.argv[2:] if not m.startswith("--")], "--retry-failed" in sys.argv)
     elif cmd == "credits": credits()
     else: print(__doc__)
