@@ -83,6 +83,8 @@ Fatos derivados:
 | `POST /v2/agent/{id}/conversation` | 200 `{message, images, audios, documents, success}` — síncrono, 2–13 s; ver limitações abaixo |
 | `PUT /v2/channel/{id}` `{"name": ...}` | 200; renomeou o canal `test` para `GPTM \| ALERTAS`. Resposta traz `agentId` (a documentação diz `assistantId`) |
 | `PUT /v2/channel/{id}` `{"name": ..., "agentId": null}` | 200; desvinculou o widget do agente (resposta `agentId: null`), canal segue conectado; confirmado por GET (2026-12-18) |
+| `POST /v2/workspace/{id}/create-channel` `{"name": "GPTM \| ALERTAS", "type": "WHATSAPP"}` | 200; resposta traz `agentId: null` (a documentação diz `assistantId`), `id`, `type`, `workspace`. Canal criado desconectado; confirmado por GET (2026-12-18) |
+| `GET /v2/channel/{id}/qr-code` (canal WHATSAPP recém-criado) | 200 com `{"error": "Instance not found"}` — **hipótese**: a instância do WhatsApp só existe depois que a conexão é iniciada pelo painel |
 
 ## Custo por resposta (documentado, <https://developer.gptmaker.ai/billing.md>)
 Créditos por resposta do agente: 1 — Claude 5.5 Haiku, GPT-6 Luna, GPT-5.6 Luna, GPT-5 Mini, GPT-4.1 Mini, GPT-4o Mini, LLaMA 3.3, DeepSeek V4 Flash, DeepSeek V3 · 2 — GPT-5.4 Mini · 3 — Qwen 2.5 Max, Sabiá 3.1/3, o4-mini, o3-mini, Claude 4.5 Haiku · 5 — Claude 5.5 Sonnet, GPT-6.1 Sol, GPT-6 Sol, GPT-5.2, DeepSeek V4 Pro, o3, GPT-4o · 7 — GPT-5.6 Terra, GPT-5.4 · 10 — Claude 5/4.6/4.5 Sonnet · 14 — Claude 5.5 Opus, GPT-5.6 Sol, GPT-5.5 · 20 — GPT-4 Turbo · 25 — o1.

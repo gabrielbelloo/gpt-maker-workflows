@@ -13,7 +13,7 @@ Estado em 2026-12-17. "Confirmado" só após teste registrado.
 | PostgreSQL (`gptm_intel`) | Persistência | Criado e testado (PG 18.3, 127.0.0.1:5434) | — |
 | Cloudflare Tunnel | URL pública | A configurar | Domínio (opcional) |
 | Google Sheets | Filas, aprovações, relatórios | A configurar | Conta Google do usuário |
-| WhatsApp via canal GPT Maker | Alertas internos | A criar (`GPTM \| ALERTAS`) | Número dedicado; autorização |
+| WhatsApp via canal GPT Maker | Alertas internos | Criado (`GPTM \| ALERTAS`), desconectado | Número dedicado; autorização |
 | WAHA | Alternativa de alertas | No ar (2026.9.2), protegido; credencial n8n atualizada; sessão WhatsApp desconectada | QR code do usuário, se for usado |
 | HubSpot (gratuito) | Adaptador de referência de CRM | Não criado | Conta do usuário |
 | Stripe | Assinaturas (churn/conversão) | Sem acesso — fora da v1 | Acesso futuro |
