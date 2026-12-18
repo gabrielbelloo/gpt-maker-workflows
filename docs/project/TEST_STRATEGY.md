@@ -1,6 +1,6 @@
 # Estratégia de testes
 
-Status: critérios gerais confirmados; cenários por automação serão detalhados na Fase 1.
+Status: critérios gerais confirmados; cenários por automação detalhados na Fase 1 (2026-12-18), aguardando aprovação do plano.
 Procedimentos: skills `integration-testing` e `ai-quality-assurance`. Regras: `.claude/rules/testing.md`.
 
 ## Tipos de teste
@@ -13,6 +13,24 @@ Procedimentos: skills `integration-testing` e `ai-quality-assurance`. Regras: `.
 
 ## Cenários obrigatórios por automação
 Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorrente) · fora de ordem · reprocessamento · isolamento entre workspaces · falha da API · saída de IA inválida (quando houver IA).
+
+## Cenários específicos por automação (além dos obrigatórios)
+| Nº | Cenários | Tipo principal |
+|---|---|---|
+| CORE | Três envelopes da API; paginação até página vazia; segredo inválido; agente de outro cliente; dois executores disputando o mesmo job; ação aprovada lida duas vezes; `success:false`, mensagem vazia, JSON inválido, evidência que não está na transcrição; `contextId` ≤ 52 | Mock, fixture, integração real (sandbox) |
+| 14 | Mês sem consumo; agente novo no meio do mês; dia com 2× a mediana exata (limite); saldo zero; valores somados = `total` da API | Integração real (sandbox) |
+| 15 | Telefone com e sem 9º dígito e DDI; mesmo nome com telefones diferentes (não vincula); e-mail com maiúsculas; reversão de vínculo | Fixture |
+| 1 | Preço dito só pelo agente não vira orçamento; "isso" como confirmação; sarcasmo; nota exatamente no corte; alerta não repetido na mesma etapa | Fixture + rótulos |
+| 16 | Campo editado por humano preservado; confiança 0,79 × 0,8; histórico antes/depois; reenvio ao CRM sem mudança não grava | Fixture |
+| 2 | Cliente respondeu antes do envio aprovado (cancela); pedido de não contato; 3ª tentativa bloqueada; falha de janela de 24h → manual | Mock + fixture |
+| 4 | "Obrigado" sem solução; encerramento por inatividade após pendência; transferência sem resposta humana; retorno em 7 dias com o mesmo assunto | Fixture + rótulos |
+| 7 | Mensagem com duas categorias; categoria nova sugerida não usada antes de aprovada; item sem evidência descartado | Fixture + rótulos |
+| 18 | Atendimento sem transferência; sem resposta humana; menos de 4 semanas de dados (sem p90) | Integração real + fixture |
+| 21 | Menção a cancelar em tom de brincadeira; reclamações repetidas; contato sem histórico suficiente | Fixture + rótulos |
+| 8 | Sem `fromAd`/`referral` → "desconhecida"; ganho só por marcação humana | Fixture |
+| 9 | Mesma pergunta com redações diferentes agrupada; pergunta já coberta por treinamento (causa ≠ ausência); nada criado sem aprovação | Fixture + rótulos |
+| 10 | Mesma versão do agente → mesmo resultado determinístico; regressão detectada após mudança de treinamento; chats `gptm-lab-*` fora das análises | Integração real (com autorização) |
+| 24 | Treinamentos duplicados; intenção sem URL; comportamento contradiz treinamento; nenhuma escrita feita | Integração real (leitura) |
 
 ## Critério para produção (decidido no Grill R4-Q8)
 1. Testes próprios executados e aprovados, com evidências.

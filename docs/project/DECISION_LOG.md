@@ -39,9 +39,14 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-033 | 2026-12-18 | Desenvolvimento e testes com conversas fictícias no sandbox; homologação com ~50 conversas reais do workspace real por automação, propostas pelo agente e rotuladas pelo usuário | Grill R6-Q1 | Usuário |
 | D-034 | 2026-12-18 | Canal Z_API "teste" (conectado, trial sem prazo) é o canal de testes do sandbox | Usuário | Usuário |
 | D-035 | 2026-12-18 | Canal `GPTM \| ALERTAS` recriado (`POST /v2/workspace/{id}/create-channel`, tipo `WHATSAPP`, sem agente; id `3FDD0BEC…`) | O anterior sumiu da conta; usuário escolheu recriar | Usuário |
+| D-036 | 2026-12-18 | Proposta da Fase 1: API como fonte de verdade com reconciliação periódica; webhook como sinal | 11 das 13 automações funcionam só com a API; contrato de webhook desconhecido | Agente (aguarda aprovação) |
+| D-037 | 2026-12-18 | Proposta: fila de análises no Postgres (`SKIP LOCKED`), sem Redis | Volume previsto pequeno; menos infraestrutura | Agente (aguarda aprovação) |
+| D-038 | 2026-12-18 | Proposta: ordem interna 15→1→16→2, 18→7→21→8, 24→9→10 | Dependências entre automações; módulos inalterados | Agente (aguarda aprovação) |
 
 ## Decisões aguardando o usuário
-_Nenhuma no momento._
+- Onde roda o analista de IA (workspace e cobrança dos créditos), no piloto e com clientes-chave (PHASE1_REPORT §8).
+- Análise por conversa ociosa (15 min sem mensagem nova) em vez de uma análise por mensagem (PHASE1_REPORT §8).
+- Aprovação do plano da Fase 1 e autorização para a Fase 2.
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._

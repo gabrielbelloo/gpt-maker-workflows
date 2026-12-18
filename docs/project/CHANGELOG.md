@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — planejamento da Fase 1
+- `PHASE1_REPORT.md`: diagnóstico, inventário, viabilidade das 13 automações, integrações, dependências, riscos e decisões pendentes.
+- `ARCHITECTURE.md`, `DATA_MODEL.md`, `IMPLEMENTATION_PLAN.md` e `TEST_STRATEGY.md` com a proposta detalhada.
+- Fatos novos da API: chamadas ao analista criam chat e atendimento `API`; listagens ordenadas permitem leitura incremental; origem e "não soube responder" só por webhook; "humano assumiu" não configurável pela API.
+
 ## 2026-12-18 — canal de alertas recriado
 - `GPTM | ALERTAS` recriado via `POST /v2/workspace/{id}/create-channel` (WhatsApp não oficial, sem agente), conferido por GET; aguarda conexão do número.
 - `GET /v2/channel/{id}/qr-code` num canal ainda não conectado responde `Instance not found`.

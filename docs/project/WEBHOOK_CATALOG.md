@@ -19,6 +19,11 @@ Nenhum evento foi confirmado por amostra real ainda.
 
 Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCancelEvent` (agendamentos).
 
+## Fatos confirmados (2026-12-18)
+- `GET /v2/agent/{id}/webhooks` devolve exatamente 8 chaves: `onNewMessage`, `onLackKnowLedge`, `onTransfer`, `onFirstInteraction`, `onStartInteraction`, `onFinishInteraction`, `onCreateEvent`, `onCancelEvent` (teste). **"Humano assumiu" não é configurável pela API**; a automação 18 usa a 1ª mensagem humana do atendimento.
+- Origem (`fromAd`, `referral`) e "não soube responder" não existem na API de leitura (teste): 8 e 9 dependem destes webhooks.
+- A arquitetura trata o webhook como sinal e reconcilia chats e atendimentos pela API ([ARCHITECTURE.md](ARCHITECTURE.md)).
+
 ## Questões técnicas abertas (Fase 1)
 - `assistantId` (mensagens, falta de conhecimento) × `agentId` (atendimentos): mesmo identificador? (hipótese: sim)
 - `contextId` × `chatId`: o schema de Interaction sugere equivalência (doc parcial).

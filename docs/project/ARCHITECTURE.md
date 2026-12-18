@@ -1,49 +1,121 @@
 # Arquitetura
 
-Status: **decisões de base confirmadas; desenho detalhado PENDENTE DE INVESTIGAÇÃO** (Fase 1).
-Este documento registra apenas o que foi decidido. Componentes, workflows e contratos internos serão definidos após a investigação.
+Status: **proposta da Fase 1 (2026-12-18), aguardando aprovação**. Fatos que sustentam o desenho: [PHASE1_REPORT.md](PHASE1_REPORT.md) e [API_CATALOG.md](API_CATALOG.md).
 
-## Visão geral (decidida)
+## 1. Visão geral
 
 ```text
-GPT Maker (webhooks por agente) ──► Cloudflare Tunnel ──► n8n local (stack n8n-waha-local)
-                                                         │
-                         ┌───────────────────────────────┤
-                         ▼                               ▼
-               Ingestão CORE (valida segredo,     Lotes agendados (diário/semanal)
-               payload, idempotência, persiste)   + importação inicial ~90 dias via API
-                         │                               │
+                 ┌──────────── GPT Maker (workspace do cliente) ────────────┐
+                 │  webhooks por agente            API v2 (leitura)        │
+                 └───────┬─────────────────────────────┬───────────────────┘
+                         │ Cloudflare Tunnel           │ sincronização periódica
+                         ▼                             ▼
+   CORE | INGESTAO | WEBHOOK            CORE | SINCRONIZACAO | API (+ importação de 90 dias)
+   (segredo, cliente, agente,                       │
+    bruto + deduplicação, 200 rápido)               │
                          └──────────► PostgreSQL gptm_intel ◄──────────┘
-                                          │
-                     Analistas IA (agentes GPT Maker via /conversation)
-                                          │
-              Saídas: Google Sheets (filas, aprovações, relatórios)
-                      WhatsApp (canal GPT Maker `GPTM | ALERTAS` ou WAHA)
-                      Adaptadores de CRM (HubSpot sandbox na homologação)
-                      Escritas no GPT Maker (só após aprovação)
+                                        │  normalização (contatos, chats,
+                                        │  mensagens, atendimentos, eventos)
+                                        ▼
+                         analysis_job (fila no Postgres, com espera de ociosidade)
+                                        │
+                     CORE | ANALISTA | EXECUTOR ──► agente analista (/conversation)
+                                        │           (workspace do analista)
+                                        ▼
+                  Workflows das automações (regras determinísticas + saídas da IA)
+                                        │
+          ┌──────────────────┬──────────┴─────────┬─────────────────────────┐
+          ▼                  ▼                    ▼                         ▼
+   Google Sheets       Alertas WhatsApp     Adaptadores de CRM     Escritas no GPT Maker
+   (filas, aprovação,  (`GPTM | ALERTAS`    (canônico; HubSpot     (send-message, treinamento)
+    relatórios)         ou WAHA)             na homologação)        só após aprovação
 ```
 
-## Decisões de base
+## 2. Princípios aplicados
 
-| Tema | Decisão | Origem |
+| Princípio | Como |
+|---|---|
+| API como fonte de verdade | Webhook é sinal rápido; a sincronização reconcilia chats e atendimentos e preenche lacunas (eventos perdidos, fora de ordem) |
+| Recebimento separado da análise | Ingestão grava e responde; análise roda em fila própria |
+| Determinístico antes de IA | Tempos, limites, regras de vínculo, anomalias e filtros são SQL/código; IA só interpreta texto |
+| Idempotência | Chaves nativas (`messageId`, `interactionId`, `contactId`) e chaves únicas no banco; efeitos externos com `idempotency_key` |
+| Multi-cliente | `workspace_id` em toda linha; configuração por cliente; cliente validado pelo segredo da URL e pelo cadastro de agentes |
+| Sem infraestrutura extra | Fila no Postgres (`FOR UPDATE SKIP LOCKED`); Redis não é necessário no volume previsto (reavaliar com volume real) |
+| Tráfego sintético fora das análises | Exclui chats `type = API` e `contextId` com prefixo `gptm-analyst-`/`gptm-lab-` |
+
+## 3. Componentes CORE (Fase 2)
+
+Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
+
+| Workflow | Gatilho | Responsabilidade |
 |---|---|---|
-| Orquestração | n8n em Docker (`n8n-waha-local`), versão a fixar | Grill R1-Q2, R2-Q3 |
-| Persistência | PostgreSQL, banco `gptm_intel`, usuário próprio | R1-Q3, R2-Q4 |
-| Redis/filas | Só se o volume justificar (a medir) | R1-Q3 |
-| Entrada de eventos | Webhooks do GPT Maker via Cloudflare Tunnel, segredo na URL | R2-Q5, R2-Q6 |
-| Recebimento × análise | Separados: ingestão rápida, análises em workflows próprios | Prompt mestre 9.4 |
-| Multi-cliente | Cliente = workspace; configuração por cliente; `workspace_id` em todo dado | R3-Q2 |
-| IA | Agentes analistas no GPT Maker (`/v2/agent/{id}/conversation`), `contextId` novo por chamada, validação de JSON | R2-Q1 |
-| CRM | Registro canônico no Postgres + adaptadores; HubSpot sandbox | R3-Q4 |
-| Saídas humanas | Google Sheets + WhatsApp | R1-Q7, R3-Q5 |
-| Aprovação | Coluna `status` na planilha lida pelo n8n | R2-Q8 |
-| Ritmo | Evento: 1, 15, 16, 4 · Diário: 2, 7, 8, 14, 18, 21 · Semanal: 9, 10, 24 | R3-Q13 |
+| `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenant`), valida o agente no cadastro, grava `inbound_event` com chave de deduplicação, responde 200. Rejeita sem segredo válido |
+| `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` | Chamado pela ingestão (sem esperar) + varredura a cada 5 min | Converte eventos brutos em entidades; agenda análises; marca evento processado ou falho |
+| `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) + manual para a importação inicial | Lê chats e atendimentos em ordem decrescente até a marca d'água; busca mensagens dos chats alterados; mesma normalização |
+| `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
+| `GPTM \| CORE \| ANALISTA \| EXECUTOR` | A cada minuto | Pega jobs vencidos (`SKIP LOCKED`), chama o analista, grava resultado e `analyst_run` |
+| `GPTM \| CORE \| ANALISTA \| CHAMADA` | Subworkflow | Monta prompt (tarefa versionada + transcrição JSON), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
+| `GPTM \| CORE \| SAIDA \| SHEETS` | Subworkflow | Escreve linhas nas abas do cliente, guarda a referência da linha |
+| `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê a coluna `status` das abas de aprovação; aprovado → `external_action` aprovada |
+| `GPTM \| CORE \| ACAO \| EXECUTOR` | A cada 5 min | Executa ações aprovadas uma vez (chave de idempotência), registra resultado |
+| `GPTM \| CORE \| SAIDA \| ALERTA` | Subworkflow | Envia pelo canal `GPTM \| ALERTAS` (`start-conversation`) ou WAHA; deduplica; em modo sombra envia só ao usuário |
+| `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failure` (transitório × permanente), alerta falhas permanentes |
+| `GPTM \| CORE \| MANUTENCAO \| RETENCAO` | Diário | Apaga texto de mensagens > 12 meses e eventos brutos processados; agregados ficam |
 
-## Contrato canônico de CRM — PENDENTE DE INVESTIGAÇÃO
-Entidades decididas: contato, oportunidade, atividade, campo customizado. Operações e mapeamento serão definidos na Fase 1.
+Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n local por CLI (`n8n import:workflow`) e exportados de volta após edição. Credenciais nunca vão para o JSON.
 
-## Pontos em aberto
-- ~~Viabilidade do GPT Maker como provedor de IA (PoC)~~ — confirmada em 2026-12-18 (D-030).
-- Formato real dos webhooks, deduplicação e ordem de entrega.
-- Hospedagem de produção (decidir antes da Fase 9).
-- Necessidade de Redis/filas (depende do volume).
+## 4. Analista de IA
+
+- Um agente analista genérico por workspace de análise, comportamento "responda só JSON" (validado no benchmark). As instruções de cada tarefa vão no prompt, versionadas no repositório (`prompts/<tarefa>/vN.md`) com o schema JSON correspondente.
+- Modelo: `GPT_6_LUNA`; reserva `CLAUDE_5_5_HAIKU` (D-030), trocado por configuração.
+- **Onde roda: decisão pendente do usuário** (PHASE1_REPORT §8). Configuração por cliente: `analysis_workspace_id`, `analyst_agent_id`.
+- Gatilho por conversa: o evento agenda a análise com espera de ociosidade (proposta: 15 min sem mensagem nova; job reprogramado a cada mensagem). Fim de atendimento dispara a análise da automação 4 sem espera.
+- Tarefas iniciais (uma chamada cada; a fusão de tarefas numa chamada só entra se um novo benchmark mantiver a qualidade): `intent` (1), `crm_extract` (16), `unresolved` (4), `voc` (7), `churn` (21), `recovery_draft` (2), `knowledge_cluster`/`knowledge_draft` (9), `lab_grade` (10), `agent_audit` (24).
+- Saída sempre com `confidence` e `evidence` (ID e trecho literal da mensagem). Evidência que não aparece na transcrição invalida o item.
+- Saída inválida: uma nova tentativa; persistindo, `analyst_run` com falha e o job vai para `failed` sem efeito.
+
+## 5. Desenho por automação
+
+| Nº | Workflow(s) | Fluxo |
+|---|---|---|
+| 14 | `GPTM \| ESTRATEGICO \| CREDITOS \| COLETA`, `… \| RELATORIO` | Diário: saldo do workspace + consumo por agente/dia/modelo → `credit_*`; anomalia = dia > 2× mediana de 14 dias → alerta; projeção = saldo ÷ média de 14 dias; relatório semanal |
+| 15 | `GPTM \| VENDEDOR \| IDENTIDADE \| VINCULO` | Na normalização de contato: telefone E.164 e e-mail minúsculo; coincidência exata → vínculo automático; nome parecido → fila de revisão; vínculo reversível |
+| 1 | `GPTM \| VENDEDOR \| RADAR DE INTENCAO \| ANALISE` | Job `intent` → oportunidade (nota, etapa, sinais com evidência) + histórico; cruzou a nota de corte → planilha + alerta (uma vez por oportunidade e etapa) |
+| 16 | `GPTM \| VENDEDOR \| CRM AUTOMATICO \| EXTRACAO`, `… \| SINCRONIZACAO` | Job `crm_extract` → campos com confiança; regra: humano nunca sobrescrito, ≥0,8 substitui, abaixo vira sugestão; histórico; adaptador envia ao CRM configurado |
+| 2 | `GPTM \| VENDEDOR \| RECUPERADOR \| SELECAO`, `… \| ENVIO` | Diário: nota ≥50, 3 dias sem mensagem do cliente, <2 tentativas, ≥7 dias da última, sem opt-out → rascunho (IA) → aprovação → `send-message` uma vez; falha de janela → "abordagem manual" |
+| 4 | `GPTM \| ATENDENTE \| NAO RESOLVIDOS \| ANALISE` | Fim de atendimento → mensagens do atendimento → sinais (a)(c)(d) por regra, (e) por consulta a casos dos últimos 7 dias do mesmo contato, (b) e severidade por IA → caso + planilha; grave → alerta; resumo semanal |
+| 7 | `GPTM \| ESTRATEGICO \| VOC \| CLASSIFICACAO`, `… \| RELATORIO` | Diário: mensagens de clientes novas → categorias aprovadas ou sugestão de categoria nova (aprovação) → itens com evidência → relatório semanal |
+| 18 | `GPTM \| ESTRATEGICO \| GARGALOS \| INDICADORES` | Diário: indicadores por atendimento (início, transferência, 1ª mensagem humana, duração, nº de transferências) → p90 de 4 semanas por agente/atendente/hora → caso + alerta acima do p90 |
+| 21 | `GPTM \| ESTRATEGICO \| CHURN \| AVALIACAO` | Diário por contato com atividade: sinais por regra (casos da 4, reclamações da 7, queda de contato) + job `churn` (menção a cancelar, concorrente, cobrança, sentimento) → baixo/médio/alto com justificativa; alto → alerta + fila de retenção |
+| 8 | `GPTM \| ESTRATEGICO \| ORIGEM \| ATRIBUICAO`, `… \| RELATORIO` | Na 1ª mensagem/atendimento do contato: origem de `fromAd`/`referral`/canal/agente, ou "desconhecida"; resultado só por marcação humana na planilha; relatório por origem |
+| 9 | `GPTM \| TREINADOR \| CONHECIMENTO \| REGISTRO`, `… \| SUGESTAO` | `onLackKnowLedge` → pergunta; semanal: agrupamento (IA) → causa (treinamento ausente, confuso, comportamento) com base nos treinamentos e docs públicas → rascunho com fontes → aprovação → `POST` treinamento |
+| 10 | `GPTM \| TREINADOR \| LABORATORIO \| EXECUCAO` | Semanal e após mudança de treinamento: perguntas de referência aprovadas → `/conversation` no agente com `gptm-lab-*` → critérios determinísticos + nota do analista → regressão comparada à execução anterior |
+| 24 | `GPTM \| TREINADOR \| AUDITOR \| ANALISE` | Semanal: configuração, comportamento, intenções e treinamentos → checagens determinísticas (duplicatas, campos vazios, intenção sem URL…) + análise de contradições (IA) → recomendações priorizadas; nunca aplica |
+
+## 6. Contrato canônico de CRM
+
+Operações que todo adaptador implementa (entrada e saída no formato canônico, sem campos específicos de um CRM):
+
+| Operação | Entrada | Saída |
+|---|---|---|
+| `upsert_contact` | pessoa canônica (nome, telefones, e-mails, `person_id`) | `remote_id` |
+| `upsert_deal` | oportunidade (etapa, nota, valor, produto, `opportunity_id`) | `remote_id` |
+| `set_fields` | campos comerciais alterados + origem | resultado por campo |
+| `add_activity` | nota/compromisso com evidência | `remote_id` |
+
+Adaptadores: `canonical_only` (padrão, só Postgres) e `hubspot` (homologação, gravação automática). CRM real de produção: gravação só com aprovação. Mapeamento por cliente fica na configuração; `crm_sync` guarda `remote_id` e hash do último envio para não repetir.
+
+## 7. Segurança e isolamento
+
+- Segredo longo e aleatório por cliente na URL do webhook, guardado como hash; evento com agente fora do cadastro do cliente é rejeitado e registrado.
+- Token do GPT Maker por cliente nas credenciais do n8n, nunca no banco ou nos JSON versionados.
+- Logs e evidências de teste mascaram telefone e e-mail.
+- Retenção: texto de mensagens 12 meses; agregados sem dados pessoais sem prazo.
+
+## 8. Pontos em aberto
+
+- Workspace e cobrança do analista (decisão do usuário).
+- Espera de ociosidade antes da análise (decisão do usuário).
+- Formato real dos webhooks, deduplicação e ordem (amostras exigem túnel + autorização para configurar webhooks).
+- Hospedagem de produção (antes da Fase 9).
+- Necessidade de Redis (só se o volume real justificar).
