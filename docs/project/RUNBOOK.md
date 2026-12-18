@@ -90,6 +90,13 @@ python -I db/backup.py restore-test
 - Restauração real: `pg_restore` num banco novo, conferir com `restore-test`, depois trocar. O teste usa o banco temporário `gptm_intel_restore_test` e o apaga.
 - Testes: `python -I tests/db/test_core_base.py` (cria e apaga `gptm_intel_test`).
 
+### Agendar o backup diário (a fazer pelo usuário)
+Cria a tarefa "GPTM gptm_intel backup" às 03:00, que também roda assim que o PC ligar se tiver perdido o horário. Precisa do Docker e do Postgres da stack no ar.
+```powershell
+Register-ScheduledTask -TaskName "GPTM gptm_intel backup" -Action (New-ScheduledTaskAction -Execute (Get-Command python).Source -Argument "-I db\backup.py backup" -WorkingDirectory "C:\Users\gabriel\Documents\GitHub\gpt-maker-workflows") -Trigger (New-ScheduledTaskTrigger -Daily -At 3am) -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable)
+```
+Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unregister-ScheduledTask -TaskName "GPTM gptm_intel backup" -Confirm:$false`.
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|
