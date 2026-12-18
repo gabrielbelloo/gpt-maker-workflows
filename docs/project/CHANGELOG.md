@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 — Fase 2, incremento 2.3
+- Migração `0002_conversations`: `contacts`, `chats`, `messages`, `interactions`, `sync_locks`.
+- `GPTM | CORE | SINCRONIZACAO | WORKSPACE` (por cliente, com trava, mensagens em lotes, espera crescente para chats com falha) e `GPTM | CORE | SINCRONIZACAO | API` (agendador de hora em hora; não ativado).
+- Cliente CORE: `stop_when`, `max_empty_pages`, `ref` e `ended_by`; nova versão publicada no n8n local.
+- Achados da API registrados no catálogo: ID de chat `public-api-<agente>-<contextId>`; páginas vazias no meio das mensagens; agentes e canais paginam.
+- Revisão do `workflow-reviewer` aplicada. Decisões D-048 a D-050.
+- Testes: 33 unitários, 27 de banco, 9/9 no sandbox.
+
 ## 2026-12-18 — Publicação dos subworkflows CORE
 - Publicados no n8n local, com autorização do usuário: `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO`.
 - Novo teste `GPTM | CORE | TESTES | FALHA PROPOSITAL`: chamada por ID e disparo automático do tratamento de erros confirmados. Error Workflow do chamador pelo CLI falha (limitação do n8n 3.6.6), a verificar com gatilho real.

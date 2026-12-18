@@ -100,6 +100,9 @@ Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unre
 ## Credenciais e workflows do projeto no n8n (testado em 2026-12-18)
 - `python -I workflows/tools/import_credentials.py` cria/atualiza `GPTM | GPT Maker | sandbox` (`gptMakerApi`, id `gptmSandboxGptMk`) e `GPTM | Postgres | gptm_intel` (`postgres`, id `gptmIntelPgCred1`, host `postgres:5432` na rede da stack). Os valores vêm do `.env` pelo stdin; o arquivo temporário no container é apagado.
 - Build, importação e testes dos workflows: ver `workflows/core/README.md`.
+- Sincronização manual do sandbox sem publicar nada: `python -I workflows/tools/n8n.py run gptmTestSync0001` (duas execuções seguidas).
+- Trava de sincronização presa (execução interrompida) expira em 55 min; para liberar antes, no `gptm_intel`: `UPDATE sync_locks SET locked_until = now() WHERE workspace_id = '<ws>';`.
+- Depois de mudar o cliente CORE, publicar de novo `gptmCoreGptmCli1` (a sincronização o chama por ID).
 - O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
 - Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`.
 - Depois de reimportar um workflow publicado, publicar a nova versão (o n8n continua rodando a versão publicada anterior):

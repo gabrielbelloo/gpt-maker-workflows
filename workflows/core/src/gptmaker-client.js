@@ -37,6 +37,8 @@ function prepare(input, tenantRows) {
   const state = {
     workspace_id: input.workspace_id ?? null, ok: null, results: [], pages_read: 0,
     attempt: 1, truncated: false, return_errors: input.return_errors === true,
+    // Referência devolvida no resultado para quem chama casar pedido e resposta (nunca pela posição).
+    ref: typeof input.ref === 'string' ? input.ref.slice(0, 200) : null,
   };
   if (typeof input.workspace_id !== 'string' || !input.workspace_id) {
     return fail(state, 'permanent', 'invalid_input', 'workspace_id ausente');
@@ -70,15 +72,21 @@ function prepare(input, tenantRows) {
     const n = Number(v);
     return Number.isInteger(n) && n >= min && n <= max ? n : NaN;
   };
+  const stopWhen = input.stop_when ?? null;
+  if (stopWhen !== null && (!paginate || !isPlainObject(stopWhen) || typeof stopWhen.field !== 'string'
+      || !/^[A-Za-z0-9_]+$/.test(stopWhen.field) || typeof stopWhen.at_or_below !== 'number')) {
+    return fail(state, 'permanent', 'invalid_input', 'stop_when precisa de paginate e {field, at_or_below número}');
+  }
   const pageSize = int(input.page_size, 100, 1, 100);
   const maxPages = int(input.max_pages, 50, 1, 1000);
   const timeoutMs = int(input.timeout_ms, 30000, 1000, 120000);
-  if ([pageSize, maxPages, timeoutMs].some(Number.isNaN)) {
-    return fail(state, 'permanent', 'invalid_input', 'page_size, max_pages ou timeout_ms fora do intervalo');
+  const maxEmptyPages = int(input.max_empty_pages, 1, 1, 5);
+  if ([pageSize, maxPages, timeoutMs, maxEmptyPages].some(Number.isNaN)) {
+    return fail(state, 'permanent', 'invalid_input', 'page_size, max_pages, max_empty_pages ou timeout_ms fora do intervalo');
   }
   Object.assign(state, {
     next: 'request', credential_key: credentialKey, credential_index: KNOWN_CREDENTIALS.indexOf(credentialKey),
-    paginate, page: 1, max_pages: maxPages,
+    paginate, page: 1, max_pages: maxPages, stop_when: stopWhen, max_empty_pages: maxEmptyPages, empty_streak: 0, stopped_early: false,
     request: { method, path, query, page_size: pageSize, timeout_ms: timeoutMs },
   });
   state.request.query_effective = effectiveQuery(state);
@@ -129,8 +137,15 @@ function evaluate(previous, response) {
     if (items === null) return fail(state, 'permanent', 'unexpected_shape', 'resposta sem lista na paginação', status);
     state.results = state.results.concat(items);
     state.pages_read += 1;
-    if (items.length === 0) return Object.assign(state, { next: 'finish', ok: true });
-    if (state.pages_read >= state.max_pages) return Object.assign(state, { next: 'finish', ok: true, truncated: true });
+    // Páginas vazias: fim da lista, salvo quando a API pula páginas (mensagens: max_empty_pages > 1).
+    state.empty_streak = items.length === 0 ? state.empty_streak + 1 : 0;
+    if (state.empty_streak >= state.max_empty_pages) return Object.assign(state, { next: 'finish', ok: true, ended_by: 'empty_pages' });
+    // Parada antecipada em listas ordenadas de forma decrescente (ex.: até a marca d'água).
+    const sw = state.stop_when;
+    if (sw && items.some((it) => isPlainObject(it) && typeof it[sw.field] === 'number' && it[sw.field] <= sw.at_or_below)) {
+      return Object.assign(state, { next: 'finish', ok: true, stopped_early: true, ended_by: 'stop_when' });
+    }
+    if (state.pages_read >= state.max_pages) return Object.assign(state, { next: 'finish', ok: true, truncated: true, ended_by: 'max_pages' });
     state.page += 1;
     state.attempt = 1;
     state.request.query_effective = effectiveQuery(state);
@@ -149,11 +164,14 @@ function evaluate(previous, response) {
 // Resultado devolvido a quem chamou o subworkflow.
 function result(state) {
   const out = {
-    ok: state.ok === true, workspace_id: state.workspace_id, status: state.status ?? null,
+    ok: state.ok === true, workspace_id: state.workspace_id, ref: state.ref ?? null, status: state.status ?? null,
     attempts: state.attempt, envelope: state.envelope ?? null,
   };
   if (out.ok) {
-    if (state.paginate) Object.assign(out, { data: state.results, count: state.results.length, pages_read: state.pages_read, truncated: state.truncated });
+    if (state.paginate) {
+      Object.assign(out, { data: state.results, count: state.results.length, pages_read: state.pages_read, truncated: state.truncated,
+        stopped_early: state.stopped_early, ended_by: state.ended_by || null });
+    }
     else out.data = state.data;
   } else {
     Object.assign(out, { error_class: state.error_class, error_code: state.error_code, error: state.error });

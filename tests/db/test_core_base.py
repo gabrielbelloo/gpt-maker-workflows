@@ -111,7 +111,9 @@ class CoreBaseTest(unittest.TestCase):
         rows = sql("SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid "
                    "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] "
                    "WHERE i.indisprimary AND a.attname = 'workspace_id' ORDER BY 1").split()
-        self.assertEqual(rows, ["agents", "channels", "sync_watermarks", "tenant_configs", "tenants"])
+        tables = sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1").split()
+        # Toda tabela, exceto as operacionais, tem chave primária começando por workspace_id.
+        self.assertEqual(rows, [t for t in tables if t not in ("processing_failures", "schema_migrations")])
 
     # Reversão e integridade do executor
     def test_drift_blocks_up(self):
@@ -138,7 +140,8 @@ class DownUpTest(unittest.TestCase):
                 return subprocess.run([sys.executable, "-I", *args, "--db", self.DB], cwd=REPO,
                                       capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(go("db/migrate.py", "up").returncode, 0)
-            self.assertEqual(go("db/migrate.py", "down").returncode, 0)
+            steps = str(sum(1 for f in (REPO / "db" / "migrations").glob("*.sql") if not f.name.endswith(".down.sql")))
+            self.assertEqual(go("db/migrate.py", "down", "--steps", steps).returncode, 0)
             left = psql("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1",
                         db=self.DB).split()
             self.assertEqual(left, ["schema_migrations"])

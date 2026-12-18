@@ -1,0 +1,228 @@
+{
+  "id": "gptmTestSync0001",
+  "name": "GPTM | CORE | TESTES | SINCRONIZACAO",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": false,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar teste",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000002",
+      "name": "Cliente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { workspace_id: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000003",
+      "name": "Sincronizar 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-sincronizacao-workspace.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000004",
+      "name": "Contar 1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT count(*) FROM interactions WHERE workspace_id = $1) AS interactions, (SELECT count(*) FROM chats WHERE workspace_id = $1) AS chats, (SELECT count(*) FROM chats WHERE workspace_id = $1 AND is_synthetic) AS synthetic, (SELECT count(*) FROM messages WHERE workspace_id = $1) AS messages, (SELECT count(*) FROM contacts WHERE workspace_id = $1) AS contacts, (SELECT count(*) FROM agents WHERE workspace_id = $1) AS agents, (SELECT count(*) FROM channels WHERE workspace_id = $1) AS channels, (SELECT count(*) FROM chats WHERE workspace_id = $1 AND (messages_synced_at IS NULL OR messages_synced_at < last_message_at)) AS pending, (SELECT count(*) FROM sync_watermarks WHERE workspace_id = $1 AND last_seen_at IS NOT NULL) AS watermarks, (SELECT count(*) FROM processing_failures WHERE workspace_id = $1) AS failures, (SELECT count(*) FROM sync_locks WHERE workspace_id = $1 AND locked_until > now()) AS locked;",
+        "options": {
+          "queryReplacement": "={{ [ '3FD62463B3B6203B7502DAA342B74000' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000005",
+      "name": "Cliente de novo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { workspace_id: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000006",
+      "name": "Sincronizar 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-sincronizacao-workspace.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000007",
+      "name": "Contar 2",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT count(*) FROM interactions WHERE workspace_id = $1) AS interactions, (SELECT count(*) FROM chats WHERE workspace_id = $1) AS chats, (SELECT count(*) FROM chats WHERE workspace_id = $1 AND is_synthetic) AS synthetic, (SELECT count(*) FROM messages WHERE workspace_id = $1) AS messages, (SELECT count(*) FROM contacts WHERE workspace_id = $1) AS contacts, (SELECT count(*) FROM agents WHERE workspace_id = $1) AS agents, (SELECT count(*) FROM channels WHERE workspace_id = $1) AS channels, (SELECT count(*) FROM chats WHERE workspace_id = $1 AND (messages_synced_at IS NULL OR messages_synced_at < last_message_at)) AS pending, (SELECT count(*) FROM sync_watermarks WHERE workspace_id = $1 AND last_seen_at IS NOT NULL) AS watermarks, (SELECT count(*) FROM processing_failures WHERE workspace_id = $1) AS failures, (SELECT count(*) FROM sync_locks WHERE workspace_id = $1 AND locked_until > now()) AS locked;",
+        "options": {
+          "queryReplacement": "={{ [ '3FD62463B3B6203B7502DAA342B74000' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5a3a0000-0000-4000-8000-000000000008",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s1 = $('Sincronizar 1').first().json, s2 = $('Sincronizar 2').first().json;\nconst c1 = $('Contar 1').first().json, c2 = $('Contar 2').first().json;\nconst n = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Number(v)]));\nconst a = n(c1), b = n(c2);\nconst cases = [\n  ['1a execucao sem falhas', s1.ok === true && s1.errors === 0 && s1.messages.errors === 0, { errors: s1.error_codes, messages: s1.messages }],\n  ['sandbox sincronizado (>=479 atendimentos, >=475 chats, mensagens)', a.interactions >= 479 && a.chats >= 475 && a.messages > 0, a],\n  ['trafego sintetico marcado (>=471)', a.synthetic >= 471, { synthetic: a.synthetic, chats: a.chats }],\n  ['agentes, canais e marcas gravados', a.agents >= 1 && a.channels >= 4 && a.watermarks === 2, { agents: a.agents, channels: a.channels, watermarks: a.watermarks }],\n  ['mensagens em lotes, todos os chats concluidos', a.pending === 0 && s1.messages.chats_failed === 0 && s1.messages.chats_completed === s1.messages.chats_requested, { pending: a.pending, messages: s1.messages }],\n  ['2a execucao sem falhas', s2.ok === true, { errors: s2.error_codes, messages: s2.messages }],\n  ['2a execucao nao duplica', ['interactions', 'chats', 'messages', 'contacts', 'agents', 'channels'].every((k) => a[k] === b[k]), { antes: a, depois: b }],\n  ['2a execucao incremental (para na marca, sem rebuscar mensagens)', (s2.read.chats || 0) <= 100 && s2.messages.chats_requested === 0, { read: s2.read, messages: s2.messages }],\n  ['nenhuma falha registrada e trava liberada', b.failures === a.failures && b.locked === 0, { failures: b.failures, locked: b.locked }],\n];\nconst details = cases.map(([c, pass, got]) => ({ case: c, pass: !!pass, problems: pass ? [] : ['ver got'], got }));\nreturn [{ json: { passed: details.filter((d) => d.pass).length, failed: details.filter((d) => !d.pass).length, details,\n  run1: { read: s1.read, written: s1.written, messages: s1.messages }, run2: { read: s2.read, written: s2.written, messages: s2.messages } } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar teste": {
+      "main": [
+        [
+          {
+            "node": "Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cliente": {
+      "main": [
+        [
+          {
+            "node": "Sincronizar 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sincronizar 1": {
+      "main": [
+        [
+          {
+            "node": "Contar 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar 1": {
+      "main": [
+        [
+          {
+            "node": "Cliente de novo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cliente de novo": {
+      "main": [
+        [
+          {
+            "node": "Sincronizar 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sincronizar 2": {
+      "main": [
+        [
+          {
+            "node": "Contar 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar 2": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

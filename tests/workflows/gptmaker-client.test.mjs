@@ -35,6 +35,9 @@ test('rejeita entradas inválidas sem chamar a API', () => {
     [{ ...base, paginate: true, query: { page: 3 } }, 'invalid_input'],
     [{ ...base, query: { a: { b: 1 } } }, 'invalid_input'],
     [{ ...base, page_size: 500 }, 'invalid_input'],
+    [{ ...base, stop_when: { field: 'time', at_or_below: 1 } }, 'invalid_input'],
+    [{ ...base, paginate: true, stop_when: { field: 'time', at_or_below: '1' } }, 'invalid_input'],
+    [{ ...base, paginate: true, max_empty_pages: 9 }, 'invalid_input'],
   ];
   for (const [input, code] of cases) {
     const s = prepare(input, TENANT);
@@ -74,6 +77,33 @@ test('paginação percorre os três envelopes até a página vazia', () => {
     assert.equal(r.pages_read, 3);
     assert.equal(r.truncated, false);
   }
+});
+
+test('stop_when encerra na página que alcança o valor (lista decrescente)', () => {
+  let s = prepare({ ...base, paginate: true, page_size: 2, stop_when: { field: 'time', at_or_below: 50 } }, TENANT);
+  s = evaluate(s, { statusCode: 200, body: [{ id: 1, time: 90 }, { id: 2, time: 80 }] });
+  assert.equal(s.next, 'request');
+  s = evaluate(s, { statusCode: 200, body: [{ id: 3, time: 60 }, { id: 4, time: 40 }] });
+  const r = result(s);
+  assert.equal(r.ok, true);
+  assert.equal(r.stopped_early, true);
+  assert.equal(r.ended_by, 'stop_when');
+  assert.equal(r.count, 4);
+});
+
+test('max_empty_pages tolera páginas vazias no meio (paginação de mensagens)', () => {
+  let s = prepare({ ...base, paginate: true, page_size: 1, max_empty_pages: 2 }, TENANT);
+  s = evaluate(s, { statusCode: 200, body: [{ id: 6 }] });
+  s = evaluate(s, { statusCode: 200, body: [] });
+  assert.equal(s.next, 'request');
+  s = evaluate(s, { statusCode: 200, body: [{ id: 2 }] });
+  s = evaluate(s, { statusCode: 200, body: [] });
+  assert.equal(s.next, 'request');
+  s = evaluate(s, { statusCode: 200, body: [] });
+  const r = result(s);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data.map((x) => x.id), [6, 2]);
+  assert.equal(r.ended_by, 'empty_pages');
 });
 
 test('paginação para no limite de páginas e avisa', () => {
@@ -153,5 +183,6 @@ test('retentativa bem-sucedida reinicia o contador na página seguinte', () => {
 
 test('resultado não expõe estado interno', () => {
   const r = result(evaluate(prepare(base, TENANT), { statusCode: 200, body: { a: 1 } }));
-  assert.deepEqual(Object.keys(r).sort(), ['attempts', 'data', 'envelope', 'ok', 'status', 'workspace_id']);
+  assert.deepEqual(Object.keys(r).sort(), ['attempts', 'data', 'envelope', 'ok', 'ref', 'status', 'workspace_id']);
+  assert.equal(result(prepare({ ...base, ref: 'chats' }, TENANT)).ref, 'chats');
 });

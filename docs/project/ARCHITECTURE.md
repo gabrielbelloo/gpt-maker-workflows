@@ -51,7 +51,8 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 |---|---|---|
 | `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenants`), valida o agente no cadastro, grava `inbound_events` com chave de deduplicação, responde 200. Rejeita sem segredo válido |
 | `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` | Chamado pela ingestão (sem esperar) + varredura a cada 5 min | Converte eventos brutos em entidades; agenda análises; marca evento processado ou falho |
-| `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) + manual para a importação inicial | Lê chats e atendimentos em ordem decrescente até a marca d'água; busca mensagens dos chats alterados; mesma normalização |
+| `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) | Chama `… \| WORKSPACE` para cada cliente ativo |
+| `GPTM \| CORE \| SINCRONIZACAO \| WORKSPACE` | Subworkflow | Agentes e canais; atendimentos (janela de 72 h + abertos) e chats em ordem decrescente até a marca d'água; mensagens dos chats com atividade nova; gravação idempotente; marcas d'água só avançam sem erro (D-048) |
 | `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
 | `GPTM \| CORE \| ANALISTA \| EXECUTOR` | A cada minuto | Pega jobs vencidos (`SKIP LOCKED`), chama o analista, grava resultado e `analyst_runs` |
 | `GPTM \| CORE \| ANALISTA \| CHAMADA` | Subworkflow | Monta prompt (tarefa versionada + transcrição JSON), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
