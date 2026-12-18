@@ -35,9 +35,12 @@ Formato: ID · data · decisão · contexto/justificativa · quem decidiu. Detal
 | D-029 | 2026-12-17 | Carlito convertido em `GPTM \| ANALISTA \| POC` (backup local, 7 treinamentos removidos) | Usuário: "pode modificá-lo da forma que for necessário" | Usuário |
 | D-030 | 2026-12-18 | Modelo padrão dos analistas: `GPT_6_LUNA`; alternativa `CLAUDE_5_5_HAIKU` | Benchmark: 100% nas 2 rodadas, 1 crédito, ~4 s; alternativas: Haiku 98%, V4 Flash 97%, GPT-6.1 Sol 97% a 5 créditos | Agente (R5-Q2 delegou a escolha) |
 | D-031 | 2026-12-18 | `contextId` dos analistas: `gptm-analyst-` + 20 hex (≤52 caracteres) | Limite confirmado por teste | Agente |
+| D-032 | 2026-12-18 | Widget "Chat do site - Gabriel Modas" desvinculado do agente analista (`PUT /v2/channel/{id}` com `agentId: null`) | Evitar respostas em JSON a visitantes reais | Usuário |
+| D-033 | 2026-12-18 | Desenvolvimento e testes com conversas fictícias no sandbox; homologação com ~50 conversas reais do workspace real por automação, propostas pelo agente e rotuladas pelo usuário | Grill R6-Q1 | Usuário |
+| D-034 | 2026-12-18 | Canal Z_API "teste" (conectado, trial sem prazo) é o canal de testes do sandbox | Usuário | Usuário |
 
 ## Decisões aguardando o usuário
-- Widget "Chat do site - Gabriel Modas" segue ligado ao agente analista (responderia em JSON a visitantes reais): manter ou desvincular.
+- O canal WhatsApp `GPTM | ALERTAS` (`3FDBB839…`) não existe mais na conta (constatado em 2026-12-18; não foi removido pelo agente). Definir: recriar o canal (`POST /v2/workspace/{id}/create-channel`, exige autorização) ou usar o WAHA para alertas.
 
 ## Sugestões opcionais (fora do escopo — não implementar)
 _Nenhuma registrada._
