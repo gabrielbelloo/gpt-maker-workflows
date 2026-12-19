@@ -22,6 +22,12 @@ Sincroniza os ~479 atendimentos do sandbox; segunda execução não duplica; tr�
 
 Duração da leitura completa (475 chats + mensagens): ~2 min. Atendimentos: os 479 são relidos a cada hora enquanto estiverem dentro da janela de 72 h (todos são de 2026-12-18).
 
+## Ativação (2026-12-19, autorizada pelo usuário)
+| Teste | Tipo | Esperado | Obtido |
+|---|---|---|---|
+| `publish:workflow` de `gptmCoreSyncWs01` e `gptmCoreSyncApi1` | Integração local | Publicados na versão atual; gatilho registrado sem reiniciar | Log do n8n: "Activated trigger node \"A cada hora\"" e agenda durável criada (`22 0 */1 * * *`, próxima 01:00:22 UTC) |
+| 1ª execução agendada (01:00:22 UTC) | Integração real (leitura) | Sincronização incremental sem falhas, trava liberada | Marcas d'água com `last_run_at` 01:00:27 (≈5 s); trava liberada; 0 falhas; contagens iguais (475 chats, 1.728 mensagens, 479 atendimentos); 0 chats pendentes |
+
 ## Revisão (`workflow-reviewer`) e correções
 | Achado | Correção |
 |---|---|
@@ -45,5 +51,4 @@ Não alterados (registrados): mensagens de tráfego sintético continuam sendo g
 - O resumo devolvido e as falhas não têm texto de mensagem nem contato.
 
 ## Pendente
-- Publicar `GPTM | CORE | SINCRONIZACAO | WORKSPACE` e ativar `GPTM | CORE | SINCRONIZACAO | API` (exige autorização).
 - Retomada de leitura truncada (mais de 1.000 páginas) e proteção contra texto apagado pela retenção: incremento 2.7.

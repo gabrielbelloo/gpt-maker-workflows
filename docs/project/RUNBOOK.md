@@ -104,7 +104,7 @@ Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unre
 - Trava de sincronização presa (execução interrompida) expira em 55 min; para liberar antes, no `gptm_intel`: `UPDATE sync_locks SET locked_until = now() WHERE workspace_id = '<ws>';`.
 - Depois de mudar o cliente CORE, publicar de novo `gptmCoreGptmCli1` (a sincronização o chama por ID).
 - O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
-- Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`.
+- Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`; em 2026-12-19: `gptmCoreSyncWs01` e `gptmCoreSyncApi1` (agendador ativo, de hora em hora). O n8n em execução registra o gatilho na hora, sem reiniciar.
 - Depois de reimportar um workflow publicado, publicar a nova versão (o n8n continua rodando a versão publicada anterior):
 
 ```powershell
@@ -114,6 +114,14 @@ docker exec -u node n8n-waha-local-n8n-1 n8n publish:workflow --id=gptmCoreGptmC
 ```powershell
 docker exec -u node n8n-waha-local-n8n-1 n8n publish:workflow --id=gptmCoreErrosTrt
 ```
+
+Parar a sincronização automática (desativa o agendador; o resto continua publicado):
+
+```powershell
+docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreSyncApi1
+```
+
+Conferir a última sincronização (os workflows de sincronização não guardam execuções bem-sucedidas): `SELECT resource, last_seen_at, last_run_at FROM sync_watermarks;` e `SELECT * FROM sync_locks;` no `gptm_intel`; falhas em `processing_failures`.
 
 ## Procedimentos pendentes
 | Procedimento | Estado |
