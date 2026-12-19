@@ -42,7 +42,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 |---|---|---|
 | 2.1 Banco base, cadastro do sandbox, backup | Concluído (agendamento do backup pendente) | tests/reports/2026-12-18-core-db-base.md |
 | 2.2 Credenciais n8n, cliente GPT Maker, tratamento de erros | Concluído — subworkflows CORE publicados no n8n local (autorizado em 2026-12-18) | tests/reports/2026-12-18-core-gptmaker-client.md |
-| 2.3 Conversas e sincronização pela API | Concluído — `SINCRONIZACAO \| WORKSPACE` não publicado e `SINCRONIZACAO \| API` não ativado (aguardam autorização) | tests/reports/2026-12-18-core-sync-api.md |
+| 2.3 Conversas e sincronização pela API | Concluído — `SINCRONIZACAO \| WORKSPACE` publicado e `SINCRONIZACAO \| API` ativo no n8n local (autorizado em 2026-12-19; leitura de hora em hora do sandbox) | tests/reports/2026-12-18-core-sync-api.md |
 | 2.4–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
 
 ## Automações
@@ -62,4 +62,4 @@ Todas as 13: **Não iniciado** (Fase 3 em diante).
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Aguardando autorização: publicar `GPTM | CORE | SINCRONIZACAO | WORKSPACE` e ativar `GPTM | CORE | SINCRONIZACAO | API` (leitura GET de hora em hora no sandbox, grava só no banco local). Depois: incremento 2.4, `CORE | INGESTAO | WEBHOOK` + `NORMALIZACAO` com fixtures (sem configurar webhooks reais). Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
+Incremento 2.4, `CORE | INGESTAO | WEBHOOK` + `NORMALIZACAO` com fixtures (sem configurar webhooks reais). Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).

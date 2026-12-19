@@ -52,7 +52,7 @@ Sincroniza um cliente a partir da API (D-048). Não publicado.
 | Sintético | `chats.is_synthetic` quando o `contextId` começa com `gptm-` ou o agente tem papel `analyst`/`lab` (D-049) |
 
 ## GPTM | CORE | SINCRONIZACAO | API (`gptmCoreSyncApi1`)
-Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada um (falha de um cliente não para os outros e é registrada em `processing_failures`; tempo-limite 55 min; não guarda execuções). **Não ativado**: ativar exige autorização, e `… | WORKSPACE` precisa estar publicado.
+Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada um (falha de um cliente não para os outros e é registrada em `processing_failures`; tempo-limite 55 min; não guarda execuções). **Ativo no n8n local desde 2026-12-19** (autorizado pelo usuário), junto com `… | WORKSPACE` publicado. Primeira execução agendada em hora cheia (minuto 0, segundo 22 UTC). Para parar: `n8n unpublish:workflow --id=gptmCoreSyncApi1` (ver RUNBOOK).
 
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |

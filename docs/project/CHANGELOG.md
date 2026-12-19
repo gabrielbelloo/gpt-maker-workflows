@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 — Sincronização ativada
+- Com autorização do usuário: publicado `GPTM | CORE | SINCRONIZACAO | WORKSPACE` e ativado `GPTM | CORE | SINCRONIZACAO | API` no n8n local (leitura GET de hora em hora do sandbox; grava só no `gptm_intel`).
+- RUNBOOK: como parar o agendador e conferir a última sincronização.
+
 ## 2026-12-18 — Fase 2, incremento 2.3
 - Migração `0002_conversations`: `contacts`, `chats`, `messages`, `interactions`, `sync_locks`.
 - `GPTM | CORE | SINCRONIZACAO | WORKSPACE` (por cliente, com trava, mensagens em lotes, espera crescente para chats com falha) e `GPTM | CORE | SINCRONIZACAO | API` (agendador de hora em hora; não ativado).
