@@ -1,0 +1,21 @@
+{
+  "date": 1797600000000,
+  "images": [],
+  "role": "user",
+  "fromAd": true,
+  "documents": [],
+  "contactName": "Cliente Ficticio",
+  "channel": "WHATSAPP",
+  "messageId": "MSG-FX-001",
+  "contextId": "CTX-FX-001",
+  "videos": [],
+  "message": "Quero saber o preço do plano anual",
+  "assistantId": "AGWEBHOOKTESTE00000000000000000A",
+  "referral": {
+    "source_type": "ad",
+    "source_id": "AD-FX-1",
+    "headline": "Promoção"
+  },
+  "audios": [],
+  "contactPhone": "5511900000000"
+}

@@ -35,3 +35,12 @@ Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCance
 - Webhooks já configurados nos agentes do piloto apontam para outro sistema? (uma URL por evento)
 
 Use a skill `webhook-contract-validation` para fechar cada item.
+
+## Ingestão implementada (2026-12-19, incremento 2.4 — testada só com fixtures fictícias)
+- URL: `POST /webhook/gptm/{segredo}/{evento}`, uma por evento. Segredo de 32–128 caracteres `[A-Za-z0-9_-]`, guardado como sha256 em `tenants`. Endereço público só com túnel (2.8).
+- Mínimo exigido: corpo objeto JSON (≤512 KB) e agente (`agentId` ou `assistantId`) cadastrado no cliente. O resto é validado na normalização; o que falhar fica `failed` com o motivo e pode ser reprocessado depois de ajustar o contrato.
+- Deduplicação: `messageId` (mensagem), `interactionId` + evento (atendimentos), hash do corpo (`onTransfer`, `onLackKnowLedge`, ou quando falta o ID). **Risco**: duas entregas legítimas com corpo idêntico (sem data no payload) viram uma; o contador `duplicates` guarda quantas vezes chegou. Validar com a 1ª amostra real.
+- Mensagem → chat: `chats.chat_id = contextId` ou `chats.context_id = contextId` (**hipótese**; confirmado só para chats da API: `public-api-<agente>-<contextId>`). Sem chat, a mensagem espera a sincronização criar o chat (até ~10 h).
+- Datas aceitas: epoch ms, epoch s ou ISO, entre 2000 e 2100 (formato real é hipótese); fora disso o campo fica vazio e vale a hora de recebimento.
+- Cabeçalhos: valor só de `content-type`, `content-length`, `user-agent`, `x-request-id`; dos demais, só o nome (para descobrir assinatura).
+- Fixtures fictícias em `tests/fixtures/webhooks/` (não são amostras reais).

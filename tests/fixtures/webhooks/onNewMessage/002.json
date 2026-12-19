@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-18T10:00:05.000Z",
+  "images": [
+    "https://exemplo.invalid/img.png"
+  ],
+  "role": "assistant",
+  "fromAd": false,
+  "documents": [],
+  "contactName": "Cliente Ficticio",
+  "channel": "WHATSAPP",
+  "messageId": "MSG-FX-002",
+  "contextId": "CTX-FX-001",
+  "videos": [],
+  "message": "O plano anual custa R$ 100.",
+  "assistantId": "AGWEBHOOKTESTE00000000000000000A",
+  "referral": null,
+  "audios": [],
+  "contactPhone": "5511900000000"
+}

@@ -54,11 +54,39 @@ Sincroniza um cliente a partir da API (D-048). Não publicado.
 ## GPTM | CORE | SINCRONIZACAO | API (`gptmCoreSyncApi1`)
 Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada um (falha de um cliente não para os outros e é registrada em `processing_failures`; tempo-limite 55 min; não guarda execuções). **Ativo no n8n local desde 2026-12-19** (autorizado pelo usuário), junto com `… | WORKSPACE` publicado. Primeira execução agendada em hora cheia (minuto 0, segundo 22 UTC). Para parar: `n8n unpublish:workflow --id=gptmCoreSyncApi1` (ver RUNBOOK).
 
+## GPTM | CORE | INGESTAO | WEBHOOK (`gptmCoreIngWbh01`)
+| Item | Descrição |
+|---|---|
+| Gatilho | Webhook `POST /webhook/gptm/{segredo}/{evento}` (uma URL por evento: `onNewMessage`, `onLackKnowLedge`, `onTransfer`, `onFirstInteraction`, `onStartInteraction`, `onFinishInteraction`) e, para testes, Execute Workflow Trigger com `{secret, event, body, headers}` |
+| Cliente | Pelo sha256 do segredo comparado a `tenants.webhook_secret_hash` (cliente ativo); nunca pelo payload |
+| Validação | Agente (`agentId`/`assistantId`) precisa estar em `agents` do cliente; `workspaceId`, se vier, precisa ser o do cliente; corpo precisa ser objeto JSON até 512 KB. Contrato é hipótese (sem amostra real) |
+| Gravação | `inbound_events` (bruto, cabeçalhos por lista permitida, NUL e caracteres inválidos limpos); rejeitados também são guardados (`status = rejected`) para estudar o contrato |
+| Idempotência | `UNIQUE (workspace_id, dedupe_key)`: `msg:<messageId>`, `<evento>:<interactionId>` ou `<evento>:h:<sha256 do corpo>` (transferência e falta de conhecimento não têm ID); entrega repetida só soma `duplicates` |
+| Resposta | 200 aceito ou repetido; 404 sem cliente ou evento fora da lista (não revela se o segredo existe); 403 agente/workspace de outro cliente; 400 contrato inválido |
+| Erros | Recusa sem cliente vai para `processing_failures` no máximo uma vez por hora por motivo, sem o segredo; falha do banco → 500 (o remetente pode reenviar; a deduplicação protege) |
+| Dados de execução | Não guarda execuções; tempo-limite 30 s |
+| Efeitos externos | Nenhum |
+| Estado | **Não publicado** (publicar exige autorização; sem túnel o endereço só existe na máquina local) |
+
+## GPTM | CORE | INGESTAO | NORMALIZACAO (`gptmCoreNormal01`)
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada minuto (e Execute Workflow Trigger para testes). A ingestão não chama a normalização: a varredura é o único caminho |
+| Lote | Até 200 eventos `pending`/`retry` vencidos ou presos há mais de 5 min (`FOR UPDATE SKIP LOCKED`); antes, encerra como `failed` os presos com 10 tentativas |
+| Normalização | `onNewMessage` → `messages` (`source = webhook`, com `from_ad`/`referral`; chat achado por `chat_id` ou `context_id` = `contextId`, hipótese); eventos de atendimento → `interaction_events` (sem nome, telefone, e-mail) e `interactions` (status só avança RUNNING → WAITING → RESOLVED); `onLackKnowLedge` fica só bruto (automação 9) |
+| Gravação | Um statement por evento: evento recusado pelo banco não derruba os outros; volta à fila com espera |
+| Idempotência | Reprocessar não duplica (`ON CONFLICT`); valores da API prevalecem, exceto `from_ad`/`referral` |
+| Esperas | Mensagem de chat ainda não sincronizado e evento recusado pelo banco: 5 min, 10, 20… até 2 h; `failed` após 10 tentativas. Falha de contrato: `failed` na hora (reprocessável) |
+| Erros | Falha de gravação registrada em `processing_failures` (mascarada) |
+| Dados de execução | Não guarda execuções; tempo-limite 4 min |
+| Estado | **Não ativado** (ativar exige autorização) |
+
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |
 |---|---|
 | `GPTM \| CORE \| TESTES \| CLIENTE GPTMAKER` (`gptmTestGptmCli1`) | 8 casos contra o sandbox, só leituras: três envelopes, paginação até página vazia, limite de páginas, caminho inválido, cliente não cadastrado, 404, erro lançado |
 | `GPTM \| CORE \| TESTES \| SINCRONIZACAO` (`gptmTestSync0001`) | Sincroniza o sandbox duas vezes (subworkflow embutido) e confere contagens, marcação de sintético, mensagens em lotes com todos os chats concluídos, que a 2ª execução não duplica e para na marca d'água, e que a trava foi liberada |
+| `GPTM \| CORE \| TESTES \| INGESTAO` (`gptmTestIngest01`) | Cria dois clientes fictícios, envia as fixtures de `tests/fixtures/webhooks/` e casos ruins (segredo errado, evento fora da lista, agente e workspace de outro cliente, sem agente, repetidos, fora de ordem, evento venenoso), normaliza, reprocessa tudo e confere; apaga tudo no fim |
 | `GPTM \| CORE \| TESTES \| FALHA PROPOSITAL` (`gptmTestFalhaPr1`) | Chama o cliente **publicado** pelo ID com um agente inexistente; a execução falha de propósito e o tratamento de erros deve gravar a falha (conferir em `processing_failures` e apagar o registro) |
 | `GPTM \| CORE \| TESTES \| ERROS` (`gptmTestErrosTr1`) | Dois eventos de erro fictícios → registros classificados, mascarados, com cliente conhecido associado e desconhecido como NULL → apaga os registros de teste |
 
@@ -69,7 +97,10 @@ O `build.py` gera os workflows em memória até estabilizar, então o JSON embut
 python -I workflows/tools/build.py
 ```
 ```powershell
-python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json
+python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json workflows/core/gptm-core-ingestao-webhook.json workflows/core/gptm-core-ingestao-normalizacao.json workflows/core/gptm-core-testes-ingestao.json
+```
+```powershell
+python -I workflows/tools/n8n.py run gptmTestIngest01
 ```
 ```powershell
 python -I workflows/tools/n8n.py run gptmTestSync0001

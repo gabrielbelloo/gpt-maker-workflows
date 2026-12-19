@@ -78,7 +78,9 @@ class ConversationsTest(unittest.TestCase):
         return call("sync-upsert.sql", ws, list(agents), list(channels), list(contacts), list(interactions), list(chats))
 
     def test_migration_down_and_up(self):
-        self.assertEqual(run("db/migrate.py", "down").returncode, 0)
+        later = len([p for p in (REPO / "db" / "migrations").glob("*.sql")
+                     if not p.name.endswith(".down.sql") and p.name >= "0002"])
+        self.assertEqual(run("db/migrate.py", "down", "--steps", str(later)).returncode, 0)
         self.assertEqual(sql("SELECT to_regclass('messages') IS NULL"), "t")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT to_regclass('messages') IS NOT NULL"), "t")

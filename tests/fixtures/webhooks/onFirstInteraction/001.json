@@ -1,0 +1,10 @@
+{
+  "agentId": "AGWEBHOOKTESTE00000000000000000A",
+  "interactionId": "INT-FX-001",
+  "protocol": "1001",
+  "name": "Cliente Ficticio",
+  "recipient": "5511900000000",
+  "channel": "WHATSAPP",
+  "contextId": "CTX-FX-001",
+  "channelId": "CH-FX-1"
+}

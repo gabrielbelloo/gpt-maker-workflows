@@ -24,12 +24,12 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 ### Dados de conversa
 | Tabela | Chave | Colunas principais | Uso |
 |---|---|---|---|
-| `inbound_events` | `id`; único `dedupe_key` | `workspace_id`, `event_type`, `payload jsonb`, `received_at`, `status`, `error` | Webhook bruto, reprocessamento |
+| `inbound_events` ✅ | `id`; único `workspace_id, dedupe_key` | `event_type`, `payload jsonb`, `headers jsonb`, `received_at`, `status` (`pending`/`processing`/`processed`/`retry`/`failed`/`rejected`), `attempts`, `next_attempt_at`, `locked_until`, `processed_at`, `error`, `duplicates` | Webhook bruto, fila de normalização, reprocessamento |
 | `contacts` ✅ | `workspace_id, contact_id` | `name`, `phone_e164`, `email`, `first_seen_at`, `last_seen_at` | 15 e todas |
 | `chats` ✅ | `workspace_id, chat_id` | `context_id`, `agent_id`, `channel_id`, `contact_id`, `chat_type`, `is_synthetic`, `human_talk`, `finished`, `created_at`, `last_message_at`, `last_message_id`, `messages_synced_at`, `messages_sync_attempts`, `messages_sync_next_at` | Base das análises; `messages_*` controlam a busca de mensagens e a espera entre tentativas |
 | `messages` ✅ | `workspace_id, message_id` | `chat_id`, `role`, `text`, `message_type`, `media jsonb`, `sent_at`, `sequence`, `agent_id`, `human_user_id`, `has_error`, `from_ad`, `referral jsonb`, `source` (`webhook`/`api`) | Análises, 8 |
 | `interactions` ✅ | `workspace_id, interaction_id` | `chat_id`, `agent_id`, `contact_id`, `channel_type`, `protocol`, `status`, `start_at`, `transfer_at`, `resolved_at`, `human_user_id`, `category_id`, `category_name`, `observation` | 4, 18 |
-| `interaction_events` | `id`; único `dedupe_key` | `workspace_id`, `interaction_id` (pode ser nulo em `onTransfer`), `context_id`, `event_type`, `occurred_at` | 18, ordem dos eventos |
+| `interaction_events` ✅ | `id`; único `workspace_id, dedupe_key` | `inbound_event_id`, `interaction_id` (pode ser nulo em `onTransfer`), `context_id`, `agent_id`, `channel_id`, `event_type`, `occurred_at`, `received_at`, `details jsonb` (sem contato) | 4, 18, ordem dos eventos |
 | `sync_watermarks` ✅ | `workspace_id, resource` | `last_seen_at`, `last_run_at` | Sincronização incremental |
 | `sync_locks` ✅ | `workspace_id, lock_name` | `locked_until` | Uma sincronização por cliente por vez |
 
