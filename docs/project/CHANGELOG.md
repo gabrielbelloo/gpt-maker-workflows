@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-19 — Fase 2, incremento 2.5 (em testes)
+- Migração `0004_analysis`: `analysis_jobs` (fila), `analyst_runs` (cada chamada) e `tenants.analysis_host`; seed `0003` marca o sandbox como workspace de análise.
+- `GPTM | CORE | ANALISTA | EXECUTOR` (agenda as tarefas configuradas com espera de ociosidade, teto de 3 simultâneas, um job por vez com gravação imediata, presos encerrados e registrados) e `GPTM | CORE | ANALISTA | CHAMADA` (prompt versionado + transcrição com IDs curtos, validação de JSON, schema e evidência literal, uma nova chamada). Nenhum publicado ou ativado.
+- Cliente CORE: única escrita permitida, a conversa com agente analista (D-053); versão nova não publicada.
+- Prompts versionados em `workflows/prompts/` (só `teste_infra`), embutidos pelo `build.py`.
+- Revisão do `workflow-reviewer` aplicada (evidência pelo protótipo, presos sem registro, gravação por job, teto global, corrida no `retry`, workspace de análise, mascaramento). Decisões D-053 a D-055.
+- Ocorrência: importar o cliente o despublicou; a versão da `main` foi republicada antes da sincronização seguinte. RUNBOOK corrigido.
+- Testes: 31 do analista + 19 do cliente, 9 de banco, 10/10 no n8n sem HTTP; teste real pendente de autorização.
+
 ## 2026-12-19 — Fase 2, incremento 2.4
 - Migração `0003_inbound_events`: `inbound_events` (bruto + fila) e `interaction_events`.
 - `GPTM | CORE | INGESTAO | WEBHOOK` (segredo por cliente, agente e workspace conferidos, deduplicação, respostas 200/400/403/404) e `GPTM | CORE | INGESTAO | NORMALIZACAO` (varredura por minuto, um evento por vez, espera crescente). Nenhum publicado ou ativado.

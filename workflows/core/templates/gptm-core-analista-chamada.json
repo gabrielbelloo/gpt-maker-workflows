@@ -1,0 +1,368 @@
+{
+  "id": "gptmCoreAnaCha01",
+  "name": "GPTM | CORE | ANALISTA | CHAMADA",
+  "nodes": [
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000002",
+      "name": "Montar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nreturn [{ json: prepareCall($input.first().json, PROMPTS) }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000003",
+      "name": "Vai chamar",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.next === 'call' ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000004",
+      "name": "Pedido ao cliente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first().json.client_input }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000005",
+      "name": "Conversar com analista",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000006",
+      "name": "Avaliar resposta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido').first().json;\nlet r = $input.first().json;\n// Item de erro do subworkflow (onError): trata como falha transitória; a fila tenta de novo mais tarde.\nif (r.ok === undefined) r = { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: String((r.error && r.error.message) || r.error || 'sem resultado') };\nreturn [{ json: evaluateCall(st, r, PROMPTS) }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000007",
+      "name": "Nova tentativa",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.next === 'retry_call' ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000008",
+      "name": "Montar pedido (2a tentativa)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nreturn [{ json: prepareCall($input.first().json, PROMPTS) }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000009",
+      "name": "Pedido ao cliente (2a tentativa)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first().json.client_input }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000010",
+      "name": "Conversar com analista (2a tentativa)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000011",
+      "name": "Avaliar resposta (2a tentativa)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido (2a tentativa)').first().json;\nlet r = $input.first().json;\n// Item de erro do subworkflow (onError): trata como falha transitória; a fila tenta de novo mais tarde.\nif (r.ok === undefined) r = { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: String((r.error && r.error.message) || r.error || 'sem resultado') };\nreturn [{ json: evaluateCall(st, r, PROMPTS) }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000012",
+      "name": "Sem chamada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nreturn [{ json: stopResult($input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "5c1a0000-0000-4000-8000-000000000013",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Desfecho do job: {job_id, outcome, error, valid_context_id, output, runs}.\nconst r = Object.assign({}, $input.first().json);\ndelete r.next;\nreturn [{ json: r }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Montar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedido": {
+      "main": [
+        [
+          {
+            "node": "Vai chamar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vai chamar": {
+      "main": [
+        [
+          {
+            "node": "Pedido ao cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sem chamada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido ao cliente": {
+      "main": [
+        [
+          {
+            "node": "Conversar com analista",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversar com analista": {
+      "main": [
+        [
+          {
+            "node": "Avaliar resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar resposta": {
+      "main": [
+        [
+          {
+            "node": "Nova tentativa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nova tentativa": {
+      "main": [
+        [
+          {
+            "node": "Montar pedido (2a tentativa)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedido (2a tentativa)": {
+      "main": [
+        [
+          {
+            "node": "Pedido ao cliente (2a tentativa)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido ao cliente (2a tentativa)": {
+      "main": [
+        [
+          {
+            "node": "Conversar com analista (2a tentativa)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversar com analista (2a tentativa)": {
+      "main": [
+        [
+          {
+            "node": "Avaliar resposta (2a tentativa)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar resposta (2a tentativa)": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sem chamada": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "executionTimeout": 300
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

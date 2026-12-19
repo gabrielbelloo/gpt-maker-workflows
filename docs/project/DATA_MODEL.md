@@ -80,8 +80,9 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 ### Operação (todas)
 | Tabela | Chave | Colunas principais |
 |---|---|---|
-| `analysis_jobs` | `id`; único parcial `workspace_id, job_type, subject_id` enquanto pendente | `due_at`, `status` (`pending`/`running`/`done`/`failed`), `attempts`, `last_error` |
-| `analyst_runs` | `id` | `workspace_id`, `job_id`, `task`, `prompt_version`, `model`, `context_id`, `latency_ms`, `credits`, `success`, `valid`, `output jsonb`, `error`, `created_at` |
+| `tenants.analysis_host` ✅ | — | Workspace que pode hospedar o analista de outros clientes (piloto: só o sandbox, seed `0003`) |
+| `analysis_jobs` ✅ | `id`; único parcial `workspace_id, job_type, subject_type, subject_id` enquanto pendente | `subject_type` (`chat`/`interaction`), `covered_until` (última mensagem coberta), `due_at`, `status` (`pending`/`running`/`done`/`failed`/`skipped`), `attempts`, `locked_until`, `last_error`, `result_run_id` |
+| `analyst_runs` ✅ | `id`; único `workspace_id, context_id` | `workspace_id`, `job_id`, `task`, `prompt_version`, `model`, `analysis_workspace_id`, `analyst_agent_id`, `context_id`, `attempt`, `latency_ms`, `success`, `valid`, `output jsonb` (trechos de evidência mascarados; pode conter dados pessoais da análise → retenção de 12 meses, purga no 2.7), `dropped_items`, `error`, `created_at`. Créditos por chamada: a resposta documentada da conversa não traz consumo (medido pela automação 14) |
 | `external_actions` | `id`; único `idempotency_key` | `workspace_id`, `action_type` (`alert`/`send_message`/`create_training`/`crm_write`), `payload jsonb`, `status` (`pending_approval`/`approved`/`executed`/`failed`/`rejected`), `approved_by`, `approved_at`, `executed_at`, `result jsonb` |
 | `processing_failures` ✅ | `id` | `workspace_id`, `workflow`, `node`, `error_class` (`transient`/`permanent`), `error`, `input_ref`, `created_at`, `reprocessed_at` |
 

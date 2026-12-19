@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["confidence", "evidence", "questions"],
+  "additionalProperties": false,
+  "properties": {
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": { "$ref": "#evidence" },
+    "questions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": ["text", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string", "maxLength": 500 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

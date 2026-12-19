@@ -1,0 +1,337 @@
+{
+  "id": "gptmTestAnalis01",
+  "name": "GPTM | CORE | TESTES | ANALISTA",
+  "nodes": [
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM messages WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM interactions WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM chats WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM agents WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM tenants WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nINSERT INTO tenants (workspace_id, name, analysis_host) VALUES ('WSANALISTATESTE', 'Teste analista (ficticio)', false), ('WSANALISTASEMCRED', 'Teste analista sem credencial (ficticio)', true);\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES\n  ('WSANALISTATESTE', 1, true, '{\"shadow_mode\": true, \"analysis\": {\"workspace_id\": \"WSANALISTASEMCRED\", \"agent_id\": \"AGANALISTASEMCRED\", \"model\": \"GPT_6_LUNA\", \"idle_minutes\": 15, \"excluded_chat_types\": [\"API\"], \"excluded_context_prefixes\": [\"gptm-analyst-\", \"gptm-lab-\"], \"tasks\": {\"teste_infra\": {\"trigger\": \"conversation_idle\", \"prompt_version\": \"v1\"}, \"teste_sem_prompt\": {\"trigger\": \"interaction_finished\", \"prompt_version\": \"v1\"}}}, \"alerts\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {}}', 'teste'), ('WSANALISTASEMCRED', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {}}', 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('WSANALISTATESTE', 'AGATENDETESTE', 'Atendente ficticio', 'analyzed'), ('WSANALISTASEMCRED', 'AGANALISTASEMCRED', 'Analista ficticio', 'analyst');\nINSERT INTO chats (workspace_id, chat_id, agent_id, chat_type, is_synthetic) VALUES\n  ('WSANALISTATESTE', 'CHAT-VENCIDO', 'AGATENDETESTE', 'Z_API', false), ('WSANALISTATESTE', 'CHAT-ESPERA', 'AGATENDETESTE', 'Z_API', false),\n  ('WSANALISTATESTE', 'CHAT-SINTETICO', 'AGATENDETESTE', 'API', true), ('WSANALISTATESTE', 'CHAT-SO-AGENTE', 'AGATENDETESTE', 'Z_API', false), ('WSANALISTATESTE', 'CHAT-VAZIO', 'AGATENDETESTE', 'Z_API', false);\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES\n  ('WSANALISTATESTE', 'M-V1', 'CHAT-VENCIDO', 'user', 'TEXT', 'Qual o preço do plano anual?', now() - interval '20 minutes', 'api'), ('WSANALISTATESTE', 'M-V2', 'CHAT-VENCIDO', 'assistant', 'TEXT', 'O plano anual custa R$ 100.', now() - interval '19 minutes', 'api'),\n  ('WSANALISTATESTE', 'M-E1', 'CHAT-ESPERA', 'user', 'TEXT', 'Qual o preço do plano anual?', now() - interval '5 minutes', 'api'), ('WSANALISTATESTE', 'M-S1', 'CHAT-SINTETICO', 'user', 'TEXT', 'Qual o preço do plano anual?', now() - interval '20 minutes', 'api'),\n  ('WSANALISTATESTE', 'M-A1', 'CHAT-SO-AGENTE', 'assistant', 'TEXT', 'Oi, posso ajudar?', now() - interval '20 minutes', 'api'), ('WSANALISTATESTE', 'M-Z1', 'CHAT-VAZIO', 'user', 'TEXT', ' ', now() - interval '20 minutes', 'api');\nINSERT INTO interactions (workspace_id, interaction_id, chat_id, agent_id, status, start_at, resolved_at, channel_type) VALUES\n  ('WSANALISTATESTE', 'INT-FIM', 'CHAT-VENCIDO', 'AGATENDETESTE', 'RESOLVED', now() - interval '21 minutes', now() - interval '2 minutes', 'Z_API');\n-- Job preso de uma execução que morreu, já sem tentativas: deve ser encerrado e registrado.\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, attempts, locked_until)\n  VALUES ('WSANALISTATESTE', 'teste_infra', 'chat', 'CHAT-PRESO', now() - interval '2 hours', now() - interval '2 hours', 'running', 5, now() - interval '1 minute');\nSELECT now() AS started_at;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000003",
+      "name": "Executor 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-analista-executor.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000004",
+      "name": "Contar 1",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n (SELECT json_agg(json_build_object('subject', subject_id, 'type', job_type, 'status', status, 'attempts', attempts,\n         'due_min', round(extract(epoch FROM due_at - now()) / 60)) ORDER BY id) FROM analysis_jobs WHERE workspace_id = 'WSANALISTATESTE') AS jobs,\n (SELECT count(*) FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE') AS runs,\n (SELECT string_agg(error, ' | ') FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE') AS run_errors,\n (SELECT count(*) FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE' AND NOT success AND NOT valid AND error LIKE '%credential_unknown%'\n         AND context_id ~ '^gptm-analyst-[a-f0-9]{20}$' AND analyst_agent_id = 'AGANALISTASEMCRED' AND prompt_version = 'v1') AS runs_expected,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz) AS failures,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz AND workspace_id = 'WSANALISTATESTE') AS failures_with_tenant,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz AND error_message LIKE '%preço%') AS failures_with_text;",
+        "options": {
+          "queryReplacement": "={{ [ $('Preparar cenario').first().json.started_at ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000005",
+      "name": "Executor 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-analista-executor.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000006",
+      "name": "Mensagem nova",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSANALISTATESTE', 'M-V3', 'CHAT-VENCIDO', 'user', 'TEXT', 'Tem desconto?', now() - interval '1 minutes', 'api') RETURNING message_id;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000007",
+      "name": "Executor 3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-analista-executor.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000008",
+      "name": "Contar 2",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n (SELECT json_agg(json_build_object('subject', subject_id, 'type', job_type, 'status', status, 'attempts', attempts,\n         'due_min', round(extract(epoch FROM due_at - now()) / 60)) ORDER BY id) FROM analysis_jobs WHERE workspace_id = 'WSANALISTATESTE') AS jobs,\n (SELECT count(*) FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE') AS runs,\n (SELECT string_agg(error, ' | ') FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE') AS run_errors,\n (SELECT count(*) FROM analyst_runs WHERE workspace_id = 'WSANALISTATESTE' AND NOT success AND NOT valid AND error LIKE '%credential_unknown%'\n         AND context_id ~ '^gptm-analyst-[a-f0-9]{20}$' AND analyst_agent_id = 'AGANALISTASEMCRED' AND prompt_version = 'v1') AS runs_expected,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz) AS failures,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz AND workspace_id = 'WSANALISTATESTE') AS failures_with_tenant,\n (SELECT count(*) FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz AND error_message LIKE '%preço%') AS failures_with_text;",
+        "options": {
+          "queryReplacement": "={{ [ $('Preparar cenario').first().json.started_at ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      }
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000009",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const num = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v !== '' && !isNaN(Number(v)) ? Number(v) : v]));\nconst e1 = $('Executor 1').first().json, e2 = $('Executor 2').first().json, e3 = $('Executor 3').first().json;\nconst a = num($('Contar 1').first().json), b = num($('Contar 2').first().json);\nconst jobs = (x) => Object.fromEntries((typeof x.jobs === 'string' ? JSON.parse(x.jobs) : x.jobs || []).map((j) => [`${j.type}:${j.subject}`, j]));\nconst ja = jobs(a), jb = jobs(b);\nconst s1 = num(e1.scheduled || {}), s2 = num(e2.scheduled || {}), s3 = num(e3.scheduled || {});\nconst checks = [\n  ['agendamento: 3 conversas (vencida, em espera, sem texto) + 1 fim de atendimento; sintetico e so agente fora',\n    s1.conversation_jobs_created === 3 && s1.interaction_jobs_created === 1 && Object.keys(ja).length === 5\n    && !ja['teste_infra:CHAT-SINTETICO'] && !ja['teste_infra:CHAT-SO-AGENTE'], { s1, jobs: Object.keys(ja) }],\n  ['3 vencidos reivindicados; o em espera fica pendente (~10 min)', e1.claimed === 3 && ja['teste_infra:CHAT-ESPERA'].status === 'pending'\n    && ja['teste_infra:CHAT-ESPERA'].attempts === 0 && Math.abs(ja['teste_infra:CHAT-ESPERA'].due_min - 10) <= 1, e1],\n  ['cliente sem credencial: chamada recusada antes do HTTP, job failed, chamada registrada', ja['teste_infra:CHAT-VENCIDO'].status === 'failed'\n    && a.runs === 1 && a.runs_expected === 1, { job: ja['teste_infra:CHAT-VENCIDO'], runs: a.runs }],\n  ['prompt inexistente: failed sem chamada', ja['teste_sem_prompt:INT-FIM'].status === 'failed', ja['teste_sem_prompt:INT-FIM']],\n  ['conversa sem texto do cliente: skipped sem chamada', ja['teste_infra:CHAT-VAZIO'].status === 'skipped', ja['teste_infra:CHAT-VAZIO']],\n  ['totais do executor', e1.runs === 1 && e1.failed === 2 && e1.skipped === 1 && e1.done === 0 && e1.retry === 0, e1],\n  ['job preso sem tentativas encerrado antes de reivindicar', e1.expired === 1 && ja['teste_infra:CHAT-PRESO'].status === 'failed', { e1, job: ja['teste_infra:CHAT-PRESO'] }],\n  ['falhas registradas (2 jobs + 1 preso) com o cliente e sem texto de conversa', a.failures === 3 && a.failures_with_tenant === 3 && a.failures_with_text === 0, a],\n  ['segunda execucao: nada novo (idempotente)', s2.conversation_jobs_created === 0 && s2.conversation_jobs_rescheduled === 0\n    && s2.interaction_jobs_created === 0 && e2.claimed === 0, e2],\n  ['mensagem nova reabre a conversa com nova espera; nada reivindicado', s3.conversation_jobs_created === 1 && e3.claimed === 0\n    && b.runs === 1 && Object.values(JSON.parse(typeof b.jobs === 'string' ? b.jobs : JSON.stringify(b.jobs)))\n      .filter((j) => j.subject === 'CHAT-VENCIDO' && j.type === 'teste_infra' && j.status === 'pending' && Math.abs(j.due_min - 14) <= 1).length === 1, { e3, jobs: b.jobs }],\n];\nconst failed = checks.filter((c) => !c[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length,\n  details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000010",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM messages WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM interactions WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM chats WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM agents WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM tenants WHERE workspace_id IN ('WSANALISTATESTE', 'WSANALISTASEMCRED');\nDELETE FROM processing_failures WHERE workflow = 'GPTM | CORE | ANALISTA | EXECUTOR' AND created_at >= $1::timestamptz;\nSELECT 'limpo' AS ok;",
+        "options": {
+          "queryReplacement": "={{ [ $('Preparar cenario').first().json.started_at ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c3a0000-0000-4000-8000-000000000011",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Executor 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executor 1": {
+      "main": [
+        [
+          {
+            "node": "Contar 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar 1": {
+      "main": [
+        [
+          {
+            "node": "Executor 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executor 2": {
+      "main": [
+        [
+          {
+            "node": "Mensagem nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensagem nova": {
+      "main": [
+        [
+          {
+            "node": "Executor 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executor 3": {
+      "main": [
+        [
+          {
+            "node": "Contar 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar 2": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -2,14 +2,21 @@
 // Funções puras: testadas em tests/workflows/gptmaker-client.test.mjs e embutidas
 // nos Code nodes pelo workflows/tools/build.py (src/mask.js vem antes).
 //
-// Só leitura (GET): escritas no GPT Maker entram quando houver a fila de aprovação
-// e a chave de idempotência (D-047).
+// Leitura (GET) e uma única escrita: conversa com um agente cadastrado como analista
+// (role 'analyst') do próprio workspace, com contextId "gptm-analyst-" (D-053). Essa
+// conversa só cria chat sintético no workspace de análise; não tem nova tentativa
+// automática (quem chama decide, com outro contextId). As demais escritas entram com a
+// fila de aprovação e a chave de idempotência (D-047).
 
 const clientMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;
 
 // Ordem = saídas do node "Escolher credencial" (teste confere o modelo do workflow).
 const KNOWN_CREDENTIALS = ['sandbox'];
-const METHODS = ['GET'];
+const METHODS = ['GET', 'POST'];
+const ANALYST_CONVERSATION = /^\/v2\/agent\/([A-Za-z0-9]{1,64})\/conversation$/;
+const ANALYST_CONTEXT = /^gptm-analyst-[a-f0-9]{20}$/;
+const CONVERSATION_KEYS = ['contextId', 'prompt', 'chatName'];
+const MAX_PROMPT_CHARS = 100000;
 const MAX_ATTEMPTS = 3;
 
 function fail(state, errorClass, code, message, status) {
@@ -51,7 +58,7 @@ function prepare(input, tenantRows) {
     return fail(state, 'permanent', 'credential_unknown', 'chave de credencial ausente ou desconhecida');
   }
   const method = String(input.method || 'GET').toUpperCase();
-  if (!METHODS.includes(method)) return fail(state, 'permanent', 'invalid_input', 'método não permitido (só GET)');
+  if (!METHODS.includes(method)) return fail(state, 'permanent', 'invalid_input', 'método não permitido (só GET e conversa do analista)');
   const path = input.path;
   if (typeof path !== 'string' || !/^\/v2\/[A-Za-z0-9_\-\/.]*$/.test(path) || path.includes('..') || path.includes('//')) {
     return fail(state, 'permanent', 'invalid_input', 'caminho inválido (precisa começar com /v2/)');
@@ -60,8 +67,34 @@ function prepare(input, tenantRows) {
   if (!isPlainObject(query) || Object.values(query).some((v) => v !== null && typeof v === 'object')) {
     return fail(state, 'permanent', 'invalid_input', 'query precisa ser objeto de valores simples');
   }
-  if (input.body !== undefined && input.body !== null) {
-    return fail(state, 'permanent', 'invalid_input', 'body não é aceito (cliente só de leitura)');
+  let body = null;
+  if (method === 'GET' && input.body !== undefined && input.body !== null) {
+    return fail(state, 'permanent', 'invalid_input', 'body não é aceito em GET');
+  }
+  if (method === 'POST') {
+    const m = ANALYST_CONVERSATION.exec(path);
+    if (!m) return fail(state, 'permanent', 'write_not_allowed', 'escrita não permitida (só conversa com agente analista)');
+    let analysts = rows[0].analyst_agents;
+    if (typeof analysts === 'string') { try { analysts = JSON.parse(analysts); } catch (e) { analysts = []; } }
+    if (!Array.isArray(analysts) || !analysts.includes(m[1])) {
+      return fail(state, 'permanent', 'write_not_allowed', 'agente não cadastrado como analista neste workspace');
+    }
+    body = input.body;
+    if (!isPlainObject(body) || Object.keys(body).some((k) => !CONVERSATION_KEYS.includes(k))) {
+      return fail(state, 'permanent', 'invalid_input', `body da conversa aceita só ${CONVERSATION_KEYS.join(', ')}`);
+    }
+    if (typeof body.contextId !== 'string' || !ANALYST_CONTEXT.test(body.contextId)) {
+      return fail(state, 'permanent', 'invalid_input', 'contextId precisa ser "gptm-analyst-" + 20 hex');
+    }
+    if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > MAX_PROMPT_CHARS) {
+      return fail(state, 'permanent', 'invalid_input', `prompt vazio ou acima de ${MAX_PROMPT_CHARS} caracteres`);
+    }
+    if (body.chatName !== undefined && (typeof body.chatName !== 'string' || body.chatName.length > 60)) {
+      return fail(state, 'permanent', 'invalid_input', 'chatName inválido');
+    }
+    if (input.paginate === true || Object.keys(query).length) {
+      return fail(state, 'permanent', 'invalid_input', 'conversa não aceita query nem paginação');
+    }
   }
   const paginate = input.paginate === true;
   if (paginate && ('page' in query || 'pageSize' in query)) {
@@ -87,7 +120,7 @@ function prepare(input, tenantRows) {
   Object.assign(state, {
     next: 'request', credential_key: credentialKey, credential_index: KNOWN_CREDENTIALS.indexOf(credentialKey),
     paginate, page: 1, max_pages: maxPages, stop_when: stopWhen, max_empty_pages: maxEmptyPages, empty_streak: 0, stopped_early: false,
-    request: { method, path, query, page_size: pageSize, timeout_ms: timeoutMs },
+    request: { method, path, query, body, page_size: pageSize, timeout_ms: timeoutMs },
   });
   state.request.query_effective = effectiveQuery(state);
   return state;

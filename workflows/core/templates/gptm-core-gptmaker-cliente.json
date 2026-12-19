@@ -38,7 +38,7 @@
       "alwaysOutputData": true,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.status, c.config->'gptmaker'->>'credential_key' AS credential_key FROM tenants t LEFT JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active WHERE t.workspace_id = $1;",
+        "query": "SELECT t.status, c.config->'gptmaker'->>'credential_key' AS credential_key, to_jsonb(ARRAY(SELECT a.agent_id FROM agents a WHERE a.workspace_id = t.workspace_id AND a.role = 'analyst' ORDER BY a.agent_id)) AS analyst_agents FROM tenants t LEFT JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active WHERE t.workspace_id = $1;",
         "options": {
           "queryReplacement": "={{ [ String($json.workspace_id ?? '') ] }}"
         }
@@ -117,7 +117,7 @@
       "typeVersion": 4.5,
       "position": [
         1320,
-        220
+        160
       ],
       "onError": "continueRegularOutput",
       "parameters": {
@@ -176,6 +176,61 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/gptmaker-client.js@@\n// --- n8n ---\nconst state = $input.item.json;\nconst r = result(state);\nif (!r.ok && !state.return_errors) {\n  throw new Error(errorMessage(r));\n}\nreturn { json: r };\n"
+      }
+    },
+    {
+      "id": "c1a00000-0000-4000-8000-000000000011",
+      "name": "Leitura ou conversa (sandbox)",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        220
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.request.method === 'POST' ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "c1a00000-0000-4000-8000-000000000010",
+      "name": "Conversar com analista (sandbox)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        420
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.gptmaker.ai{{ $json.request.path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gptMakerApi",
+        "options": {
+          "timeout": "={{ $json.request.timeout_ms }}",
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request.body) }}"
+      },
+      "credentials": {
+        "gptMakerApi": {
+          "id": "gptmSandboxGptMk",
+          "name": "GPTM | GPT Maker | sandbox"
+        }
       }
     }
   ],
@@ -253,7 +308,7 @@
       "main": [
         [
           {
-            "node": "Chamar GPT Maker (sandbox)",
+            "node": "Leitura ou conversa (sandbox)",
             "type": "main",
             "index": 0
           }
@@ -276,6 +331,35 @@
         [
           {
             "node": "Proximo passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura ou conversa (sandbox)": {
+      "main": [
+        [
+          {
+            "node": "Chamar GPT Maker (sandbox)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Conversar com analista (sandbox)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversar com analista (sandbox)": {
+      "main": [
+        [
+          {
+            "node": "Avaliar resposta",
             "type": "main",
             "index": 0
           }

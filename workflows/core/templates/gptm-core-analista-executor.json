@@ -1,0 +1,697 @@
+{
+  "id": "gptmCoreAnaExe01",
+  "name": "GPTM | CORE | ANALISTA | EXECUTOR",
+  "nodes": [
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000001",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\n// --- n8n ---\n// Limites de operação num lugar só (src/analyst.js: EXECUTOR_LIMITS).\nreturn [{ json: EXECUTOR_LIMITS }];\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000004",
+      "name": "Agendar analises",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/analysis-schedule.sql@@",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000005",
+      "name": "Encerrar presos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/analysis-expire.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.max_attempts ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000006",
+      "name": "Houve presos",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ Number($json.expired) > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000007",
+      "name": "Falhas de presos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nreturn failureEvents($input.first().json.failed_jobs).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000008",
+      "name": "Registrar falhas de presos",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        140
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000009",
+      "name": "Reivindicar jobs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/analysis-claim.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.batch, $('Parametros').first().json.max_attempts, $('Parametros').first().json.max_running ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000010",
+      "name": "Lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const jobs = $input.all().map((i) => i.json).filter((j) => j.job_id !== undefined && j.job_id !== null);\nif (!jobs.length) return [{ json: { _empty: true } }];\nreturn [{ json: { jobs: JSON.stringify(jobs.map((j) => ({ job_id: Number(j.job_id), workspace_id: j.workspace_id,\n  job_type: j.job_type, subject_type: j.subject_type, subject_id: j.subject_id }))) } }];\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000011",
+      "name": "Ha jobs",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._empty === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000012",
+      "name": "Buscar assuntos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/analysis-subjects.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.jobs, $('Parametros').first().json.max_messages ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000013",
+      "name": "Montar jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const subjects = new Map($input.all().map((i) => [Number(i.json.job_id), i.json]));\nreturn $('Reivindicar jobs').all().map((i) => i.json).filter((j) => j.job_id !== undefined && j.job_id !== null)\n  .map((j) => ({ json: Object.assign({}, subjects.get(Number(j.job_id)) || {}, {\n    job_id: Number(j.job_id), workspace_id: j.workspace_id, job_type: j.job_type,\n    subject_type: j.subject_type, subject_id: j.subject_id }) }));\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000014",
+      "name": "Um job por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        200
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000015",
+      "name": "Job atual",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map((i) => ({ json: i.json }));\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000016",
+      "name": "Analisar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3080,
+        100
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-analista-chamada.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000017",
+      "name": "Consolidar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst jobs = $('Job atual').all().map((i) => i.json);\nconst c = consolidate(jobs, $input.all().map((i) => i.json));\nreturn [{ json: { runs: JSON.stringify(c.runs), outcomes: JSON.stringify(c.outcomes) } }];\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000018",
+      "name": "Gravar resultado",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3520,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/analysis-finish.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.runs, $json.outcomes, $('Parametros').first().json.max_attempts ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000019",
+      "name": "Houve falha",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3740,
+        100
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ Number($json.failed) > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000020",
+      "name": "Falhas para registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nreturn failureEvents($input.first().json.failed_jobs).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000021",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4180,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000022",
+      "name": "Fim do job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const g = $('Gravar resultado').first().json;\nreturn [{ json: { runs: Number(g.runs), done: Number(g.done), retry: Number(g.retry), failed: Number(g.failed),\n  skipped: Number(g.skipped) } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5c2a0000-0000-4000-8000-000000000023",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = $('Agendar analises').first().json;\nconst lote = $('Lote').first().json;\nconst out = { scheduled: s, expired: Number($('Encerrar presos').first().json.expired), claimed: 0 };\nif (!lote._empty) {\n  let ends = [];\n  try { ends = $('Um job por vez').all(0).map((i) => i.json).filter((e) => e.runs !== undefined); } catch (e) { ends = []; }\n  const sum = (k) => ends.reduce((a, e) => a + (Number(e[k]) || 0), 0);\n  Object.assign(out, { claimed: $('Montar jobs').all().length, runs: sum('runs'), done: sum('done'), retry: sum('retry'),\n    failed: sum('failed'), skipped: sum('skipped') });\n}\nreturn [{ json: out }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Agendar analises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agendar analises": {
+      "main": [
+        [
+          {
+            "node": "Encerrar presos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encerrar presos": {
+      "main": [
+        [
+          {
+            "node": "Houve presos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve presos": {
+      "main": [
+        [
+          {
+            "node": "Falhas de presos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reivindicar jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas de presos": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas de presos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas de presos": {
+      "main": [
+        [
+          {
+            "node": "Reivindicar jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reivindicar jobs": {
+      "main": [
+        [
+          {
+            "node": "Lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lote": {
+      "main": [
+        [
+          {
+            "node": "Ha jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha jobs": {
+      "main": [
+        [
+          {
+            "node": "Buscar assuntos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar assuntos": {
+      "main": [
+        [
+          {
+            "node": "Montar jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar jobs": {
+      "main": [
+        [
+          {
+            "node": "Um job por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Um job por vez": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Job atual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job atual": {
+      "main": [
+        [
+          {
+            "node": "Analisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar": {
+      "main": [
+        [
+          {
+            "node": "Consolidar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar": {
+      "main": [
+        [
+          {
+            "node": "Gravar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar resultado": {
+      "main": [
+        [
+          {
+            "node": "Houve falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falha": {
+      "main": [
+        [
+          {
+            "node": "Falhas para registro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim do job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas para registro": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Fim do job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fim do job": {
+      "main": [
+        [
+          {
+            "node": "Um job por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "executionTimeout": 660
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

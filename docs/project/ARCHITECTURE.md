@@ -54,8 +54,8 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 | `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) | Chama `… \| WORKSPACE` para cada cliente ativo |
 | `GPTM \| CORE \| SINCRONIZACAO \| WORKSPACE` | Subworkflow | Agentes e canais; atendimentos (janela de 72 h + abertos) e chats em ordem decrescente até a marca d'água; mensagens dos chats com atividade nova; gravação idempotente; marcas d'água só avançam sem erro (D-048) |
 | `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
-| `GPTM \| CORE \| ANALISTA \| EXECUTOR` | A cada minuto | Pega jobs vencidos (`SKIP LOCKED`), chama o analista, grava resultado e `analyst_runs` |
-| `GPTM \| CORE \| ANALISTA \| CHAMADA` | Subworkflow | Monta prompt (tarefa versionada + transcrição JSON), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
+| `GPTM \| CORE \| ANALISTA \| EXECUTOR` ✅ (2.5) | A cada minuto | Agenda as tarefas configuradas (espera de ociosidade), pega jobs vencidos (`SKIP LOCKED`, lote 3), chama a CHAMADA, grava resultado e `analyst_runs` |
+| `GPTM \| CORE \| ANALISTA \| CHAMADA` ✅ (2.5) | Subworkflow embutido no EXECUTOR | Monta prompt (tarefa versionada + transcrição JSON com IDs curtos), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
 | `GPTM \| CORE \| SAIDA \| SHEETS` | Subworkflow | Escreve linhas nas abas do cliente, guarda a referência da linha |
 | `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê a coluna `status` das abas de aprovação; aprovado → `external_actions` aprovada |
 | `GPTM \| CORE \| ACAO \| EXECUTOR` | A cada 5 min | Executa ações aprovadas uma vez (chave de idempotência), registra resultado |
