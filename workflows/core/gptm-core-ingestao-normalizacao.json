@@ -1,0 +1,406 @@
+{
+  "id": "gptmCoreNormal01",
+  "name": "GPTM | CORE | INGESTAO | NORMALIZACAO",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": 240,
+    "errorWorkflow": "gptmCoreErrosTrt"
+  },
+  "pinData": {},
+  "nodes": [
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000001",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000003",
+      "name": "Encerrar travados",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Encerra eventos presos em processamento depois de 10 tentativas (a execução morreu várias vezes no meio).\nUPDATE inbound_events\n   SET status = 'failed', error = COALESCE(error, 'max_attempts'), locked_until = NULL, processed_at = now()\n WHERE status = 'processing' AND locked_until < now() AND attempts >= 10\nRETURNING id;\n",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000004",
+      "name": "Pegar lote",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Reivindica um lote de eventos a normalizar (pendentes, em espera vencida ou presos há mais de 5 min).\n-- $1 tamanho do lote. SKIP LOCKED: duas execuções simultâneas nunca pegam o mesmo evento.\nUPDATE inbound_events AS e\n   SET status = 'processing', attempts = e.attempts + 1, locked_until = now() + interval '5 minutes'\n WHERE e.id IN (\n   SELECT id FROM inbound_events\n    WHERE (status IN ('pending', 'retry') AND (next_attempt_at IS NULL OR next_attempt_at <= now()))\n       OR (status = 'processing' AND locked_until < now() AND attempts < 10)\n    ORDER BY received_at, id\n    LIMIT $1\n    FOR UPDATE SKIP LOCKED)\nRETURNING e.id, e.workspace_id, e.event_type, e.payload, e.received_at, e.attempts;\n",
+        "options": {
+          "queryReplacement": "={{ [ 200 ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000005",
+      "name": "Normalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lógica de GPTM | CORE | INGESTAO | WEBHOOK e GPTM | CORE | INGESTAO | NORMALIZACAO.\n// Funções puras: testadas em tests/workflows/webhook.test.mjs e embutidas nos Code nodes.\n//\n// Contrato dos webhooks do GPT Maker: chaves de evento documentadas; campos são HIPÓTESE\n// (referência do prompt mestre, docs/project/WEBHOOK_CATALOG.md) até haver amostras reais.\n// Por isso a ingestão só exige o mínimo (cliente pelo segredo, agente do cliente) e guarda o bruto;\n// a normalização é tolerante e marca como falha o que não entende, para reprocessar depois.\n\nconst WEBHOOK_EVENTS = ['onNewMessage', 'onLackKnowLedge', 'onTransfer', 'onFirstInteraction', 'onStartInteraction', 'onFinishInteraction'];\nconst INTERACTION_EVENTS = ['onFirstInteraction', 'onStartInteraction', 'onTransfer', 'onFinishInteraction'];\nconst SECRET_FORMAT = /^[A-Za-z0-9_-]{32,128}$/;\nconst MAX_PAYLOAD_CHARS = 512 * 1024;\n// Cabeçalhos com valor guardado (lista permitida); dos demais só o nome, para estudar o contrato.\nconst KEPT_HEADER_VALUES = ['content-type', 'content-length', 'user-agent', 'x-request-id'];\n// Datas aceitas: 2000-01-01 a 2100-01-01 (fora disso é erro de formato, não dado).\nconst MIN_MS = 946684800000;\nconst MAX_MS = 4102444800000;\nconst LONE_SURROGATE = /[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|(?<![\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]/g;\n\n// Remove NUL e troca surrogate solto por U+FFFD em todo texto (chaves e valores): o jsonb do Postgres\n// rejeita os dois e um único caractere desses impediria gravar o evento.\nfunction deepClean(v, depth = 0) {\n  if (typeof v === 'string') return v.replace(/\\u0000/g, '').replace(LONE_SURROGATE, '\\uFFFD');\n  if (depth > 50 || v === null || typeof v !== 'object') return v;\n  if (Array.isArray(v)) return v.map((x) => deepClean(x, depth + 1));\n  const out = {};\n  for (const [k, x] of Object.entries(v)) out[deepClean(k)] = deepClean(x, depth + 1);\n  return out;\n}\n\nfunction str(v) {\n  if (typeof v === 'number' && Number.isFinite(v)) return String(v);\n  if (typeof v !== 'string') return null;\n  const s = v.replace(/\\u0000/g, '').trim();\n  return s === '' ? null : s;\n}\n\n// Datas: epoch ms (como na API), epoch s ou texto ISO. Formato real é hipótese.\nfunction toIso(v) {\n  if (v === null || v === undefined || v === '') return null;\n  let ms = null;\n  if (typeof v === 'number' || /^\\d+$/.test(String(v))) {\n    const n = Number(v);\n    ms = n < 1e11 ? n * 1000 : n;\n  } else if (typeof v === 'string') {\n    ms = Date.parse(v);\n  }\n  if (!Number.isFinite(ms) || ms < MIN_MS || ms > MAX_MS) return null;\n  return new Date(ms).toISOString();\n}\n\n// Cabeçalhos guardados para estudar o contrato (sem valores sensíveis).\nfunction safeHeaders(headers) {\n  const out = { values: {}, names: [] };\n  if (!headers || typeof headers !== 'object') return out;\n  for (const [k, v] of Object.entries(headers).slice(0, 100)) {\n    const key = String(k).toLowerCase().slice(0, 80);\n    if (KEPT_HEADER_VALUES.includes(key)) out.values[key] = deepClean(String(v)).slice(0, 200);\n    else out.names.push(deepClean(key));\n  }\n  out.names.sort();\n  return out;\n}\n\n// Agente do evento: agentId (atendimentos) ou assistantId (mensagens, falta de conhecimento).\nfunction agentOf(body) {\n  return str(body && body.agentId) || str(body && body.assistantId);\n}\n\n// Chave de deduplicação pelo ID nativo; sem ID, o SQL usa o hash do corpo (null aqui).\nfunction nativeKey(event, body) {\n  if (event === 'onNewMessage') {\n    const id = str(body.messageId);\n    return id ? `msg:${id}` : null;\n  }\n  if (['onFirstInteraction', 'onStartInteraction', 'onFinishInteraction'].includes(event)) {\n    const id = str(body.interactionId);\n    return id ? `${event}:${id}` : null;\n  }\n  return null;\n}\n\n// Entrada da ingestão: { secret, event, body, headers } (webhook ou teste).\n// Devolve { ok: true, ... } para gravar, ou { ok: false, http, reason } para recusar sem gravar.\n// Agente fora do cadastro é decidido no SQL (precisa do cliente resolvido).\nfunction prepareInbound(input) {\n  const secret = typeof input.secret === 'string' ? input.secret : '';\n  const event = typeof input.event === 'string' ? input.event : '';\n  if (!SECRET_FORMAT.test(secret)) return { ok: false, http: 404, reason: 'invalid_secret' };\n  if (!WEBHOOK_EVENTS.includes(event)) return { ok: false, http: 404, reason: 'unknown_event' };\n  const body = deepClean(input.body);\n  const out = { ok: true, secret, event, headers: JSON.stringify(safeHeaders(input.headers)) };\n  if (!body || typeof body !== 'object' || Array.isArray(body)) {\n    return Object.assign(out, { contract_error: 'body_not_object', payload: JSON.stringify({ _raw: String(body ?? '').slice(0, 2000) }),\n      agent_id: null, native_key: null, workspace_hint: null });\n  }\n  const payload = JSON.stringify(body);\n  if (payload.length > MAX_PAYLOAD_CHARS) {\n    return Object.assign(out, { contract_error: 'payload_too_large', payload: JSON.stringify({ _truncated: true, _chars: payload.length }),\n      agent_id: agentOf(body), native_key: null, workspace_hint: str(body.workspaceId) });\n  }\n  const agent = agentOf(body);\n  return Object.assign(out, {\n    contract_error: agent ? null : 'agent_missing',\n    payload, agent_id: agent, native_key: nativeKey(event, body), workspace_hint: str(body.workspaceId),\n  });\n}\n\n// Resposta HTTP a partir do resultado do SQL de registro.\n// 200 para aceito ou repetido; 404 sem cliente (não revela se o segredo existe); 403 agente/workspace de outro cliente; 400 contrato.\nfunction inboundResponse(prep, row) {\n  if (!prep.ok) return { http: prep.http, body: { ok: false } };\n  if (!row || !row.workspace_id) return { http: 404, body: { ok: false } };\n  if (row.status === 'rejected') {\n    const http = ['agent_not_registered', 'workspace_mismatch'].includes(row.error) ? 403 : 400;\n    return { http, body: { ok: false, error: row.error } };\n  }\n  return { http: 200, body: { ok: true, duplicate: row.duplicate === true } };\n}\n\nfunction mediaOf(b) {\n  const media = {};\n  for (const k of ['images', 'audios', 'videos', 'documents']) {\n    const v = b[k];\n    if (Array.isArray(v) && v.length) media[k] = v.slice(0, 20).map((x) => (typeof x === 'string' ? x.slice(0, 1000) : x));\n    else if (typeof v === 'string' && v.trim()) media[k] = [v.trim().slice(0, 1000)];\n  }\n  return Object.keys(media).length ? media : null;\n}\n\nconst ROLE_MAP = { user: 'user', assistant: 'assistant', human: 'human', agent: 'assistant', contact: 'user' };\n\n// Campos de atendimento sem identificação de contato (nome, telefone, e-mail, conta do atendente ficam só no bruto).\n// summary/observation são texto livre (como messages.text): sujeitos à retenção de 12 meses.\nconst DETAIL_FIELDS = ['protocol', 'channel', 'summary', 'observation', 'category', 'categorizedBy', 'humanParticipated',\n  'humanId', 'startAt', 'transferAt', 'agentTransferAt', 'finishAt'];\n\n// events: linhas reivindicadas de inbound_events (id, workspace_id, event_type, payload, received_at).\n// Devolve o que gravar e quais eventos falharam por contrato.\nfunction normalizeEvents(events) {\n  const out = { messages: [], interaction_events: [], interactions: [], processed: [], failed: [] };\n  for (const e of events || []) {\n    const b = e.payload && typeof e.payload === 'object' && !Array.isArray(e.payload) ? deepClean(e.payload) : null;\n    const fail = (error) => out.failed.push({ id: e.id, error });\n    if (!b) { fail('payload_not_object'); continue; }\n    const receivedAt = toIso(e.received_at) || new Date().toISOString();\n    const agent = agentOf(b);\n    const context = str(b.contextId);\n    if (e.event_type === 'onNewMessage') {\n      const id = str(b.messageId);\n      if (!id) { fail('message_id_missing'); continue; }\n      if (!context) { fail('context_id_missing'); continue; }\n      const role = str(b.role);\n      out.messages.push({\n        event_id: e.id, workspace_id: e.workspace_id, message_id: id, context_id: context, agent_id: agent,\n        role: role ? (ROLE_MAP[role.toLowerCase()] || role.toLowerCase()) : null,\n        text: typeof b.message === 'string' ? b.message : null,\n        media: mediaOf(b), sent_at: toIso(b.date) || receivedAt,\n        from_ad: typeof b.fromAd === 'boolean' ? b.fromAd : (b.fromAd === 'true' ? true : (b.fromAd === 'false' ? false : null)),\n        referral: b.referral && typeof b.referral === 'object' ? b.referral : null,\n      });\n    } else if (INTERACTION_EVENTS.includes(e.event_type)) {\n      const interaction = str(b.interactionId);\n      if (!interaction && e.event_type !== 'onTransfer') { fail('interaction_id_missing'); continue; }\n      const details = {};\n      for (const k of DETAIL_FIELDS) if (b[k] !== undefined && b[k] !== null && b[k] !== '') details[k] = b[k];\n      const occurred = e.event_type === 'onFinishInteraction' ? toIso(b.finishAt)\n        : e.event_type === 'onTransfer' ? toIso(b.transferAt)\n        : toIso(b.startAt);\n      out.interaction_events.push({\n        event_id: e.id, workspace_id: e.workspace_id, event_type: e.event_type, interaction_id: interaction, context_id: context, agent_id: agent,\n        channel_id: str(b.channelId), occurred_at: occurred || receivedAt, received_at: receivedAt,\n        details: Object.keys(details).length ? details : null,\n      });\n      if (interaction) {\n        out.interactions.push({\n          event_id: e.id, workspace_id: e.workspace_id, event_type: e.event_type, interaction_id: interaction, agent_id: agent,\n          channel_type: str(b.channel), protocol: str(b.protocol),\n          // Hipótese: transferência = aguardando humano. O SQL só avança RUNNING → WAITING → RESOLVED; a API reconcilia.\n          status: e.event_type === 'onFinishInteraction' ? 'RESOLVED' : (e.event_type === 'onTransfer' ? 'WAITING' : 'RUNNING'),\n          start_at: toIso(b.startAt), transfer_at: toIso(b.transferAt), resolved_at: toIso(b.finishAt),\n          human_user_id: str(b.humanId), category_name: str(b.category), observation: str(b.observation),\n        });\n      }\n    } else if (e.event_type === 'onLackKnowLedge') {\n      // Guardado bruto para a automação 9 (tabela própria virá com ela); nada a normalizar aqui.\n      if (!str(b.question)) { fail('question_missing'); continue; }\n      out.processed.push({ id: e.id });\n    } else {\n      fail('unknown_event');\n    }\n  }\n  return out;\n}\n\n// Parâmetro JSON para o SQL, já limpo de caracteres que o jsonb rejeita.\nfunction sqlJson(v) {\n  return JSON.stringify(deepClean(v));\n}\n\n// Um item por evento: cada evento é gravado à parte, para que um evento que o banco recuse\n// (evento venenoso) não derrube os outros do lote.\nfunction perEvent(events) {\n  return (events || []).map((e) => {\n    const n = normalizeEvents([e]);\n    return { event_id: Number(e.id), messages: sqlJson(n.messages), interaction_events: sqlJson(n.interaction_events),\n      interactions: sqlJson(n.interactions), processed: sqlJson(n.processed), failed: sqlJson(n.failed),\n      contract_error: n.failed.length ? n.failed[0].error : null };\n  });\n}\n\n// Resumo do lote: eventos sem linha de resultado (gravação recusada) voltam à fila com espera.\nfunction batchSummary(claimed, outputs, mask) {\n  const okIds = new Set((outputs || []).filter((o) => o && o.event_id !== undefined && o.processed !== undefined).map((o) => String(o.event_id)));\n  const failed = claimed.filter((c) => !okIds.has(String(c.event_id))).map((c) => ({ id: Number(c.event_id) }));\n  const errs = (outputs || []).filter((o) => o && o.error !== undefined)\n    .map((o) => (mask || String)(String((o.error && o.error.message) || o.error)).slice(0, 200));\n  const sum = (k) => (outputs || []).reduce((a, o) => a + (Number(o && o[k]) || 0), 0);\n  return {\n    claimed: claimed.length, ok: failed.length === 0, apply_failed: failed.length, failed_ids: JSON.stringify(failed),\n    error_text: `apply_failed: ${errs[0] || 'sem resultado do banco'}`,\n    written: { messages: sum('messages'), interaction_events: sum('interaction_events'), interactions: sum('interactions') },\n    processed: sum('processed'), waiting: sum('waiting'), failed: sum('failed'),\n    contract_failures: claimed.map((c) => c.contract_error).filter(Boolean),\n  };\n}\n\n// Motivo e evento de uma recusa sem cliente (registrada no máximo uma vez por hora por motivo; sem o segredo).\nfunction refusalOf(prep, event) {\n  return { reason: prep.ok ? 'invalid_secret' : prep.reason, event: /^[A-Za-z]{1,40}$/.test(String(event || '')) ? event : 'desconhecido' };\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { deepClean, perEvent, batchSummary, sqlJson, refusalOf, prepareInbound, inboundResponse, normalizeEvents, safeHeaders, toIso, nativeKey, agentOf, WEBHOOK_EVENTS, SECRET_FORMAT };\n}\n\n// --- n8n ---\nconst events = $input.all().map((i) => i.json).filter((e) => e.id !== undefined && e.id !== null)\n  .map((e) => Object.assign({}, e, { payload: typeof e.payload === 'string' ? JSON.parse(e.payload) : e.payload }));\nif (!events.length) return [{ json: { _empty: true } }];\nreturn perEvent(events).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000006",
+      "name": "Ha eventos",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._empty === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000007",
+      "name": "Gravar evento",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Grava o resultado da normalização e marca cada evento. Idempotente (reprocessar não duplica).\n-- O workflow chama uma vez por evento, para que um evento recusado pelo banco não derrube os outros.\n-- $1 mensagens, $2 eventos de atendimento, $3 atendimentos, $4 processados sem entidade [{id}], $5 falhas [{id, error}],\n-- $6 id do evento (devolvido para o workflow saber quais gravaram).\n-- Mensagem cujo chat ainda não existe (a sincronização cria) espera: 5 min, 10, 20... até 2 h; falha após 10 tentativas.\nWITH\nmr AS (\n  SELECT x.*,\n         (SELECT c.chat_id FROM chats c\n           WHERE c.workspace_id = x.workspace_id AND (c.chat_id = x.context_id OR c.context_id = x.context_id)\n           ORDER BY (c.chat_id = x.context_id) DESC, c.last_message_at DESC NULLS LAST\n           LIMIT 1) AS chat_id\n  FROM jsonb_to_recordset($1::jsonb)\n       AS x(event_id bigint, workspace_id text, message_id text, context_id text, agent_id text, role text, text text,\n            media jsonb, sent_at timestamptz, from_ad boolean, referral jsonb)\n),\nm AS (\n  INSERT INTO messages AS t (workspace_id, message_id, chat_id, role, text, media, sent_at, agent_id, from_ad, referral, source)\n  SELECT DISTINCT ON (workspace_id, message_id)\n         workspace_id, message_id, chat_id, role, text, media, sent_at, agent_id, from_ad, referral, 'webhook'\n  FROM mr WHERE chat_id IS NOT NULL\n  ORDER BY workspace_id, message_id, event_id\n  ON CONFLICT (workspace_id, message_id) DO UPDATE\n    -- Origem só vem do webhook; o resto a API (sincronização) já pode ter gravado: não sobrescrever.\n    SET from_ad = COALESCE(EXCLUDED.from_ad, t.from_ad), referral = COALESCE(EXCLUDED.referral, t.referral),\n        role = COALESCE(t.role, EXCLUDED.role), text = COALESCE(t.text, EXCLUDED.text), media = COALESCE(t.media, EXCLUDED.media),\n        sent_at = COALESCE(t.sent_at, EXCLUDED.sent_at), agent_id = COALESCE(t.agent_id, EXCLUDED.agent_id)\n  RETURNING 1\n),\nier AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb)\n       AS x(event_id bigint, workspace_id text, event_type text, interaction_id text, context_id text, agent_id text,\n            channel_id text, occurred_at timestamptz, received_at timestamptz, details jsonb)\n),\nie AS (\n  INSERT INTO interaction_events (workspace_id, dedupe_key, inbound_event_id, event_type, interaction_id, context_id, agent_id,\n                                  channel_id, occurred_at, received_at, details)\n  SELECT workspace_id, 'inbound:' || event_id, event_id, event_type, interaction_id, context_id, agent_id,\n         channel_id, occurred_at, received_at, details\n  FROM ier\n  ON CONFLICT (workspace_id, dedupe_key) DO NOTHING\n  RETURNING 1\n),\nit AS (\n  -- Um registro por atendimento: status só avança RUNNING → WAITING → RESOLVED (ordem de chegada não importa).\n  INSERT INTO interactions AS t (workspace_id, interaction_id, agent_id, channel_type, protocol, status, start_at, transfer_at,\n                                 resolved_at, human_user_id, category_name, observation)\n  SELECT DISTINCT ON (workspace_id, interaction_id)\n         workspace_id, interaction_id, agent_id, channel_type, protocol, status, start_at, transfer_at,\n         resolved_at, human_user_id, category_name, observation\n  FROM jsonb_to_recordset($3::jsonb)\n       AS x(event_id bigint, workspace_id text, interaction_id text, agent_id text, channel_type text, protocol text, status text,\n            start_at timestamptz, transfer_at timestamptz, resolved_at timestamptz, human_user_id text, category_name text, observation text)\n  ORDER BY workspace_id, interaction_id, array_position(ARRAY['RUNNING', 'WAITING', 'RESOLVED'], status) DESC NULLS LAST, event_id DESC\n  ON CONFLICT (workspace_id, interaction_id) DO UPDATE\n    SET agent_id = COALESCE(t.agent_id, EXCLUDED.agent_id), channel_type = COALESCE(t.channel_type, EXCLUDED.channel_type),\n        protocol = COALESCE(t.protocol, EXCLUDED.protocol),\n        status = COALESCE((ARRAY['RUNNING', 'WAITING', 'RESOLVED'])[NULLIF(GREATEST(\n                     COALESCE(array_position(ARRAY['RUNNING', 'WAITING', 'RESOLVED'], t.status), 0),\n                     COALESCE(array_position(ARRAY['RUNNING', 'WAITING', 'RESOLVED'], EXCLUDED.status), 0)), 0)],\n                   t.status, EXCLUDED.status),\n        start_at = COALESCE(t.start_at, EXCLUDED.start_at), transfer_at = COALESCE(t.transfer_at, EXCLUDED.transfer_at),\n        resolved_at = COALESCE(t.resolved_at, EXCLUDED.resolved_at), human_user_id = COALESCE(t.human_user_id, EXCLUDED.human_user_id),\n        category_name = COALESCE(t.category_name, EXCLUDED.category_name), observation = COALESCE(t.observation, EXCLUDED.observation)\n  RETURNING 1\n),\nok_ids AS (\n  SELECT x.id FROM jsonb_to_recordset($4::jsonb) AS x(id bigint)\n  UNION SELECT event_id FROM ier\n  UNION SELECT event_id FROM mr WHERE chat_id IS NOT NULL\n),\ndone AS (\n  UPDATE inbound_events e\n     SET status = 'processed', processed_at = now(), locked_until = NULL, next_attempt_at = NULL, error = NULL\n   WHERE e.id IN (SELECT id FROM ok_ids) AND e.status = 'processing'\n  RETURNING 1\n),\nwait AS (\n  UPDATE inbound_events e\n     SET status = CASE WHEN e.attempts >= 10 THEN 'failed' ELSE 'retry' END,\n         error = 'chat_unresolved', locked_until = NULL,\n         next_attempt_at = now() + LEAST(interval '5 minutes' * power(2, GREATEST(e.attempts - 1, 0)), interval '2 hours'),\n         processed_at = CASE WHEN e.attempts >= 10 THEN now() END\n   WHERE e.id IN (SELECT event_id FROM mr WHERE chat_id IS NULL) AND e.id NOT IN (SELECT id FROM ok_ids) AND e.status = 'processing'\n  RETURNING 1\n),\nf AS (\n  UPDATE inbound_events e\n     SET status = 'failed', error = left(x.error, 300), locked_until = NULL, processed_at = now()\n    FROM jsonb_to_recordset($5::jsonb) AS x(id bigint, error text)\n   WHERE e.id = x.id AND e.status = 'processing'\n  RETURNING 1\n)\nSELECT $6::bigint AS event_id, (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM ie) AS interaction_events, (SELECT count(*) FROM it) AS interactions,\n       (SELECT count(*) FROM done) AS processed, (SELECT count(*) FROM wait) AS waiting, (SELECT count(*) FROM f) AS failed;\n",
+        "options": {
+          "queryBatching": "independently",
+          "queryReplacement": "={{ [ $json.messages, $json.interaction_events, $json.interactions, $json.processed, $json.failed, String($json.event_id) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000008",
+      "name": "Resumo do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Lógica de GPTM | CORE | INGESTAO | WEBHOOK e GPTM | CORE | INGESTAO | NORMALIZACAO.\n// Funções puras: testadas em tests/workflows/webhook.test.mjs e embutidas nos Code nodes.\n//\n// Contrato dos webhooks do GPT Maker: chaves de evento documentadas; campos são HIPÓTESE\n// (referência do prompt mestre, docs/project/WEBHOOK_CATALOG.md) até haver amostras reais.\n// Por isso a ingestão só exige o mínimo (cliente pelo segredo, agente do cliente) e guarda o bruto;\n// a normalização é tolerante e marca como falha o que não entende, para reprocessar depois.\n\nconst WEBHOOK_EVENTS = ['onNewMessage', 'onLackKnowLedge', 'onTransfer', 'onFirstInteraction', 'onStartInteraction', 'onFinishInteraction'];\nconst INTERACTION_EVENTS = ['onFirstInteraction', 'onStartInteraction', 'onTransfer', 'onFinishInteraction'];\nconst SECRET_FORMAT = /^[A-Za-z0-9_-]{32,128}$/;\nconst MAX_PAYLOAD_CHARS = 512 * 1024;\n// Cabeçalhos com valor guardado (lista permitida); dos demais só o nome, para estudar o contrato.\nconst KEPT_HEADER_VALUES = ['content-type', 'content-length', 'user-agent', 'x-request-id'];\n// Datas aceitas: 2000-01-01 a 2100-01-01 (fora disso é erro de formato, não dado).\nconst MIN_MS = 946684800000;\nconst MAX_MS = 4102444800000;\nconst LONE_SURROGATE = /[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|(?<![\\uD800-\\uDBFF])[\\uDC00-\\uDFFF]/g;\n\n// Remove NUL e troca surrogate solto por U+FFFD em todo texto (chaves e valores): o jsonb do Postgres\n// rejeita os dois e um único caractere desses impediria gravar o evento.\nfunction deepClean(v, depth = 0) {\n  if (typeof v === 'string') return v.replace(/\\u0000/g, '').replace(LONE_SURROGATE, '\\uFFFD');\n  if (depth > 50 || v === null || typeof v !== 'object') return v;\n  if (Array.isArray(v)) return v.map((x) => deepClean(x, depth + 1));\n  const out = {};\n  for (const [k, x] of Object.entries(v)) out[deepClean(k)] = deepClean(x, depth + 1);\n  return out;\n}\n\nfunction str(v) {\n  if (typeof v === 'number' && Number.isFinite(v)) return String(v);\n  if (typeof v !== 'string') return null;\n  const s = v.replace(/\\u0000/g, '').trim();\n  return s === '' ? null : s;\n}\n\n// Datas: epoch ms (como na API), epoch s ou texto ISO. Formato real é hipótese.\nfunction toIso(v) {\n  if (v === null || v === undefined || v === '') return null;\n  let ms = null;\n  if (typeof v === 'number' || /^\\d+$/.test(String(v))) {\n    const n = Number(v);\n    ms = n < 1e11 ? n * 1000 : n;\n  } else if (typeof v === 'string') {\n    ms = Date.parse(v);\n  }\n  if (!Number.isFinite(ms) || ms < MIN_MS || ms > MAX_MS) return null;\n  return new Date(ms).toISOString();\n}\n\n// Cabeçalhos guardados para estudar o contrato (sem valores sensíveis).\nfunction safeHeaders(headers) {\n  const out = { values: {}, names: [] };\n  if (!headers || typeof headers !== 'object') return out;\n  for (const [k, v] of Object.entries(headers).slice(0, 100)) {\n    const key = String(k).toLowerCase().slice(0, 80);\n    if (KEPT_HEADER_VALUES.includes(key)) out.values[key] = deepClean(String(v)).slice(0, 200);\n    else out.names.push(deepClean(key));\n  }\n  out.names.sort();\n  return out;\n}\n\n// Agente do evento: agentId (atendimentos) ou assistantId (mensagens, falta de conhecimento).\nfunction agentOf(body) {\n  return str(body && body.agentId) || str(body && body.assistantId);\n}\n\n// Chave de deduplicação pelo ID nativo; sem ID, o SQL usa o hash do corpo (null aqui).\nfunction nativeKey(event, body) {\n  if (event === 'onNewMessage') {\n    const id = str(body.messageId);\n    return id ? `msg:${id}` : null;\n  }\n  if (['onFirstInteraction', 'onStartInteraction', 'onFinishInteraction'].includes(event)) {\n    const id = str(body.interactionId);\n    return id ? `${event}:${id}` : null;\n  }\n  return null;\n}\n\n// Entrada da ingestão: { secret, event, body, headers } (webhook ou teste).\n// Devolve { ok: true, ... } para gravar, ou { ok: false, http, reason } para recusar sem gravar.\n// Agente fora do cadastro é decidido no SQL (precisa do cliente resolvido).\nfunction prepareInbound(input) {\n  const secret = typeof input.secret === 'string' ? input.secret : '';\n  const event = typeof input.event === 'string' ? input.event : '';\n  if (!SECRET_FORMAT.test(secret)) return { ok: false, http: 404, reason: 'invalid_secret' };\n  if (!WEBHOOK_EVENTS.includes(event)) return { ok: false, http: 404, reason: 'unknown_event' };\n  const body = deepClean(input.body);\n  const out = { ok: true, secret, event, headers: JSON.stringify(safeHeaders(input.headers)) };\n  if (!body || typeof body !== 'object' || Array.isArray(body)) {\n    return Object.assign(out, { contract_error: 'body_not_object', payload: JSON.stringify({ _raw: String(body ?? '').slice(0, 2000) }),\n      agent_id: null, native_key: null, workspace_hint: null });\n  }\n  const payload = JSON.stringify(body);\n  if (payload.length > MAX_PAYLOAD_CHARS) {\n    return Object.assign(out, { contract_error: 'payload_too_large', payload: JSON.stringify({ _truncated: true, _chars: payload.length }),\n      agent_id: agentOf(body), native_key: null, workspace_hint: str(body.workspaceId) });\n  }\n  const agent = agentOf(body);\n  return Object.assign(out, {\n    contract_error: agent ? null : 'agent_missing',\n    payload, agent_id: agent, native_key: nativeKey(event, body), workspace_hint: str(body.workspaceId),\n  });\n}\n\n// Resposta HTTP a partir do resultado do SQL de registro.\n// 200 para aceito ou repetido; 404 sem cliente (não revela se o segredo existe); 403 agente/workspace de outro cliente; 400 contrato.\nfunction inboundResponse(prep, row) {\n  if (!prep.ok) return { http: prep.http, body: { ok: false } };\n  if (!row || !row.workspace_id) return { http: 404, body: { ok: false } };\n  if (row.status === 'rejected') {\n    const http = ['agent_not_registered', 'workspace_mismatch'].includes(row.error) ? 403 : 400;\n    return { http, body: { ok: false, error: row.error } };\n  }\n  return { http: 200, body: { ok: true, duplicate: row.duplicate === true } };\n}\n\nfunction mediaOf(b) {\n  const media = {};\n  for (const k of ['images', 'audios', 'videos', 'documents']) {\n    const v = b[k];\n    if (Array.isArray(v) && v.length) media[k] = v.slice(0, 20).map((x) => (typeof x === 'string' ? x.slice(0, 1000) : x));\n    else if (typeof v === 'string' && v.trim()) media[k] = [v.trim().slice(0, 1000)];\n  }\n  return Object.keys(media).length ? media : null;\n}\n\nconst ROLE_MAP = { user: 'user', assistant: 'assistant', human: 'human', agent: 'assistant', contact: 'user' };\n\n// Campos de atendimento sem identificação de contato (nome, telefone, e-mail, conta do atendente ficam só no bruto).\n// summary/observation são texto livre (como messages.text): sujeitos à retenção de 12 meses.\nconst DETAIL_FIELDS = ['protocol', 'channel', 'summary', 'observation', 'category', 'categorizedBy', 'humanParticipated',\n  'humanId', 'startAt', 'transferAt', 'agentTransferAt', 'finishAt'];\n\n// events: linhas reivindicadas de inbound_events (id, workspace_id, event_type, payload, received_at).\n// Devolve o que gravar e quais eventos falharam por contrato.\nfunction normalizeEvents(events) {\n  const out = { messages: [], interaction_events: [], interactions: [], processed: [], failed: [] };\n  for (const e of events || []) {\n    const b = e.payload && typeof e.payload === 'object' && !Array.isArray(e.payload) ? deepClean(e.payload) : null;\n    const fail = (error) => out.failed.push({ id: e.id, error });\n    if (!b) { fail('payload_not_object'); continue; }\n    const receivedAt = toIso(e.received_at) || new Date().toISOString();\n    const agent = agentOf(b);\n    const context = str(b.contextId);\n    if (e.event_type === 'onNewMessage') {\n      const id = str(b.messageId);\n      if (!id) { fail('message_id_missing'); continue; }\n      if (!context) { fail('context_id_missing'); continue; }\n      const role = str(b.role);\n      out.messages.push({\n        event_id: e.id, workspace_id: e.workspace_id, message_id: id, context_id: context, agent_id: agent,\n        role: role ? (ROLE_MAP[role.toLowerCase()] || role.toLowerCase()) : null,\n        text: typeof b.message === 'string' ? b.message : null,\n        media: mediaOf(b), sent_at: toIso(b.date) || receivedAt,\n        from_ad: typeof b.fromAd === 'boolean' ? b.fromAd : (b.fromAd === 'true' ? true : (b.fromAd === 'false' ? false : null)),\n        referral: b.referral && typeof b.referral === 'object' ? b.referral : null,\n      });\n    } else if (INTERACTION_EVENTS.includes(e.event_type)) {\n      const interaction = str(b.interactionId);\n      if (!interaction && e.event_type !== 'onTransfer') { fail('interaction_id_missing'); continue; }\n      const details = {};\n      for (const k of DETAIL_FIELDS) if (b[k] !== undefined && b[k] !== null && b[k] !== '') details[k] = b[k];\n      const occurred = e.event_type === 'onFinishInteraction' ? toIso(b.finishAt)\n        : e.event_type === 'onTransfer' ? toIso(b.transferAt)\n        : toIso(b.startAt);\n      out.interaction_events.push({\n        event_id: e.id, workspace_id: e.workspace_id, event_type: e.event_type, interaction_id: interaction, context_id: context, agent_id: agent,\n        channel_id: str(b.channelId), occurred_at: occurred || receivedAt, received_at: receivedAt,\n        details: Object.keys(details).length ? details : null,\n      });\n      if (interaction) {\n        out.interactions.push({\n          event_id: e.id, workspace_id: e.workspace_id, event_type: e.event_type, interaction_id: interaction, agent_id: agent,\n          channel_type: str(b.channel), protocol: str(b.protocol),\n          // Hipótese: transferência = aguardando humano. O SQL só avança RUNNING → WAITING → RESOLVED; a API reconcilia.\n          status: e.event_type === 'onFinishInteraction' ? 'RESOLVED' : (e.event_type === 'onTransfer' ? 'WAITING' : 'RUNNING'),\n          start_at: toIso(b.startAt), transfer_at: toIso(b.transferAt), resolved_at: toIso(b.finishAt),\n          human_user_id: str(b.humanId), category_name: str(b.category), observation: str(b.observation),\n        });\n      }\n    } else if (e.event_type === 'onLackKnowLedge') {\n      // Guardado bruto para a automação 9 (tabela própria virá com ela); nada a normalizar aqui.\n      if (!str(b.question)) { fail('question_missing'); continue; }\n      out.processed.push({ id: e.id });\n    } else {\n      fail('unknown_event');\n    }\n  }\n  return out;\n}\n\n// Parâmetro JSON para o SQL, já limpo de caracteres que o jsonb rejeita.\nfunction sqlJson(v) {\n  return JSON.stringify(deepClean(v));\n}\n\n// Um item por evento: cada evento é gravado à parte, para que um evento que o banco recuse\n// (evento venenoso) não derrube os outros do lote.\nfunction perEvent(events) {\n  return (events || []).map((e) => {\n    const n = normalizeEvents([e]);\n    return { event_id: Number(e.id), messages: sqlJson(n.messages), interaction_events: sqlJson(n.interaction_events),\n      interactions: sqlJson(n.interactions), processed: sqlJson(n.processed), failed: sqlJson(n.failed),\n      contract_error: n.failed.length ? n.failed[0].error : null };\n  });\n}\n\n// Resumo do lote: eventos sem linha de resultado (gravação recusada) voltam à fila com espera.\nfunction batchSummary(claimed, outputs, mask) {\n  const okIds = new Set((outputs || []).filter((o) => o && o.event_id !== undefined && o.processed !== undefined).map((o) => String(o.event_id)));\n  const failed = claimed.filter((c) => !okIds.has(String(c.event_id))).map((c) => ({ id: Number(c.event_id) }));\n  const errs = (outputs || []).filter((o) => o && o.error !== undefined)\n    .map((o) => (mask || String)(String((o.error && o.error.message) || o.error)).slice(0, 200));\n  const sum = (k) => (outputs || []).reduce((a, o) => a + (Number(o && o[k]) || 0), 0);\n  return {\n    claimed: claimed.length, ok: failed.length === 0, apply_failed: failed.length, failed_ids: JSON.stringify(failed),\n    error_text: `apply_failed: ${errs[0] || 'sem resultado do banco'}`,\n    written: { messages: sum('messages'), interaction_events: sum('interaction_events'), interactions: sum('interactions') },\n    processed: sum('processed'), waiting: sum('waiting'), failed: sum('failed'),\n    contract_failures: claimed.map((c) => c.contract_error).filter(Boolean),\n  };\n}\n\n// Motivo e evento de uma recusa sem cliente (registrada no máximo uma vez por hora por motivo; sem o segredo).\nfunction refusalOf(prep, event) {\n  return { reason: prep.ok ? 'invalid_secret' : prep.reason, event: /^[A-Za-z]{1,40}$/.test(String(event || '')) ? event : 'desconhecido' };\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { deepClean, perEvent, batchSummary, sqlJson, refusalOf, prepareInbound, inboundResponse, normalizeEvents, safeHeaders, toIso, nativeKey, agentOf, WEBHOOK_EVENTS, SECRET_FORMAT };\n}\n\n// --- n8n ---\nreturn [{ json: batchSummary($('Normalizar').all().map((i) => i.json), $input.all().map((i) => i.json), maskPersonalData) }];\n"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000009",
+      "name": "Houve falha de gravacao",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.apply_failed > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000010",
+      "name": "Devolver eventos com falha",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        320
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Devolve à fila, com espera, os eventos de um lote cuja gravação falhou. $1 [{id}]; $2 erro (mascarado).\nUPDATE inbound_events e\n   SET status = CASE WHEN e.attempts >= 10 THEN 'failed' ELSE 'retry' END,\n       error = left($2, 300), locked_until = NULL,\n       next_attempt_at = now() + LEAST(interval '5 minutes' * power(2, GREATEST(e.attempts - 1, 0)), interval '2 hours')\n  FROM jsonb_to_recordset($1::jsonb) AS x(id bigint)\n WHERE e.id = x.id AND e.status = 'processing'\nRETURNING e.id;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.failed_ids, $json.error_text ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000011",
+      "name": "Evento de falha do lote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = $('Resumo do lote').first().json;\nreturn [{ json: { workspace_id: null, workflow: { name: 'GPTM | CORE | INGESTAO | NORMALIZACAO' },\n  execution: { id: 'normalize:apply', lastNodeExecuted: 'Gravar evento',\n    error: { message: `NORMALIZACAO transient ${s.apply_failed} evento(s) recusado(s) pelo banco: ${s.error_text}` } } } }];\n"
+      }
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000012",
+      "name": "Registrar falha do lote",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        320
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5b2a0000-0000-4000-8000-000000000013",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const first = $('Normalizar').first().json;\nif (first._empty) return [{ json: { claimed: 0 } }];\nconst s = Object.assign({}, $('Resumo do lote').first().json);\ndelete s.failed_ids;\nreturn [{ json: s }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Encerrar travados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Encerrar travados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encerrar travados": {
+      "main": [
+        [
+          {
+            "node": "Pegar lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pegar lote": {
+      "main": [
+        [
+          {
+            "node": "Normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar": {
+      "main": [
+        [
+          {
+            "node": "Ha eventos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha eventos": {
+      "main": [
+        [
+          {
+            "node": "Gravar evento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar evento": {
+      "main": [
+        [
+          {
+            "node": "Resumo do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo do lote": {
+      "main": [
+        [
+          {
+            "node": "Houve falha de gravacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falha de gravacao": {
+      "main": [
+        [
+          {
+            "node": "Devolver eventos com falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devolver eventos com falha": {
+      "main": [
+        [
+          {
+            "node": "Evento de falha do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evento de falha do lote": {
+      "main": [
+        [
+          {
+            "node": "Registrar falha do lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falha do lote": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

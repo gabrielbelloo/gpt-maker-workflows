@@ -121,6 +121,11 @@ Parar a sincronização automática (desativa o agendador; o resto continua publ
 docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreSyncApi1
 ```
 
+Webhooks (2.4): reprocessar eventos com falha depois de ajustar o contrato ou o código (a normalização é idempotente), no `gptm_intel`:
+`UPDATE inbound_events SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL WHERE status = 'failed' AND workspace_id = '<ws>';`
+Rejeitados (`status = 'rejected'`) só voltam à fila depois de corrigir o motivo (ex.: agente cadastrado); a chave deles começa com `rejected:`, então um reenvio do GPT Maker entra como evento novo.
+Fila: `SELECT status, count(*) FROM inbound_events GROUP BY 1;`. Ao reiniciar depois de uma queda, o n8n recupera execuções interrompidas e pode disparar de novo o tratamento de erros de execuções antigas (visto em 2026-12-19): conferir `processing_failures` recentes antes de agir.
+
 Conferir a última sincronização (os workflows de sincronização não guardam execuções bem-sucedidas): `SELECT resource, last_seen_at, last_run_at FROM sync_watermarks;` e `SELECT * FROM sync_locks;` no `gptm_intel`; falhas em `processing_failures`.
 
 ## Procedimentos pendentes

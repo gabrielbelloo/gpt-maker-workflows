@@ -1,0 +1,21 @@
+{
+  "agentTransferAt": 1797600100000,
+  "interactionId": "INT-FX-001",
+  "agentId": "AGWEBHOOKTESTE00000000000000000A",
+  "humanEmail": "atendente@exemplo.invalid",
+  "observation": "Resolvido com desconto aprovado",
+  "channel": "WHATSAPP",
+  "humanParticipated": true,
+  "contextId": "CTX-FX-001",
+  "humanName": "Atendente Ficticio",
+  "protocol": "1001",
+  "transferAt": 1797600100000,
+  "startAt": 1797600000000,
+  "finishAt": 1797600900000,
+  "humanId": "HUM-FX-1",
+  "name": "Cliente Ficticio",
+  "recipient": "5511900000000",
+  "categorizedBy": "HUMAN",
+  "category": "Vendas",
+  "workspaceId": "WSWEBHOOKTESTE"
+}

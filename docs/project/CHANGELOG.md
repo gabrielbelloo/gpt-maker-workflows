@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-19 — Fase 2, incremento 2.4
+- Migração `0003_inbound_events`: `inbound_events` (bruto + fila) e `interaction_events`.
+- `GPTM | CORE | INGESTAO | WEBHOOK` (segredo por cliente, agente e workspace conferidos, deduplicação, respostas 200/400/403/404) e `GPTM | CORE | INGESTAO | NORMALIZACAO` (varredura por minuto, um evento por vez, espera crescente). Nenhum publicado ou ativado.
+- Fixtures fictícias de webhook em `tests/fixtures/webhooks/` (contrato real continua pendente).
+- Revisão do `workflow-reviewer` aplicada: evento venenoso isolado, caminho de falha do lote corrigido, recusas limitadas a 1×/hora, limpeza de NUL e surrogates, status só avança, cabeçalhos por lista permitida. Decisões D-051 e D-052.
+- Testes: 11 unitários, 8 de banco, 25/25 no n8n; testes antigos de banco generalizados para novas migrações.
+
 ## 2026-12-19 — Sincronização ativada
 - Com autorização do usuário: publicado `GPTM | CORE | SINCRONIZACAO | WORKSPACE` e ativado `GPTM | CORE | SINCRONIZACAO | API` no n8n local (leitura GET de hora em hora do sandbox; grava só no `gptm_intel`).
 - RUNBOOK: como parar o agendador e conferir a última sincronização.
