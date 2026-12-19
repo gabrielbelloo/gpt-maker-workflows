@@ -109,8 +109,10 @@ class InboundTest(unittest.TestCase):
         return len(claimed), [str(x) for x in totals]
 
     def test_01_migration_down_and_up(self):
-        steps = len([p for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")])
-        self.assertEqual(run("db/migrate.py", "down", "--steps", "1").returncode, 0)
+        ups = [p.name for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")]
+        steps = len(ups)
+        later = len([n for n in ups if n >= "0003"])  # reverte 0003 e as que vierem depois
+        self.assertEqual(run("db/migrate.py", "down", "--steps", str(later)).returncode, 0)
         self.assertEqual(sql("SELECT to_regclass('inbound_events') IS NULL"), "t")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(steps))

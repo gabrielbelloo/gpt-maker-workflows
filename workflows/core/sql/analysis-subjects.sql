@@ -1,0 +1,29 @@
+-- Para cada job reivindicado: configuração do analista e da tarefa, e as últimas mensagens do assunto.
+-- $1 jobs (JSON: job_id, workspace_id, job_type, subject_type, subject_id); $2 máximo de mensagens por assunto.
+-- Atendimento: mensagens do chat entre o início e o fim do atendimento (com 1 min de folga).
+-- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
+SELECT x.job_id,
+       c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
+       c.config->'analysis'->>'agent_id' AS analyst_agent_id,
+       c.config->'analysis'->>'model' AS model,
+       c.config->'analysis'->'tasks'->x.job_type->>'prompt_version' AS prompt_version,
+       -- Tarefa ainda configurada e ligada (pode ter sido desligada depois de agendada).
+       COALESCE(jsonb_typeof(c.config->'analysis'->'tasks'->x.job_type) = 'object'
+                AND COALESCE(c.config->'analysis'->'tasks'->x.job_type->>'enabled', 'true') <> 'false', false) AS task_enabled,
+       -- Transcrição só vai para o próprio workspace ou para um workspace de análise do projeto (D-039).
+       COALESCE(c.config->'analysis'->>'workspace_id' = x.workspace_id
+        OR EXISTS (SELECT 1 FROM tenants h WHERE h.workspace_id = c.config->'analysis'->>'workspace_id'
+                     AND h.analysis_host AND h.status = 'active'), false) AS analysis_allowed,
+       COALESCE((
+         SELECT jsonb_agg(jsonb_build_object('id', m.message_id, 'role', m.role, 'type', m.message_type, 'text', m.text,
+                                             'sent_at', m.sent_at) ORDER BY m.sent_at, m.sequence NULLS LAST, m.message_id)
+         FROM (SELECT mm.* FROM messages mm
+                WHERE mm.workspace_id = x.workspace_id
+                  AND mm.chat_id = CASE WHEN x.subject_type = 'chat' THEN x.subject_id ELSE i.chat_id END
+                  AND (x.subject_type = 'chat' OR i.start_at IS NULL OR mm.sent_at >= i.start_at - interval '1 minute')
+                  AND (x.subject_type = 'chat' OR i.resolved_at IS NULL OR mm.sent_at <= i.resolved_at + interval '1 minute')
+                ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
+                LIMIT $2) m), '[]'::jsonb) AS messages
+FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
+LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
+LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;

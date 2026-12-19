@@ -59,6 +59,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
 | 2026-12-19 | 2.4 — ingestão e normalização de webhooks | Mock + integração local (fixtures fictícias) | 11/11 unitários; 8/8 de banco; 25/25 no n8n (segredo, outro cliente, repetidos, fora de ordem, reprocessamento, evento venenoso) | `tests/reports/2026-12-19-core-webhook-ingest.md` |
+| 2026-12-19 | 2.5 — agente analista (fila, EXECUTOR, CHAMADA) | Mock + integração local sem HTTP (dados fictícios) | 31/31 do analista e 19/19 do cliente; 9/9 de banco (espera, dois executores, desfechos, presos, isolamento); 10/10 no n8n. Teste com o analista real pendente de autorização | [tests/reports/2026-12-19-core-analyst.md](../../tests/reports/2026-12-19-core-analyst.md) |
 | 2026-12-18 | 2.3 — conversas e sincronização pela API | Mock + integração local + integração real (leitura) | 33/33 unitários; 13/13 e 14/14 de banco; 9/9 no sandbox (1ª completa, 2ª incremental, sem duplicar); trava testada | `tests/reports/2026-12-18-core-sync-api.md` |
 | 2026-12-18 | 2.2 — cliente GPT Maker e tratamento de erros | Mock + integração real (leitura) | 20/20 unitários; 8/8 no sandbox; 2/2 no tratamento de erros | `tests/reports/2026-12-18-core-gptmaker-client.md` |
 | 2026-12-18 | 2.1 — banco base do CORE (migração, cadastro, backup/restauração) | Integração local | 14/14 testes; restauração 7/7 tabelas | `tests/reports/2026-12-18-core-db-base.md` |

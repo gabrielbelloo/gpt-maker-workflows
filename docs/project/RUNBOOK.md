@@ -105,7 +105,13 @@ Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unre
 - Depois de mudar o cliente CORE, publicar de novo `gptmCoreGptmCli1` (a sincronização o chama por ID).
 - O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
 - Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`; em 2026-12-19: `gptmCoreSyncWs01` e `gptmCoreSyncApi1` (agendador ativo, de hora em hora). O n8n em execução registra o gatilho na hora, sem reiniciar.
-- Depois de reimportar um workflow publicado, publicar a nova versão (o n8n continua rodando a versão publicada anterior):
+- **Importar um workflow publicado o despublica** (confirmado em 2026-12-19 com o cliente: a sincronização ficaria sem cliente até a próxima publicação). Só importe um workflow publicado com autorização para publicar a versão nova; para voltar à versão autorizada, importe a do commit publicado e publique de novo. Versão publicada do cliente (só leitura): commit `2c57059` (a da `main` acrescenta a conversa do analista e ainda não foi autorizada):
+
+```powershell
+git show 2c57059:workflows/core/gptm-core-gptmaker-cliente.json > "$env:TEMP\cliente-publicado.json"; python -I workflows/tools/n8n.py import "$env:TEMP\cliente-publicado.json"
+```
+
+- Publicar (ou republicar) a versão importada:
 
 ```powershell
 docker exec -u node n8n-waha-local-n8n-1 n8n publish:workflow --id=gptmCoreGptmCli1
@@ -120,6 +126,9 @@ Parar a sincronização automática (desativa o agendador; o resto continua publ
 ```powershell
 docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreSyncApi1
 ```
+
+Analista (2.5): jobs `failed` podem voltar para a fila depois de corrigir a causa (o agendamento não os recria para as mesmas mensagens), no `gptm_intel`:
+`UPDATE analysis_jobs SET status = 'pending', attempts = 0, due_at = now(), last_error = NULL, finished_at = NULL WHERE status = 'failed' AND workspace_id = '<ws>' AND NOT EXISTS (SELECT 1 FROM analysis_jobs p WHERE p.workspace_id = analysis_jobs.workspace_id AND p.job_type = analysis_jobs.job_type AND p.subject_type = analysis_jobs.subject_type AND p.subject_id = analysis_jobs.subject_id AND p.status = 'pending');`
 
 Webhooks (2.4): reprocessar eventos com falha depois de ajustar o contrato ou o código (a normalização é idempotente), no `gptm_intel`:
 `UPDATE inbound_events SET status = 'pending', attempts = 0, next_attempt_at = NULL, error = NULL WHERE status = 'failed' AND workspace_id = '<ws>';`

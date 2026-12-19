@@ -29,7 +29,7 @@ test('rejeita entradas inválidas sem chamar a API', () => {
     [{ ...base, path: '/v2/x?a=1' }, 'invalid_input'],
     [{ ...base, path: '/v2/x@evil.example' }, 'invalid_input'],
     [{ ...base, method: 'PATCH' }, 'invalid_input'],
-    [{ ...base, method: 'POST', path: '/v2/x' }, 'invalid_input'],
+    [{ ...base, method: 'POST', path: '/v2/x' }, 'write_not_allowed'],
     [{ ...base, method: 'DELETE', path: '/v2/x' }, 'invalid_input'],
     [{ ...base, body: { a: 1 } }, 'invalid_input'],
     [{ ...base, paginate: true, query: { page: 3 } }, 'invalid_input'],
@@ -157,10 +157,21 @@ test('cada credencial conhecida tem uma saída em "Escolher credencial" ligada a
   const outs = w.connections['Escolher credencial'].main;
   assert.equal(outs.length, KNOWN_CREDENTIALS.length);
   KNOWN_CREDENTIALS.forEach((key, i) => {
-    const http = w.nodes.find((n) => n.name === outs[i][0].node);
-    assert.equal(http.type, 'n8n-nodes-base.httpRequest');
-    assert.equal(http.parameters.url.startsWith('=https://api.gptmaker.ai'), true);
-    assert.equal(http.parameters.options.redirect.redirect.followRedirects, false);
+    // Cada credencial: switch leitura/conversa → GET (saída 0) e POST (saída 1), mesma credencial.
+    const split = w.nodes.find((n) => n.name === outs[i][0].node);
+    assert.equal(split.type, 'n8n-nodes-base.switch');
+    const [getOut, postOut] = w.connections[split.name].main;
+    const methods = [];
+    for (const out of [getOut, postOut]) {
+      const http = w.nodes.find((n) => n.name === out[0].node);
+      assert.equal(http.type, 'n8n-nodes-base.httpRequest');
+      assert.equal(http.parameters.url.startsWith('=https://api.gptmaker.ai'), true);
+      assert.equal(http.parameters.options.redirect.redirect.followRedirects, false);
+      assert.equal(w.connections[http.name].main[0][0].node, 'Avaliar resposta');
+      methods.push(http.parameters.method);
+      assert.equal(Object.values(http.credentials)[0].id, Object.values(w.nodes.find((n) => n.name === getOut[0].node).credentials)[0].id);
+    }
+    assert.deepEqual(methods, ['GET', 'POST']);
     assert.equal(prepare(base, [{ status: 'active', credential_key: key }]).credential_index, i);
   });
 });
@@ -185,4 +196,50 @@ test('resultado não expõe estado interno', () => {
   const r = result(evaluate(prepare(base, TENANT), { statusCode: 200, body: { a: 1 } }));
   assert.deepEqual(Object.keys(r).sort(), ['attempts', 'data', 'envelope', 'ok', 'ref', 'status', 'workspace_id']);
   assert.equal(result(prepare({ ...base, ref: 'chats' }, TENANT)).ref, 'chats');
+});
+
+// --- Conversa com o analista (única escrita, D-053) ---
+const ANALYST = [{ status: 'active', credential_key: 'sandbox', analyst_agents: ['AGANALISTA1'] }];
+const conv = (over = {}) => ({ workspace_id: 'WS1', method: 'POST', path: '/v2/agent/AGANALISTA1/conversation',
+  body: { contextId: 'gptm-analyst-0123456789abcdef0123', prompt: 'TAREFA: x', chatName: 'GPTM ANALISTA' }, ...over });
+
+test('conversa só com agente analista cadastrado, contextId do analista e body restrito', () => {
+  const ok = prepare(conv(), ANALYST);
+  assert.equal(ok.next, 'request');
+  assert.deepEqual(ok.request.body, conv().body);
+  assert.equal(prepare(conv(), [{ ...ANALYST[0], analyst_agents: '["AGANALISTA1"]' }]).next, 'request');
+  assert.equal(prepare(conv({ path: '/v2/agent/AGATENDE/conversation' }), ANALYST).error_code, 'write_not_allowed');
+  assert.equal(prepare(conv(), [{ ...ANALYST[0], analyst_agents: [] }]).error_code, 'write_not_allowed');
+  assert.equal(prepare(conv(), TENANT).error_code, 'write_not_allowed');
+  assert.equal(prepare(conv({ path: '/v2/chat/C1/send-message' }), ANALYST).error_code, 'write_not_allowed');
+  assert.equal(prepare(conv({ path: '/v2/agent/AGANALISTA1/trainings' }), ANALYST).error_code, 'write_not_allowed');
+  assert.equal(prepare(conv({ method: 'DELETE' }), ANALYST).error_code, 'invalid_input');
+  const bad = (body) => prepare(conv({ body: { ...conv().body, ...body } }), ANALYST).error_code;
+  assert.equal(bad({ contextId: 'cliente-123' }), 'invalid_input');
+  assert.equal(bad({ contextId: 'gptm-lab-0123456789abcdef0123' }), 'invalid_input');
+  assert.equal(bad({ prompt: '  ' }), 'invalid_input');
+  assert.equal(bad({ prompt: 'x'.repeat(100001) }), 'invalid_input');
+  assert.equal(bad({ phone: '5511900000000' }), 'invalid_input');
+  assert.equal(bad({ callbackUrl: 'https://exemplo.invalid' }), 'invalid_input');
+  assert.equal(prepare(conv({ paginate: true }), ANALYST).error_code, 'invalid_input');
+  assert.equal(prepare(conv({ query: { a: 1 } }), ANALYST).error_code, 'invalid_input');
+  assert.equal(prepare({ ...base, body: { a: 1 } }, TENANT).error_code, 'invalid_input');
+});
+
+test('conversa: falha transitória não repete (sem nova tentativa automática em escrita)', () => {
+  const s = evaluate(prepare(conv(), ANALYST), { statusCode: 503, body: 'indisponível' });
+  assert.equal(s.ok, false);
+  assert.equal(s.error_class, 'transient');
+  assert.equal(s.attempt, 1);
+  const t = evaluate(prepare(conv(), ANALYST), { error: { code: 'ETIMEDOUT', message: 'timeout' } });
+  assert.equal(t.error_class, 'transient');
+  assert.equal(t.next, 'finish');
+});
+
+test('conversa: resposta com message vira data; success=false é falha permanente', () => {
+  const r = result(evaluate(prepare(conv(), ANALYST), { statusCode: 200, body: { message: '{"a":1}', images: [] } }));
+  assert.equal(r.ok, true);
+  assert.equal(r.data.message, '{"a":1}');
+  const f = evaluate(prepare(conv(), ANALYST), { statusCode: 200, body: { success: false, error: 'rollback-only' } });
+  assert.equal(f.error_code, 'api_reported_failure');
 });

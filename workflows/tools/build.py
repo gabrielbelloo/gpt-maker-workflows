@@ -3,6 +3,8 @@
 Modelos: workflows/<modulo>/templates/<nome>.json. Qualquer texto
 "@@include:<caminho relativo a workflows/>@@" vira o conteúdo do arquivo (usado
 para embutir nos Code nodes o JavaScript testado em tests/workflows/).
+"@@prompts@@" vira o registro JSON dos prompts versionados de workflows/prompts/
+({tarefa: {versão: {instruction, schema}}}).
 Saída: workflows/<modulo>/<nome>.json, sempre com active=false.
 
 Uso: python -I workflows/tools/build.py [--check]
@@ -17,6 +19,24 @@ import sys
 
 WORKFLOWS = pathlib.Path(__file__).resolve().parents[1]
 INCLUDE = re.compile(r"@@include:([A-Za-z0-9_./-]+)@@")
+PROMPTS = "@@prompts@@"
+VERSION_FILE = re.compile(r"^(v[0-9]+)\.md$")
+
+
+def prompts_registry() -> str:
+    registry: dict = {}
+    for md in sorted((WORKFLOWS / "prompts").glob("*/v*.md")):
+        match = VERSION_FILE.match(md.name)
+        if not match:
+            continue
+        schema = md.with_name(f"{match.group(1)}.schema.json")
+        if not schema.exists():
+            sys.exit(f"prompt sem schema: {md.relative_to(WORKFLOWS)}")
+        registry.setdefault(md.parent.name, {})[match.group(1)] = {
+            "instruction": md.read_text(encoding="utf-8").replace("\r\n", "\n"),
+            "schema": json.loads(schema.read_text(encoding="utf-8")),
+        }
+    return json.dumps(registry, ensure_ascii=False, sort_keys=True)
 
 
 def expand(value, generated: dict):
@@ -28,7 +48,8 @@ def expand(value, generated: dict):
             if path in generated:  # workflow gerado nesta mesma execução (ex.: subworkflow embutido em teste)
                 return generated[path]
             return path.read_text(encoding="utf-8").replace("\r\n", "\n")
-        return INCLUDE.sub(repl, value)
+        value = INCLUDE.sub(repl, value)
+        return value.replace(PROMPTS, prompts_registry()) if PROMPTS in value else value
     if isinstance(value, list):
         return [expand(v, generated) for v in value]
     if isinstance(value, dict):
