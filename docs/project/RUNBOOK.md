@@ -143,6 +143,21 @@ Ações externas (2.6a): `SELECT status, action_type, count(*) FROM external_act
 
 Conferir a última sincronização (os workflows de sincronização não guardam execuções bem-sucedidas): `SELECT resource, last_seen_at, last_run_at FROM sync_watermarks;` e `SELECT * FROM sync_locks;` no `gptm_intel`; falhas em `processing_failures`.
 
+## Túnel dos webhooks (2.8, testado em 2026-12-21)
+Na stack (`..\n8n-waha-local`, branch `feat/gptm-webhook-tunnel`):
+```powershell
+docker compose --profile tunnel up -d --no-deps webhook-proxy cloudflared
+```
+```powershell
+docker compose logs cloudflared | Select-String trycloudflare.com
+```
+```powershell
+docker compose --profile tunnel stop webhook-proxy cloudflared
+```
+- URL de cada evento: `<endereço do túnel>/webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/<GPTM_WEBHOOK_SECRET_SANDBOX>/<evento>`; o segredo só no `.env`.
+- O endereço muda a cada início do `cloudflared`: os webhooks configurados no agente param de chegar (precisam ser reconfigurados com autorização). Ao encerrar a captura, esvaziar os webhooks do agente antes de parar o túnel.
+- Conferência: fora do caminho do webhook tudo deve responder 404.
+
 ## Retenção de dados (2.7, testado em 2026-12-21)
 - Prévia sem efeito, todos os clientes (só conta):
 ```powershell

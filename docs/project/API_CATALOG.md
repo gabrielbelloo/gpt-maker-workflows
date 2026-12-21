@@ -86,6 +86,7 @@ Fatos de 2026-12-18 (teste, sandbox):
 - Atendimentos paginados com `pageSize=100`: 479 itens em 5 páginas + 1 vazia, sem IDs repetidos entre páginas (teste).
 
 ## Escritas testadas (2026-12-17, com autorização)
+| `POST /v2/workspace/{id}/agents` (2026-12-21) | Sem `jobDescription` → 400 `jobDescription is required` (o node trata como opcional); com os campos `name`, `type`, `communicationType`, `jobName`, `jobDescription`, `behavior` → 500 `{"error":"403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}`: limite de agentes do plano; nada criado |
 
 | Endpoint | Resultado |
 |---|---|

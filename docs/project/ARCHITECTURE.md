@@ -49,7 +49,7 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 
 | Workflow | Gatilho | Responsabilidade |
 |---|---|---|
-| `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenants`), valida o agente no cadastro, grava `inbound_events` com chave de deduplicação, responde 200 (403/400/404 nas recusas). Implementado e testado com fixtures (2.4); não publicado |
+| `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Webhook n8n `/webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/{segredo}/{evento}` | Resolve o cliente pelo segredo (hash em `tenants`), valida o agente no cadastro, grava `inbound_events` com chave de deduplicação, responde 200 (403/400/404 nas recusas). Implementado e testado com fixtures (2.4); não publicado |
 | `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` | Varredura a cada minuto (D-052) | Converte eventos brutos em `messages`, `interaction_events` e `interactions`, um evento por vez; marca processado, em espera ou falho. Agendar análises entra no 2.5. Implementado e testado (2.4); não ativado |
 | `GPTM \| CORE \| SINCRONIZACAO \| API` | Agendado (a cada hora) | Chama `… \| WORKSPACE` para cada cliente ativo |
 | `GPTM \| CORE \| SINCRONIZACAO \| WORKSPACE` | Subworkflow | Agentes e canais; atendimentos (janela de 72 h + abertos) e chats em ordem decrescente até a marca d'água; mensagens dos chats com atividade nova; gravação idempotente; marcas d'água só avançam sem erro (D-048) |

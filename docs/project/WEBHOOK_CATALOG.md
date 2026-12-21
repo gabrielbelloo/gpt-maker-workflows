@@ -37,7 +37,7 @@ Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCance
 Use a skill `webhook-contract-validation` para fechar cada item.
 
 ## Ingestão implementada (2026-12-19, incremento 2.4 — testada só com fixtures fictícias)
-- URL: `POST /webhook/gptm/{segredo}/{evento}`, uma por evento. Segredo de 32–128 caracteres `[A-Za-z0-9_-]`, guardado como sha256 em `tenants`. Endereço público só com túnel (2.8).
+- URL: `POST /webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/{segredo}/{evento}`, uma por evento (o prefixo é o `webhookId` do node, que o n8n 3.6.6 exige em caminhos com parâmetro — confirmado por teste em 2026-12-21). Segredo de 32–128 caracteres `[A-Za-z0-9_-]`, guardado como sha256 em `tenants`. Endereço público só com túnel (2.8).
 - Mínimo exigido: corpo objeto JSON (≤512 KB) e agente (`agentId` ou `assistantId`) cadastrado no cliente. O resto é validado na normalização; o que falhar fica `failed` com o motivo e pode ser reprocessado depois de ajustar o contrato.
 - Deduplicação: `messageId` (mensagem), `interactionId` + evento (atendimentos), hash do corpo (`onTransfer`, `onLackKnowLedge`, ou quando falta o ID). **Risco**: duas entregas legítimas com corpo idêntico (sem data no payload) viram uma; o contador `duplicates` guarda quantas vezes chegou. Validar com a 1ª amostra real.
 - Mensagem → chat: `chats.chat_id = contextId` ou `chats.context_id = contextId` (**hipótese**; confirmado só para chats da API: `public-api-<agente>-<contextId>`). Sem chat, a mensagem espera a sincronização criar o chat (até ~10 h).
@@ -52,7 +52,7 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 |---|---|---|
 | 1. Criar o agente `GPTM \| LAB \| WEBHOOK` (`POST /v2/workspace/{workspaceId}/agents`, endpoint pela descrição do node oficial) com instrução simples de atendimento fictício | Escrita no GPT Maker; consome créditos ao responder | Sim |
 | 2. Vincular o canal `teste` (Z_API) ao agente (`PUT /v2/channel/{channelId}` com `agentId`) | Escrita no GPT Maker | Sim |
-| 3. Túnel: contêineres `nginx` (só repassa `/webhook/gptm/…`, o resto 404 — o editor do n8n não fica exposto) + `cloudflared` em túnel rápido, numa branch da stack | Baixa duas imagens oficiais; endereço público temporário | Sim |
+| 3. Túnel: contêineres `nginx` (só repassa `/webhook/<webhookId>/gptm/…`, o resto 404 — o editor do n8n não fica exposto) + `cloudflared` em túnel rápido, numa branch da stack | Baixa duas imagens oficiais; endereço público temporário | Sim |
 | 4. Gerar o segredo do sandbox (no `.env`, hash em `tenants`) | Local | Não |
 | 5. Publicar `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Recebe eventos reais | Sim |
 | 6. Configurar os 6 webhooks do agente de laboratório (`PUT /v2/agent/{agentId}/webhooks`) | Escrita no GPT Maker | Sim |
@@ -60,3 +60,14 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 | 8. Extrair e anonimizar: `python -I tests/tools/webhook_samples.py --since <início> --write` → `tests/fixtures/webhooks/real/`; comparar com a referência; atualizar este catálogo | Local | Não |
 | 9. Ativar `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` e conferir o processamento das amostras | Grava no banco do projeto | Sim |
 | 10. Encerrar: esvaziar os webhooks do agente (`PUT`, valores `""`) e parar o túnel (o endereço muda a cada início) | Escrita no GPT Maker | Sim |
+
+### Execução (2026-12-21, com autorização)
+| Passo | Resultado |
+|---|---|
+| 1. Criar o agente de laboratório | **Bloqueado**: `POST /v2/workspace/{id}/agents` → 400 `jobDescription is required` (campo obrigatório, não marcado assim no node) e, com ele, 500 `403 FORBIDDEN "AGENTS_LIMIT_REACHED"` (limite de agentes do plano do sandbox; nada foi criado) |
+| 2. Vincular o canal `teste` | Não feito (depende do passo 1) |
+| 3. Túnel restrito | No ar (branch `feat/gptm-webhook-tunnel` da stack): fora do caminho do webhook tudo responde 404 (`/`, editor, `/rest/login`, outros webhooks); `GET` no caminho → 403 |
+| 4. Segredo | Gerado no `.env` (`GPTM_WEBHOOK_SECRET_SANDBOX`), sha256 em `tenants` |
+| 5. Publicar a ingestão | Publicada; pelo túnel: segredo inválido → 404, segredo certo sem agente → 400 `agent_missing` (registros de teste apagados) |
+| 6. Configurar webhooks | Aguardando a escolha do agente (passo 1) |
+| 9. Normalização | Ativa (varredura por minuto) |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21 — Incremento 2.8 (captura, com autorização)
+- Túnel público restrito (nginx + cloudflared, perfil `tunnel`) na branch `feat/gptm-webhook-tunnel` da stack; só o caminho da ingestão passa.
+- Segredo do sandbox gerado; `GPTM | CORE | INGESTAO | WEBHOOK` publicado e `GPTM | CORE | INGESTAO | NORMALIZACAO` ativo; recepção validada pelo túnel.
+- Achado: o n8n 3.6.6 prefixa o caminho do webhook com o `webhookId` do node; documentação corrigida.
+- Bloqueio: criar o agente de laboratório falhou por limite de agentes do plano (`AGENTS_LIMIT_REACHED`); webhooks ainda não configurados. D-062.
+
 ## 2026-12-21 — Incremento 2.8 (preparação)
 - Leitura: o sandbox não tem webhook configurado e o canal `teste` (Z_API) está sem agente; plano de captura em 10 passos no WEBHOOK_CATALOG.
 - `tests/tools/webhook_samples.py`: amostras de `inbound_events` → fixtures anonimizadas + comparação de campos com a referência (3 testes).
