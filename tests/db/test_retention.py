@@ -65,7 +65,7 @@ class RetentionTest(unittest.TestCase):
         psql(f"DROP DATABASE IF EXISTS {TEST_DB};", db="postgres", superuser=True)
 
     def setUp(self):
-        sql("TRUNCATE maintenance_runs, processing_failures, external_actions, analyst_runs, interaction_events, inbound_events, messages, "
+        sql("TRUNCATE contacts, maintenance_runs, processing_failures, external_actions, analyst_runs, interaction_events, inbound_events, messages, "
             "interactions, chats, tenant_configs, tenants CASCADE;")
         sql(f"INSERT INTO tenants (workspace_id, name) VALUES ('{WS}', 'Cliente ficticio'), ('{OTHER_WS}', 'Outro');")
         for ws in (WS, OTHER_WS):
@@ -75,6 +75,16 @@ class RetentionTest(unittest.TestCase):
         pay = json.dumps({"method": "POST", "path": "/v2/chat/C1/send-message", "body": {"message": "Oi Fulano, 5511900000001"}})
         sql(f"""
 INSERT INTO chats (workspace_id, chat_id, chat_type) VALUES ('{ws}', 'C1', 'Z_API');
+INSERT INTO chats (workspace_id, chat_id, context_id, chat_type, is_synthetic, created_at, last_message_at, synced_at) VALUES
+  ('{ws}', 'C-OLD', '5511900000001', 'Z_API', false, {OLD}, {OLD}, {OLD}),
+  ('{ws}', 'C-SYNTH', 'gptm-analyst-0000', 'API', true, {OLD}, {OLD}, {OLD}),
+  ('{ws}', 'C-RECENT', '5511900000002', 'Z_API', false, {OLD}, {NEW}, {OLD}),
+  ('{ws}', 'C-RESYNCED', '5511900000003', 'Z_API', false, {OLD}, {OLD}, now());
+INSERT INTO contacts (workspace_id, contact_id, name, phone_e164, email, first_seen_at, last_seen_at, updated_at) VALUES
+  ('{ws}', 'CT-OLD', 'Fulano Ficticio', '+5511900000001', 'fulano@exemplo.test', {OLD}, {OLD}, {OLD}),
+  ('{ws}', 'CT-NEW', 'Ciclano Ficticio', '+5511900000002', NULL, {OLD}, {NEW}, {OLD}),
+  ('{ws}', 'CT-NODATE', NULL, '+5511900000004', NULL, NULL, NULL, {OLD}),
+  ('{ws}', 'CT-TOUCHED', 'Beltrano', NULL, NULL, {OLD}, {OLD}, now());
 INSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, media, referral, sent_at, source) VALUES
   ('{ws}', 'M-OLD', 'C1', 'user', 'TEXT', 'Meu telefone e 5511900000001', '{{"url":"x"}}', '{{"ad":"y"}}', {OLD}, 'api'),
   ('{ws}', 'M-NEW', 'C1', 'user', 'TEXT', 'Mensagem recente', NULL, NULL, {NEW}, 'api'),
@@ -91,7 +101,9 @@ INSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, heade
 INSERT INTO interaction_events (workspace_id, dedupe_key, event_type, received_at, details) VALUES
   ('{ws}', 'x-old', 'onFinishInteraction', {OLD}, '{{"summary":"Fulano","protocol":"P1"}}'),
   ('{ws}', 'x-old2', 'onFinishInteraction', {OLD}, '{{"observation":"so isso"}}'),
+  ('{ws}', 'x-ctx', 'onTransfer', {OLD}, NULL),
   ('{ws}', 'x-new', 'onFinishInteraction', {NEW}, '{{"summary":"Recente"}}');
+UPDATE interaction_events SET context_id = '5511900000001' WHERE workspace_id = '{ws}' AND dedupe_key IN ('x-ctx', 'x-old', 'x-new');
 INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output, created_at) VALUES
   ('{ws}', 't', 'v1', '{ws}', 'A', 'gptm-analyst-old', 1, true, true, '{{"q":"Fulano"}}', {OLD}),
   ('{ws}', 't', 'v1', '{ws}', 'A', 'gptm-analyst-new', 1, true, true, '{{"q":"x"}}', {NEW});
@@ -111,24 +123,32 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "4")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "7")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "8")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
         prev = call("retention-preview.sql", "12", WS)[0]
-        self.assertEqual(counts(prev[:3] + prev[4:8]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 2,
+        self.assertEqual(counts(prev[:3] + prev[4:8]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
+        self.assertEqual(prev[9:], ["2"], "contatos sem atividade (sem data usa updated_at)")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
     def test_03_purge_removes_content_keeps_rows_and_isolates_clients(self):
         row = call("retention-purge.sql", "12", WS, "1000")[0]
-        self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 2,
-                                           "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
-        self.assertEqual(row[7:10], ["f", "1", "1"], "sem mais trabalho; itens abertos além do prazo contados")
         q = lambda s: sql(s.replace("WS", f"'{WS}'"))
+        self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
+                                           "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
+        self.assertEqual(row[7:], ["f", "1", "1", "2"], "sem mais trabalho; abertos contados; contatos anonimizados")
+        self.assertEqual(q("SELECT contact_id, coalesce(name, '-'), coalesce(phone_e164, '-'), coalesce(email, '-'), last_seen_at IS NOT NULL "
+                           "FROM contacts WHERE workspace_id = WS ORDER BY 1").splitlines(),
+                         ["CT-NEW|Ciclano Ficticio|+5511900000002|-|t", "CT-NODATE|-|-|-|f", "CT-OLD|-|-|-|t", "CT-TOUCHED|Beltrano|-|-|t"],
+                         "anonimiza só sem atividade; linha e datas ficam")
+        self.assertEqual(q("SELECT chat_id, coalesce(context_id, '-') FROM chats WHERE workspace_id = WS ORDER BY 1").splitlines(),
+                         ["C1|-", "C-OLD|5511900000001", "C-RECENT|5511900000002", "C-RESYNCED|5511900000003", "C-SYNTH|gptm-analyst-0000"],
+                         "chats.context_id não é anonimizado (faz parte do chat_id em chats de API; D-061)")
         self.assertEqual(q("SELECT message_id, text IS NULL, media IS NULL, referral IS NULL, purged_at IS NOT NULL, role, sent_at IS NOT NULL "
                            "FROM messages WHERE workspace_id = WS ORDER BY message_id").splitlines(),
                          ["M-NEW|f|t|t|f|user|t", "M-NULLDATE|t|t|t|t|user|f", "M-OLD|t|t|t|t|user|t"])
@@ -138,7 +158,8 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
                            "WHERE workspace_id = WS ORDER BY 1").splitlines(),
                          ['k-new|{"message": "novo"}|t|f', 'k-old|{}|t|t', 'k-open|{"message": "fila"}|t|f'])
         self.assertEqual(q("SELECT dedupe_key, coalesce(details::text, '') FROM interaction_events WHERE workspace_id = WS ORDER BY 1").splitlines(),
-                         ['x-new|{"summary": "Recente"}', 'x-old|{"protocol": "P1"}', 'x-old2|'])
+                         ['x-ctx|', 'x-new|{"summary": "Recente"}', 'x-old|{"protocol": "P1"}', 'x-old2|'])
+        self.assertEqual(q("SELECT count(*) FROM interaction_events WHERE workspace_id = WS AND context_id IS NOT NULL AND received_at < now() - interval '12 months'"), "0")
         self.assertEqual(q("SELECT context_id, output IS NULL FROM analyst_runs WHERE workspace_id = WS ORDER BY 1").splitlines(),
                          ["gptm-analyst-new|f", "gptm-analyst-old|t"])
         self.assertEqual(q("SELECT idempotency_key, payload::text, summary IS NULL, status FROM external_actions WHERE workspace_id = WS ORDER BY 1").splitlines()[0:2],

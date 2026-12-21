@@ -1,7 +1,8 @@
 -- Expurgo de dados pessoais além do prazo (D-010, D-059), em lotes de até $3 linhas por tabela por rodada
 -- (o workflow repete enquanto alguma tabela encher o lote, até 10 rodadas por execução).
 -- $1: meses (12; nunca menos de 12); $2: só este workspace, ou vazio (testes).
--- As expressões de data são as dos índices *_retention (0006).
+-- As expressões de data são as dos índices *_retention (0006, 0007).
+-- Contatos sem atividade no prazo são anonimizados (D-061): nome, telefone e e-mail; eventos de atendimento perdem o contextId.
 -- Apaga conteúdo e mantém a linha (indicadores seguem valendo); só processing_failures é apagada de vez.
 -- Nunca toca evento bruto ainda na fila nem ação ainda em andamento.
 WITH p AS (SELECT now() - make_interval(months => GREATEST($1::int, 12)) AS cutoff, NULLIF($2::text, '') AS ws, $3::int AS lim),
@@ -28,10 +29,10 @@ m AS (
             LIMIT (SELECT lim FROM p) FOR UPDATE OF e SKIP LOCKED)
     RETURNING 1
 ), x AS (
-    UPDATE interaction_events t SET details = NULLIF(t.details - 'summary' - 'observation', '{}'::jsonb)
+    UPDATE interaction_events t SET details = NULLIF(t.details - 'summary' - 'observation', '{}'::jsonb), context_id = NULL
      WHERE t.id IN (
            SELECT x.id FROM interaction_events x, p
-            WHERE x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation'] AND x.received_at < p.cutoff AND (p.ws IS NULL OR x.workspace_id = p.ws)
+            WHERE ((x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation']) OR x.context_id IS NOT NULL) AND x.received_at < p.cutoff AND (p.ws IS NULL OR x.workspace_id = p.ws)
             LIMIT (SELECT lim FROM p) FOR UPDATE OF x SKIP LOCKED)
     RETURNING 1
 ), r AS (
@@ -59,14 +60,23 @@ m AS (
             WHERE f.created_at < p.cutoff AND (p.ws IS NULL OR f.workspace_id = p.ws)
             LIMIT (SELECT lim FROM p) FOR UPDATE OF f SKIP LOCKED)
     RETURNING 1
+), co AS (
+    UPDATE contacts t SET name = NULL, phone_e164 = NULL, email = NULL
+     WHERE (t.workspace_id, t.contact_id) IN (
+           SELECT c.workspace_id, c.contact_id FROM contacts c, p
+            WHERE (c.name IS NOT NULL OR c.phone_e164 IS NOT NULL OR c.email IS NOT NULL) AND GREATEST(c.last_seen_at, c.first_seen_at, c.updated_at) < p.cutoff
+              AND (p.ws IS NULL OR c.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF c SKIP LOCKED)
+    RETURNING 1
 )
 SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM e) AS inbound_events,
        (SELECT count(*) FROM x) AS interaction_events, (SELECT count(*) FROM r) AS analyst_runs,
        (SELECT count(*) FROM a) AS external_actions, (SELECT count(*) FROM f) AS processing_failures,
        GREATEST((SELECT count(*) FROM m), (SELECT count(*) FROM i), (SELECT count(*) FROM e), (SELECT count(*) FROM x),
-                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f)) >= (SELECT lim FROM p) AS more,
+                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co)) >= (SELECT lim FROM p) AS more,
        -- Itens ainda abertos além do prazo (não são expurgados; o workflow avisa uma vez por dia).
        (SELECT count(*) FROM inbound_events o, p WHERE o.purged_at IS NULL AND o.received_at < p.cutoff
            AND o.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS inbound_events_open,
        (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
-           AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open;
+           AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open,
+       (SELECT count(*) FROM co) AS contacts;

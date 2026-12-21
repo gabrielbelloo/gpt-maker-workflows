@@ -10,7 +10,7 @@ SELECT
       AND e.status IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR e.workspace_id = p.ws)) AS inbound_events,
   (SELECT count(*) FROM inbound_events e, p WHERE e.purged_at IS NULL AND e.received_at < p.cutoff
       AND e.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR e.workspace_id = p.ws)) AS inbound_events_open,
-  (SELECT count(*) FROM interaction_events x, p WHERE x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation'] AND x.received_at < p.cutoff
+  (SELECT count(*) FROM interaction_events x, p WHERE ((x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation']) OR x.context_id IS NOT NULL) AND x.received_at < p.cutoff
       AND (p.ws IS NULL OR x.workspace_id = p.ws)) AS interaction_events,
   (SELECT count(*) FROM analyst_runs r, p WHERE r.purged_at IS NULL AND r.created_at < p.cutoff
       AND (p.ws IS NULL OR r.workspace_id = p.ws)) AS analyst_runs,
@@ -19,4 +19,6 @@ SELECT
   (SELECT count(*) FROM processing_failures f, p WHERE f.created_at < p.cutoff
       AND (p.ws IS NULL OR f.workspace_id = p.ws)) AS processing_failures,
   (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
-      AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open;
+      AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open,
+  (SELECT count(*) FROM contacts c, p WHERE (c.name IS NOT NULL OR c.phone_e164 IS NOT NULL OR c.email IS NOT NULL)
+      AND GREATEST(c.last_seen_at, c.first_seen_at, c.updated_at) < p.cutoff AND (p.ws IS NULL OR c.workspace_id = p.ws)) AS contacts;
