@@ -9,7 +9,7 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 - Datas `timestamptz` em UTC (a API devolve epoch em ms; conversão na normalização).
 - Chaves únicas garantem idempotência; gravações usam `INSERT … ON CONFLICT`.
 - Nomes em inglês, `snake_case`, tabelas no plural.
-- Retenção: `messages.text` e `inbound_events.payload` apagados após 12 meses; agregados ficam.
+- Retenção (D-059, migração `0006`): após 12 meses o conteúdo é apagado e a linha fica (`purged_at` marca o expurgo em `messages`, `inbound_events`, `analyst_runs`, `external_actions`): `messages.text/media/referral`, `interactions.observation`, `inbound_events.payload/headers` (só encerrados), `interaction_events.details.summary/observation`, `analyst_runs.output`, `external_actions` corpo/resumo/observação/resposta (só encerradas); `processing_failures` apagada. Trigger `messages_keep_purged` impede regravar o texto. Contatos: decisão pendente (D-060).
 
 ## Tabelas
 
@@ -85,6 +85,7 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 | `analyst_runs` ✅ | `id`; único `workspace_id, context_id` | `workspace_id`, `job_id`, `task`, `prompt_version`, `model`, `analysis_workspace_id`, `analyst_agent_id`, `context_id`, `attempt`, `latency_ms`, `success`, `valid`, `output jsonb` (trechos de evidência mascarados; pode conter dados pessoais da análise → retenção de 12 meses, purga no 2.7), `dropped_items`, `error`, `created_at`. Créditos por chamada: a resposta documentada da conversa não traz consumo (medido pela automação 14) |
 | `external_actions` ✅ | `id`; único `workspace_id, idempotency_key` | `action_type` (`alert`/`send_message`/`create_training`/`crm_write`), `source`, `payload` (`method`, `path`, `body`: o pedido exato), `payload_hash` (sha256; os 8 primeiros são o código de conferência da aprovação), `summary` (mascarado), `requires_approval` (só alerta dispensa), `status` (`pending_approval`/`approved`/`executing`/`executed`/`failed`/`rejected`/`expired`/`uncertain`/`suppressed`), `approved_by` (`policy:alert` ou a pessoa), `approved_at`, `decision_note`, `attempts`, `locked_until`, `executed_at`, `result` (resumido, sem dados pessoais), `error` (mascarado), `expires_at` | Toda escrita externa (D-047, D-056); `payload` tem telefone e texto → retenção de 12 meses (2.7) |
 | `tenant_configs.config.alerts` | — | `provider` (`gptmaker`), `channel_id`, `recipients`, `shadow_recipients` (telefones; modo sombra), `max_per_hour` (padrão 20) | Destinatários e limites de alerta por cliente; telefones só no banco, nunca no repositório |
+| `maintenance_runs` ✅ | `id` | `task` (`retention`), `scope` (`all` ou workspace de teste), `months`, `counts jsonb` (por tabela), `more`, `ran_at` | Auditoria da retenção (LGPD), só contagens; tabela técnica global, sem `workspace_id` |
 | `processing_failures` ✅ | `id` | `workspace_id`, `workflow`, `node`, `error_class` (`transient`/`permanent`), `error`, `input_ref`, `created_at`, `reprocessed_at` |
 
 ## Fora do modelo

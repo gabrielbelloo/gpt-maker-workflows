@@ -112,7 +112,7 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
         # Índices começam por workspace_id (regra de dados).
-        out = sql("SELECT indexname, indexdef FROM pg_indexes WHERE tablename IN ('analysis_jobs', 'analyst_runs') AND indexname NOT LIKE '%pkey'")
+        out = sql("SELECT indexname, indexdef FROM pg_indexes WHERE tablename IN ('analysis_jobs', 'analyst_runs') AND indexname NOT LIKE '%pkey' AND indexname NOT LIKE '%\\_retention'")  # retenção: exceção da D-059
         for line in out.splitlines():
             self.assertIn("(workspace_id", line.split("|")[1], line)
 

@@ -1,0 +1,22 @@
+-- Prévia do expurgo (não muda nada): quanto passou do prazo em cada tabela. Só roda com dry_run.
+-- $1: meses de retenção (12, D-010; nunca menos de 12); $2: só este workspace, ou vazio para todos (testes).
+WITH p AS (SELECT now() - make_interval(months => GREATEST($1::int, 12)) AS cutoff, NULLIF($2::text, '') AS ws)
+SELECT
+  (SELECT count(*) FROM messages m, p WHERE m.purged_at IS NULL AND COALESCE(m.sent_at, m.received_at) < p.cutoff
+      AND (p.ws IS NULL OR m.workspace_id = p.ws)) AS messages,
+  (SELECT count(*) FROM interactions i, p WHERE i.observation IS NOT NULL AND COALESCE(i.start_at, i.resolved_at, i.transfer_at, i.synced_at) < p.cutoff
+      AND (p.ws IS NULL OR i.workspace_id = p.ws)) AS interactions,
+  (SELECT count(*) FROM inbound_events e, p WHERE e.purged_at IS NULL AND e.received_at < p.cutoff
+      AND e.status IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR e.workspace_id = p.ws)) AS inbound_events,
+  (SELECT count(*) FROM inbound_events e, p WHERE e.purged_at IS NULL AND e.received_at < p.cutoff
+      AND e.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR e.workspace_id = p.ws)) AS inbound_events_open,
+  (SELECT count(*) FROM interaction_events x, p WHERE x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation'] AND x.received_at < p.cutoff
+      AND (p.ws IS NULL OR x.workspace_id = p.ws)) AS interaction_events,
+  (SELECT count(*) FROM analyst_runs r, p WHERE r.purged_at IS NULL AND r.created_at < p.cutoff
+      AND (p.ws IS NULL OR r.workspace_id = p.ws)) AS analyst_runs,
+  (SELECT count(*) FROM external_actions a, p WHERE a.purged_at IS NULL AND a.created_at < p.cutoff
+      AND a.status NOT IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR a.workspace_id = p.ws)) AS external_actions,
+  (SELECT count(*) FROM processing_failures f, p WHERE f.created_at < p.cutoff
+      AND (p.ws IS NULL OR f.workspace_id = p.ws)) AS processing_failures,
+  (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
+      AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open;

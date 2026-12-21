@@ -1,0 +1,432 @@
+{
+  "id": "gptmCoreRetenc01",
+  "name": "GPTM | CORE | MANUTENCAO | RETENCAO",
+  "nodes": [
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000001",
+      "name": "A cada hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1,
+              "triggerAtMinute": 17
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nreturn [{ json: retentionParams($input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000004",
+      "name": "Somente previa",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.dry_run === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000005",
+      "name": "Previa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        460
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/retention-preview.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.months, $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000006",
+      "name": "Expurgar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/retention-purge.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.months, $('Parametros').first().json.only_workspace, $('Parametros').first().json.batch ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000007",
+      "name": "Acumular",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nconst prev = $runIndex > 0 ? $('Acumular').all(0, $runIndex - 1)[0].json : null;\nreturn [{ json: accumulate(prev, $input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000008",
+      "name": "Mais uma rodada",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.more === true && $json.rounds < $('Parametros').first().json.max_rounds ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000009",
+      "name": "Totais",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        260
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $input.first().json }];\n"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000010",
+      "name": "Registrar execucao",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        260
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/retention-log.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace || 'all', $('Parametros').first().json.months, JSON.stringify($json.purged), $json.more ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000011",
+      "name": "Avisos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        260
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nconst ev = openItemsEvents($('Totais').first().json, Date.now());\nreturn ev.length ? ev.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000012",
+      "name": "Ha aviso",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1980,
+        260
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000013",
+      "name": "Registrar aviso",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000014",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nconst params = $('Parametros').first().json;\nconst out = params.dry_run ? retentionResult(params, $('Previa').first().json, null)\n  : retentionResult(params, null, $('Totais').first().json);\nreturn [{ json: out }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "A cada hora": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Somente previa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Somente previa": {
+      "main": [
+        [
+          {
+            "node": "Expurgar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Previa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Previa": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expurgar": {
+      "main": [
+        [
+          {
+            "node": "Acumular",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acumular": {
+      "main": [
+        [
+          {
+            "node": "Mais uma rodada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mais uma rodada": {
+      "main": [
+        [
+          {
+            "node": "Expurgar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Totais",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Totais": {
+      "main": [
+        [
+          {
+            "node": "Registrar execucao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar execucao": {
+      "main": [
+        [
+          {
+            "node": "Avisos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisos": {
+      "main": [
+        [
+          {
+            "node": "Ha aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha aviso": {
+      "main": [
+        [
+          {
+            "node": "Registrar aviso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar aviso": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "executionTimeout": 900
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -112,7 +112,7 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual(sql("SELECT to_regclass('external_actions') IS NULL"), "t")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
-        out = sql("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'external_actions' AND indexname NOT LIKE '%pkey'")
+        out = sql("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'external_actions' AND indexname NOT LIKE '%pkey' AND indexname NOT LIKE '%\\_retention'")  # retenção: exceção da D-059
         for line in out.splitlines():
             self.assertIn("(workspace_id", line.split("|")[1], line)
         # Só alerta dispensa aprovação; aprovada sem responsável é recusada pelo banco.

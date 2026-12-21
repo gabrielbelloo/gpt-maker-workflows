@@ -1,0 +1,72 @@
+-- Expurgo de dados pessoais além do prazo (D-010, D-059), em lotes de até $3 linhas por tabela por rodada
+-- (o workflow repete enquanto alguma tabela encher o lote, até 10 rodadas por execução).
+-- $1: meses (12; nunca menos de 12); $2: só este workspace, ou vazio (testes).
+-- As expressões de data são as dos índices *_retention (0006).
+-- Apaga conteúdo e mantém a linha (indicadores seguem valendo); só processing_failures é apagada de vez.
+-- Nunca toca evento bruto ainda na fila nem ação ainda em andamento.
+WITH p AS (SELECT now() - make_interval(months => GREATEST($1::int, 12)) AS cutoff, NULLIF($2::text, '') AS ws, $3::int AS lim),
+m AS (
+    UPDATE messages t SET text = NULL, media = NULL, referral = NULL, purged_at = now()
+     WHERE (t.workspace_id, t.message_id) IN (
+           SELECT m.workspace_id, m.message_id FROM messages m, p
+            WHERE m.purged_at IS NULL AND COALESCE(m.sent_at, m.received_at) < p.cutoff AND (p.ws IS NULL OR m.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF m SKIP LOCKED)
+    RETURNING 1
+), i AS (
+    UPDATE interactions t SET observation = NULL
+     WHERE (t.workspace_id, t.interaction_id) IN (
+           SELECT i.workspace_id, i.interaction_id FROM interactions i, p
+            WHERE i.observation IS NOT NULL AND COALESCE(i.start_at, i.resolved_at, i.transfer_at, i.synced_at) < p.cutoff AND (p.ws IS NULL OR i.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF i SKIP LOCKED)
+    RETURNING 1
+), e AS (
+    UPDATE inbound_events t SET payload = '{}'::jsonb, headers = NULL, purged_at = now()
+     WHERE t.id IN (
+           SELECT e.id FROM inbound_events e, p
+            WHERE e.purged_at IS NULL AND e.received_at < p.cutoff AND e.status IN ('processed', 'failed', 'rejected')
+              AND (p.ws IS NULL OR e.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF e SKIP LOCKED)
+    RETURNING 1
+), x AS (
+    UPDATE interaction_events t SET details = NULLIF(t.details - 'summary' - 'observation', '{}'::jsonb)
+     WHERE t.id IN (
+           SELECT x.id FROM interaction_events x, p
+            WHERE x.details IS NOT NULL AND x.details ?| ARRAY['summary', 'observation'] AND x.received_at < p.cutoff AND (p.ws IS NULL OR x.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF x SKIP LOCKED)
+    RETURNING 1
+), r AS (
+    UPDATE analyst_runs t SET output = NULL, purged_at = now()
+     WHERE t.id IN (
+           SELECT r.id FROM analyst_runs r, p
+            WHERE r.purged_at IS NULL AND r.created_at < p.cutoff AND (p.ws IS NULL OR r.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF r SKIP LOCKED)
+    RETURNING 1
+), a AS (
+    -- Mantém método, caminho, quem aprovou e o desfecho (auditoria); apaga telefone, texto, observação da decisão e
+    -- a resposta resumida. O payload_hash deixa de bater, de propósito.
+    UPDATE external_actions t SET payload = jsonb_set(t.payload, '{body}', '{}'::jsonb), summary = NULL, decision_note = NULL,
+                                  result = NULL, purged_at = now()
+     WHERE t.id IN (
+           SELECT a.id FROM external_actions a, p
+            WHERE a.purged_at IS NULL AND a.created_at < p.cutoff
+              AND a.status NOT IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR a.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF a SKIP LOCKED)
+    RETURNING 1
+), f AS (
+    DELETE FROM processing_failures t
+     WHERE t.id IN (
+           SELECT f.id FROM processing_failures f, p
+            WHERE f.created_at < p.cutoff AND (p.ws IS NULL OR f.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF f SKIP LOCKED)
+    RETURNING 1
+)
+SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM e) AS inbound_events,
+       (SELECT count(*) FROM x) AS interaction_events, (SELECT count(*) FROM r) AS analyst_runs,
+       (SELECT count(*) FROM a) AS external_actions, (SELECT count(*) FROM f) AS processing_failures,
+       GREATEST((SELECT count(*) FROM m), (SELECT count(*) FROM i), (SELECT count(*) FROM e), (SELECT count(*) FROM x),
+                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f)) >= (SELECT lim FROM p) AS more,
+       -- Itens ainda abertos além do prazo (não são expurgados; o workflow avisa uma vez por dia).
+       (SELECT count(*) FROM inbound_events o, p WHERE o.purged_at IS NULL AND o.received_at < p.cutoff
+           AND o.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS inbound_events_open,
+       (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
+           AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open;

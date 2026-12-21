@@ -1,0 +1,344 @@
+{
+  "id": "gptmTestRetenc01",
+  "name": "GPTM | CORE | TESTES | RETENCAO",
+  "nodes": [
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM maintenance_runs WHERE scope IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM processing_failures WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM external_actions WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM interaction_events WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM inbound_events WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM messages WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM interactions WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM chats WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM tenants WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSRETENCAOTESTE', 'Teste retencao (ficticio)'), ('WSRETENCAOOUTRO', 'Outro (ficticio)');\nINSERT INTO chats (workspace_id, chat_id, chat_type) VALUES ('WSRETENCAOTESTE', 'C1', 'Z_API');\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES\n  ('WSRETENCAOTESTE', 'M-OLD', 'C1', 'user', 'TEXT', 'Texto antigo (ficticio)', now() - interval '13 months', 'api'), ('WSRETENCAOTESTE', 'M-NEW', 'C1', 'user', 'TEXT', 'Recente', now() - interval '11 months', 'api');\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, received_at, status) VALUES\n  ('WSRETENCAOTESTE', 'onNewMessage', 'k-old', '{\"message\":\"antigo\"}', now() - interval '13 months', 'processed'), ('WSRETENCAOTESTE', 'onNewMessage', 'k-open', '{\"message\":\"fila\"}', now() - interval '13 months', 'retry');\nINSERT INTO processing_failures (workspace_id, workflow, error_class, error_message, created_at) VALUES ('WSRETENCAOTESTE', 'W', 'permanent', 'velha', now() - interval '13 months');\nINSERT INTO interactions (workspace_id, interaction_id, chat_id, status, start_at, resolved_at, observation) VALUES\n  ('WSRETENCAOTESTE', 'I-SEMINICIO', 'C1', 'RESOLVED', NULL, now() - interval '13 months', 'Observacao antiga (ficticia)');\nINSERT INTO chats (workspace_id, chat_id, chat_type) VALUES ('WSRETENCAOOUTRO', 'C1', 'Z_API');\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES\n  ('WSRETENCAOOUTRO', 'M-OLD', 'C1', 'user', 'TEXT', 'Texto antigo (ficticio)', now() - interval '13 months', 'api'), ('WSRETENCAOOUTRO', 'M-NEW', 'C1', 'user', 'TEXT', 'Recente', now() - interval '11 months', 'api');\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, received_at, status) VALUES\n  ('WSRETENCAOOUTRO', 'onNewMessage', 'k-old', '{\"message\":\"antigo\"}', now() - interval '13 months', 'processed'), ('WSRETENCAOOUTRO', 'onNewMessage', 'k-open', '{\"message\":\"fila\"}', now() - interval '13 months', 'retry');\nINSERT INTO processing_failures (workspace_id, workflow, error_class, error_message, created_at) VALUES ('WSRETENCAOOUTRO', 'W', 'permanent', 'velha', now() - interval '13 months');\nINSERT INTO interactions (workspace_id, interaction_id, chat_id, status, start_at, resolved_at, observation) VALUES\n  ('WSRETENCAOOUTRO', 'I-SEMINICIO', 'C1', 'RESOLVED', NULL, now() - interval '13 months', 'Observacao antiga (ficticia)');\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000003",
+      "name": "Escopo previa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSRETENCAOTESTE', dry_run: true, batch: 10000 } }];\n"
+      }
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000004",
+      "name": "Previa (dry run)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-manutencao-retencao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000005",
+      "name": "Escopo 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSRETENCAOTESTE', dry_run: false, batch: 1 } }];\n"
+      }
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000006",
+      "name": "Expurgo 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-manutencao-retencao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000007",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n (SELECT count(*) FROM messages WHERE workspace_id = 'WSRETENCAOTESTE' AND text IS NULL AND purged_at IS NOT NULL) AS ws_msgs_purged,\n (SELECT count(*) FROM messages WHERE workspace_id = 'WSRETENCAOTESTE' AND text IS NOT NULL) AS ws_msgs_kept,\n (SELECT count(*) FROM inbound_events WHERE workspace_id = 'WSRETENCAOTESTE' AND payload = '{}'::jsonb) AS ws_events_purged,\n (SELECT count(*) FROM inbound_events WHERE workspace_id = 'WSRETENCAOTESTE' AND dedupe_key = 'k-open' AND payload <> '{}'::jsonb) AS ws_open_kept,\n (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSRETENCAOTESTE') AS ws_failures,\n (SELECT count(*) FROM messages WHERE workspace_id = 'WSRETENCAOOUTRO' AND text IS NOT NULL) AS other_msgs_kept,\n (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSRETENCAOOUTRO') AS other_failures,\n (SELECT count(*) FROM interactions WHERE workspace_id = 'WSRETENCAOTESTE' AND observation IS NULL) AS ws_obs_purged,\n (SELECT count(*) FROM maintenance_runs WHERE scope = 'WSRETENCAOTESTE') AS log_rows,\n (SELECT counts->>'messages' FROM maintenance_runs WHERE scope = 'WSRETENCAOTESTE' ORDER BY id LIMIT 1) AS log_messages;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000008",
+      "name": "Escopo 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSRETENCAOTESTE', dry_run: false, batch: 10000 } }];\n"
+      }
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000009",
+      "name": "Expurgo 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-manutencao-retencao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000010",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const num = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v !== '' && !isNaN(Number(v)) ? Number(v) : v]));\nconst p = $('Previa (dry run)').first().json, r1 = $('Expurgo 1').first().json, r2 = $('Expurgo 2').first().json;\nconst c = num($('Contar').first().json);\nconst checks = [\n  ['previa conta e nao apaga', p.dry_run === true && p.scope === 'WSRETENCAOTESTE' && p.due.messages === 1 && p.due.inbound_events === 1\n    && p.due.inbound_events_open === 1 && p.due.processing_failures === 1 && p.due.interactions === 1 && p.purged === undefined, p],\n  ['expurgo: so o que passou de 12 meses, no cliente do escopo', r1.dry_run === false && r1.purged.messages === 1 && r1.purged.inbound_events === 1\n    && r1.purged.processing_failures === 1 && r1.purged.interactions === 1 && r1.more === false && r1.rounds === 2 && r1.open.inbound_events_open === 1\n    && c.ws_obs_purged === 1 && c.ws_msgs_purged === 1 && c.ws_msgs_kept === 1 && c.ws_events_purged === 1\n    && c.ws_open_kept === 1 && c.ws_failures === 0, { r1, c }],\n  ['outro cliente intacto', c.other_msgs_kept === 2 && c.other_failures === 1, c],\n  ['segunda execucao: nada (idempotente)', Object.values(r2.purged).every((v) => v === 0), r2],\n  ['execucao registrada em maintenance_runs so quando houve expurgo', c.log_rows === 1 && c.log_messages === 1, c],\n];\nconst failed = checks.filter((x) => !x[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length,\n  details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000011",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM maintenance_runs WHERE scope IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM processing_failures WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM external_actions WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM interaction_events WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM inbound_events WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM messages WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM interactions WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM chats WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nDELETE FROM tenants WHERE workspace_id IN ('WSRETENCAOTESTE', 'WSRETENCAOOUTRO');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e2a0000-0000-4000-8000-000000000012",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo previa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo previa": {
+      "main": [
+        [
+          {
+            "node": "Previa (dry run)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Previa (dry run)": {
+      "main": [
+        [
+          {
+            "node": "Escopo 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 1": {
+      "main": [
+        [
+          {
+            "node": "Expurgo 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expurgo 1": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Escopo 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 2": {
+      "main": [
+        [
+          {
+            "node": "Expurgo 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expurgo 2": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

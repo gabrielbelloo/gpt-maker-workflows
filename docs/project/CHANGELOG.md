@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21 — Fase 2, incremento 2.7
+- Migração `0006_retention`: `purged_at`, índices de varredura por data, trigger que impede regravar texto expurgado de mensagem, `maintenance_runs` (contagens).
+- `GPTM | CORE | MANUTENCAO | RETENCAO` (de hora em hora, não ativado): apaga o conteúdo com mais de 12 meses e mantém as linhas; falhas antigas apagadas; nunca menos de 12 meses; itens abertos além do prazo geram aviso diário.
+- Revisão do `workflow-reviewer` aplicada. Decisões D-059 e D-060; decisão pendente sobre contatos.
+- Testes: 5 unitários, 6 de banco, 5/5 no n8n; prévia real só leitura: nada vencido.
+
 ## 2026-12-21 — Fase 2, incremento 2.6a
 - Migração `0005_external_actions`: toda escrita externa com chave de idempotência, pedido exato, aprovação e desfecho.
 - `GPTM | CORE | SAIDA | ALERTA` (alertas como ações aprovadas pela política, deduplicados, limite por hora, modo sombra) e `GPTM | CORE | ACAO | EXECUTOR` (uma ação por vez, nunca repete escrita; incerto → `uncertain`). Nada publicado ou ativado.
