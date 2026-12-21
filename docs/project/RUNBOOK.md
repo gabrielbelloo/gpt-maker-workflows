@@ -143,6 +143,17 @@ Ações externas (2.6a): `SELECT status, action_type, count(*) FROM external_act
 
 Conferir a última sincronização (os workflows de sincronização não guardam execuções bem-sucedidas): `SELECT resource, last_seen_at, last_run_at FROM sync_watermarks;` e `SELECT * FROM sync_locks;` no `gptm_intel`; falhas em `processing_failures`.
 
+## Retenção de dados (2.7, testado em 2026-12-21)
+- Prévia sem efeito, todos os clientes (só conta):
+```powershell
+python -I -c "import sys,pathlib; sys.path.insert(0,'db'); from pg import psql; q=pathlib.Path('workflows/core/sql/retention-preview.sql').read_text(encoding='utf-8').strip().rstrip(';'); print(psql('PREPARE s AS '+q+'; EXECUTE s(12, NULL);'))"
+```
+- Ordem das colunas: mensagens, atendimentos, eventos, eventos abertos, eventos de atendimento, saídas do analista, ações, falhas, ações abertas. Em 2026-12-21: tudo 0 (o sandbox só tem dados de dezembro de 2026).
+- Ativar `GPTM | CORE | MANUTENCAO | RETENCAO` **apaga dados**: só com autorização expressa. Depois de ativo, conferir `SELECT * FROM maintenance_runs ORDER BY id DESC LIMIT 10;`.
+- `more = true` por muitas horas seguidas: o volume passou do lote; aumentar `RETENTION_LIMITS.batch` em `workflows/core/src/retention.js` e regenerar.
+- Aviso "itens abertos além do prazo": evento parado na fila ou ação em andamento há mais de 12 meses; resolver o item (reprocessar ou marcar `failed`/`expired`) para que a retenção o alcance.
+- O expurgo não pode ser desfeito (só restaurando um backup anterior).
+
 ## Procedimentos pendentes
 | Procedimento | Estado |
 |---|---|

@@ -137,6 +137,19 @@ Executa ações aprovadas **uma única vez** (D-047, D-056). **Não ativado** (e
 
 Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha (`APROVACAO | LEITURA`) chega no 2.6b, com a credencial Google.
 
+## GPTM | CORE | MANUTENCAO | RETENCAO (`gptmCoreRetenc01`)
+Retenção de dados pessoais de 12 meses (D-010, D-059). **Não ativado**: apaga dados, exige autorização.
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada hora, no minuto 17 (e "Entrada de teste": `only_workspace`, `dry_run` e, só com escopo, `batch`) |
+| Prévia | `dry_run: true` → `retention-preview.sql`: quanto passou do prazo por tabela e quantos itens abertos; não muda nada |
+| Expurgo | `retention-purge.sql` em rodadas de até 10.000 linhas por tabela (`FOR UPDATE SKIP LOCKED`), até 10 rodadas; o resto fica para a hora seguinte. Apaga o conteúdo e mantém a linha; nunca menos de 12 meses (SQL); não toca evento na fila nem ação em andamento |
+| Registro | `retention-log.sql`: contagens em `maintenance_runs` quando houve expurgo ou sobrou trabalho |
+| Avisos | Itens abertos além do prazo → uma falha permanente por dia (03 h UTC) no tratamento de erros, só com contagens |
+| Idempotência | Repetir não faz nada (só pega o que ainda tem conteúdo); trigger impede regravar texto expurgado |
+| Dados de execução | Não guarda execuções; tempo-limite 900 s |
+
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |
 |---|---|
@@ -147,6 +160,7 @@ Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código
 | `GPTM \| CORE \| TESTES \| ANALISTA` (`gptmTestAnalis01`) | Sem HTTP: cliente fictício cujo analista fica num workspace sem credencial; agenda (conversa vencida, em espera, sem texto, sintética, só do agente; fim de atendimento com prompt inexistente), roda o EXECUTOR três vezes e confere desfechos, `analyst_runs`, falhas registradas sem texto, idempotência e reprogramação por mensagem nova; apaga tudo no fim |
 | `GPTM \| CORE \| TESTES \| ANALISTA REAL` (`gptmTestAnaReal1`) | **Chama o analista real do sandbox** (cria chat sintético, consome créditos; exige autorização e o cliente publicado com a conversa do analista): conversa fictícia → job `done`, saída válida com evidências que apontam para as mensagens |
 | `GPTM \| CORE \| TESTES \| ACOES` (`gptmTestAcoes001`) | Sem HTTP: cliente fictício sem credencial; pede alertas (válido, sem configuração, fonte inválida, repetido), roda o EXECUTOR duas vezes com ações pendente, vencida e presa e confere: modo sombra, deduplicação, recusa antes do HTTP → `failed`, presa → `uncertain`, pendente intocada, falhas registradas sem telefone, nada repetido; apaga tudo no fim |
+| `GPTM \| CORE \| TESTES \| RETENCAO` (`gptmTestRetenc01`) | Dois clientes fictícios com dados de 13 e 11 meses; prévia (não apaga), expurgo do escopo com lote 1 (duas rodadas), conteúdo antigo apagado e recente mantido, evento na fila intocado, outro cliente intacto, 2ª execução sem efeito, registro em `maintenance_runs`; apaga tudo no fim |
 | `GPTM \| CORE \| TESTES \| ERROS` (`gptmTestErrosTr1`) | Dois eventos de erro fictícios → registros classificados, mascarados, com cliente conhecido associado e desconhecido como NULL → apaga os registros de teste |
 
 O `build.py` gera os workflows em memória até estabilizar, então o JSON embutido nos testes é sempre o da versão atual. Os testes chamam os subworkflows passando o JSON gerado (Execute Workflow com origem "parâmetro"), porque o n8n 3.6.6 só executa por ID um subworkflow publicado.
@@ -156,7 +170,7 @@ O `build.py` gera os workflows em memória até estabilizar, então o JSON embut
 python -I workflows/tools/build.py
 ```
 ```powershell
-python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json workflows/core/gptm-core-ingestao-webhook.json workflows/core/gptm-core-ingestao-normalizacao.json workflows/core/gptm-core-testes-ingestao.json workflows/core/gptm-core-analista-chamada.json workflows/core/gptm-core-analista-executor.json workflows/core/gptm-core-testes-analista.json workflows/core/gptm-core-testes-analista-real.json workflows/core/gptm-core-saida-alerta.json workflows/core/gptm-core-acao-executor.json workflows/core/gptm-core-testes-acoes.json
+python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json workflows/core/gptm-core-ingestao-webhook.json workflows/core/gptm-core-ingestao-normalizacao.json workflows/core/gptm-core-testes-ingestao.json workflows/core/gptm-core-analista-chamada.json workflows/core/gptm-core-analista-executor.json workflows/core/gptm-core-testes-analista.json workflows/core/gptm-core-testes-analista-real.json workflows/core/gptm-core-saida-alerta.json workflows/core/gptm-core-acao-executor.json workflows/core/gptm-core-testes-acoes.json workflows/core/gptm-core-manutencao-retencao.json workflows/core/gptm-core-testes-retencao.json
 ```
 A lista acima inclui o cliente e o tratamento de erros, que estão publicados: importá-los os despublica (ver acima).
 ```powershell

@@ -223,7 +223,8 @@ class ConversationsTest(unittest.TestCase):
         self.assertIn("foreign key", str(ctx.exception))
 
     def test_messages_text_retention_column_and_indexes(self):
-        indexes = sql("SELECT string_agg(indexdef, E'\\n') FROM pg_indexes WHERE tablename IN ('contacts','chats','messages','interactions')")
+        indexes = sql("SELECT string_agg(indexdef, E'\\n') FROM pg_indexes WHERE tablename IN ('contacts','chats','messages','interactions') "
+                        "AND indexname NOT LIKE '%\\_retention'")  # varredura global da retenção: exceção da D-059
         for line in indexes.splitlines():
             self.assertRegex(line, r"\(workspace_id", line)
 

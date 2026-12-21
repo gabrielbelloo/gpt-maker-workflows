@@ -112,8 +112,8 @@ class CoreBaseTest(unittest.TestCase):
                    "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] "
                    "WHERE (i.indisprimary OR i.indisunique) AND a.attname = 'workspace_id' AND a.attnotnull ORDER BY 1").split()
         tables = sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1").split()
-        # Toda tabela, exceto as operacionais, tem workspace_id NOT NULL abrindo a chave primária ou única.
-        self.assertEqual(rows, [t for t in tables if t not in ("processing_failures", "schema_migrations")])
+        # Toda tabela, exceto as operacionais/técnicas, tem workspace_id NOT NULL abrindo a chave primária ou única.
+        self.assertEqual(rows, [t for t in tables if t not in ("maintenance_runs", "processing_failures", "schema_migrations")])
 
     # Reversão e integridade do executor
     def test_drift_blocks_up(self):
