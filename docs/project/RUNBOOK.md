@@ -104,11 +104,12 @@ Conferir: `Get-ScheduledTask -TaskName "GPTM gptm_intel backup"`. Remover: `Unre
 - Trava de sincronização presa (execução interrompida) expira em 55 min; para liberar antes, no `gptm_intel`: `UPDATE sync_locks SET locked_until = now() WHERE workspace_id = '<ws>';`.
 - Depois de mudar o cliente CORE, publicar de novo `gptmCoreGptmCli1` (a sincronização o chama por ID).
 - O `n8n execute` do 3.6.6 não devolve dados; `workflows/tools/n8n.py run` lê a última execução `cli` do SQLite do n8n em modo somente leitura.
+- O teste `gptmTestGptmCli1` tem um caso que falha de propósito ("caminho inválido"); com o cliente publicado, o tratamento de erros grava esse registro em `processing_failures`: apague-o depois do teste (`workflow = 'GPTM | CORE | GPTMAKER | CLIENTE'` e `error_message LIKE '%caminho inválido%'`).
 - Subworkflows chamados por ID precisam estar publicados (n8n 3.6.6). Publicar exige autorização do usuário; publicados em 2026-12-18: `gptmCoreGptmCli1` e `gptmCoreErrosTrt`; em 2026-12-19: `gptmCoreSyncWs01` e `gptmCoreSyncApi1` (agendador ativo, de hora em hora). O n8n em execução registra o gatilho na hora, sem reiniciar.
-- **Importar um workflow publicado o despublica** (confirmado em 2026-12-19 com o cliente: a sincronização ficaria sem cliente até a próxima publicação). Só importe um workflow publicado com autorização para publicar a versão nova; para voltar à versão autorizada, importe a do commit publicado e publique de novo. Versão publicada do cliente (só leitura): commit `2c57059` (a da `main` acrescenta a conversa do analista e ainda não foi autorizada):
+- **Importar um workflow publicado o despublica** (confirmado em 2026-12-19 com o cliente: a sincronização ficaria sem cliente até a próxima publicação). Só importe um workflow publicado com autorização para publicar a versão nova; para voltar à versão autorizada, importe a do commit publicado e publique de novo. Versão publicada do cliente: commit `734e32f` (leitura + conversa do analista, autorizada em 2026-12-19):
 
 ```powershell
-git show 2c57059:workflows/core/gptm-core-gptmaker-cliente.json > "$env:TEMP\cliente-publicado.json"; python -I workflows/tools/n8n.py import "$env:TEMP\cliente-publicado.json"
+git show 734e32f:workflows/core/gptm-core-gptmaker-cliente.json > "$env:TEMP\cliente-publicado.json"; python -I workflows/tools/n8n.py import "$env:TEMP\cliente-publicado.json"
 ```
 
 - Publicar (ou republicar) a versão importada:
