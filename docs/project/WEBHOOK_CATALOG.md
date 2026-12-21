@@ -44,3 +44,19 @@ Use a skill `webhook-contract-validation` para fechar cada item.
 - Datas aceitas: epoch ms, epoch s ou ISO, entre 2000 e 2100 (formato real é hipótese); fora disso o campo fica vazio e vale a hora de recebimento.
 - Cabeçalhos: valor só de `content-type`, `content-length`, `user-agent`, `x-request-id`; dos demais, só o nome (para descobrir assinatura).
 - Fixtures fictícias em `tests/fixtures/webhooks/` (não são amostras reais).
+
+## Plano de captura de amostras reais (2.8 — preparado em 2026-12-21, aguarda autorização)
+Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA | POC`), sem nenhum webhook configurado (as 8 chaves vazias); o canal `teste` (Z_API) está conectado e sem agente. Webhooks são por agente, então o canal precisa de um agente de laboratório.
+
+| Passo | Efeito | Autorização |
+|---|---|---|
+| 1. Criar o agente `GPTM \| LAB \| WEBHOOK` (`POST /v2/workspace/{workspaceId}/agents`, endpoint pela descrição do node oficial) com instrução simples de atendimento fictício | Escrita no GPT Maker; consome créditos ao responder | Sim |
+| 2. Vincular o canal `teste` (Z_API) ao agente (`PUT /v2/channel/{channelId}` com `agentId`) | Escrita no GPT Maker | Sim |
+| 3. Túnel: contêineres `nginx` (só repassa `/webhook/gptm/…`, o resto 404 — o editor do n8n não fica exposto) + `cloudflared` em túnel rápido, numa branch da stack | Baixa duas imagens oficiais; endereço público temporário | Sim |
+| 4. Gerar o segredo do sandbox (no `.env`, hash em `tenants`) | Local | Não |
+| 5. Publicar `GPTM \| CORE \| INGESTAO \| WEBHOOK` | Recebe eventos reais | Sim |
+| 6. Configurar os 6 webhooks do agente de laboratório (`PUT /v2/agent/{agentId}/webhooks`) | Escrita no GPT Maker | Sim |
+| 7. Gerar tráfego: o usuário conversa com o número do canal `teste`, assume, transfere e finaliza atendimentos no painel, faz uma pergunta fora do conhecimento | Mensagens reais com o agente de laboratório | Usuário |
+| 8. Extrair e anonimizar: `python -I tests/tools/webhook_samples.py --since <início> --write` → `tests/fixtures/webhooks/real/`; comparar com a referência; atualizar este catálogo | Local | Não |
+| 9. Ativar `GPTM \| CORE \| INGESTAO \| NORMALIZACAO` e conferir o processamento das amostras | Grava no banco do projeto | Sim |
+| 10. Encerrar: esvaziar os webhooks do agente (`PUT`, valores `""`) e parar o túnel (o endereço muda a cada início) | Escrita no GPT Maker | Sim |

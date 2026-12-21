@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21 — Incremento 2.8 (preparação)
+- Leitura: o sandbox não tem webhook configurado e o canal `teste` (Z_API) está sem agente; plano de captura em 10 passos no WEBHOOK_CATALOG.
+- `tests/tools/webhook_samples.py`: amostras de `inbound_events` → fixtures anonimizadas + comparação de campos com a referência (3 testes).
+
 ## 2026-12-21 — Retenção: anonimização de contatos (decisão do usuário)
 - Migração `0007_retention_contacts`: índices de varredura de contatos e de eventos de atendimento.
 - `GPTM | CORE | MANUTENCAO | RETENCAO` anonimiza nome, telefone e e-mail de contatos sem atividade há 12 meses e apaga o `contextId` de eventos de atendimento antigos; linhas e IDs ficam. `chats.context_id` fica (parte do `chat_id` em chats de API; limitação na D-061, apontada pela revisão).
