@@ -1,6 +1,11 @@
 # Changelog
 
-## 2026-12-19 — Fase 2, incremento 2.5 (em testes)
+## 2026-12-21 — Incremento 2.5 concluído
+- Com autorização do usuário: versão nova de `GPTM | CORE | GPTMAKER | CLIENTE` (conversa com o agente analista) publicada no n8n local.
+- Testes reais: leituras 8/8, sincronização 9/9 e analista real 5/5 (1 chamada, válida na primeira, 5,1 s).
+- Docker parou de novo; Postgres e n8n religados. Registro de falha proposital do teste do cliente apagado.
+
+## 2026-12-19 — Fase 2, incremento 2.5 (desenvolvimento)
 - Migração `0004_analysis`: `analysis_jobs` (fila), `analyst_runs` (cada chamada) e `tenants.analysis_host`; seed `0003` marca o sandbox como workspace de análise.
 - `GPTM | CORE | ANALISTA | EXECUTOR` (agenda as tarefas configuradas com espera de ociosidade, teto de 3 simultâneas, um job por vez com gravação imediata, presos encerrados e registrados) e `GPTM | CORE | ANALISTA | CHAMADA` (prompt versionado + transcrição com IDs curtos, validação de JSON, schema e evidência literal, uma nova chamada). Nenhum publicado ou ativado.
 - Cliente CORE: única escrita permitida, a conversa com agente analista (D-053); versão nova não publicada.

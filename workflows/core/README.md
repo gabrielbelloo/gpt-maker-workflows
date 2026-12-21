@@ -7,7 +7,7 @@ Todos os arquivos versionados têm `active: false`. **Publicar/ativar exige auto
 Publicados no n8n local (autorização do usuário em 2026-12-18): `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO`. **Importar um workflow publicado o despublica** (confirmado em 2026-12-19: depois de importar a versão nova do cliente, a chamada por ID respondeu "Workflow is not active"): só importe um workflow publicado junto com a autorização para publicar a versão nova, ou importe e publique de volta a versão publicada (commit no RUNBOOK). Os workflows de teste nunca são publicados.
 
 ## GPTM | CORE | GPTMAKER | CLIENTE (`gptmCoreGptmCli1`)
-Cliente único da API do GPT Maker para os demais workflows. Leitura (GET) e **uma única escrita**: a conversa com o agente analista (D-053). As demais escritas entram quando existir a fila de aprovação com chave de idempotência (D-047). A versão publicada no n8n ainda é a só de leitura; a escrita do analista vale depois de publicar esta versão (exige autorização).
+Cliente único da API do GPT Maker para os demais workflows. Leitura (GET) e **uma única escrita**: a conversa com o agente analista (D-053). As demais escritas entram quando existir a fila de aprovação com chave de idempotência (D-047). Esta versão está publicada no n8n local desde 2026-12-19 (autorização do usuário).
 
 | Item | Descrição |
 |---|---|

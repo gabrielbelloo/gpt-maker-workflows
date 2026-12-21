@@ -16,7 +16,9 @@ Conversas e clientes **fictícios** (`WSANALISETESTE`, `WSANALISTATESTE`, `WSANA
 | `python -I tests/db/test_analysis.py` | Integração local (banco descartável) | Todos passam | 9/9: migração down/up e índices por `workspace_id`; espera de 15 min, reprogramação por mensagem do cliente (a do agente não reprograma); sintético, API, prefixo `gptm-lab-`, agente de laboratório, agente desconhecido, mensagem antiga, cliente sem tarefas, tarefa desligada, nome inválido, cliente pausado e `idle_minutes` por cliente; fim de atendimento na hora e uma vez; **dois executores simultâneos nunca dividem um job**; teto global; cliente pausado não é reivindicado; mesmo ID como chat e atendimento; desfechos `done`/`failed`/`retry`/`skipped` e idempotência; preso sem tentativas encerrado e listado; janela do atendimento, workspace de análise permitido e tarefa desligada nos assuntos; nunca mistura clientes |
 | Demais suítes de banco (`test_core_base`, `test_conversations`, `test_inbound`) | Integração local | Todos passam | 14/14, 13/13, 8/8 |
 | `n8n.py run gptmTestAnalis01` (execuções 1409 e 1419) | Integração local, **sem HTTP** | 9/9 e 10/10 | 9/9 (antes da revisão) e 10/10 (depois): agendamento, espera, conversa vencida → cliente recusa por falta de credencial antes do HTTP → `failed` com `analyst_runs`; prompt inexistente → `failed`; sem texto → `skipped`; preso encerrado; falhas registradas com o cliente e sem texto de conversa; 2ª execução não faz nada; mensagem nova reabre a conversa com nova espera; limpeza completa |
-| `n8n.py run gptmTestAnaReal1` | Integração real (escrita no sandbox) | — | **Não executado**: exige autorização (publicar o cliente com a conversa do analista e criar chat sintético no sandbox) |
+| `n8n.py run gptmTestGptmCli1` (execução 1442, 2026-12-21) | Integração real (leitura, sandbox) com o cliente novo | 8/8 | 8/8 — leituras inalteradas (479 atendimentos em 6 páginas) |
+| `n8n.py run gptmTestSync0001` (execução 1452, 2026-12-21) | Integração real (leitura) pelo cliente novo **publicado** | 9/9 | 9/9 — 479 atendimentos, 475 chats, 1.728 mensagens, sem duplicar; a sincronização agendada de 2026-12-19 04:00 UTC também já rodou com ele sem falhas |
+| `n8n.py run gptmTestAnaReal1` (execução 1463, 2026-12-21) | Integração real (escrita no sandbox, **autorizada pelo usuário**) | 5/5 | 5/5 — conversa fictícia → 1 job `done` com **1 chamada** (válida na primeira, 5,1 s, nenhum item descartado), `contextId` `gptm-analyst-…`, as duas perguntas do cliente (entrega em Curitiba, frete acima de R$ 300) com evidência literal apontando para `M-R1` e `M-R3`, `confidence` 1; dados locais apagados no fim |
 
 ## Revisão (`workflow-reviewer`) e correções
 | Achado | Correção |
@@ -41,6 +43,10 @@ Importar a versão nova do cliente CORE **despublicou** o cliente publicado (a C
 - Transcrição vai ao analista sem mascarar (a evidência precisa ser literal), só para workspace próprio ou de análise; IDs reais das mensagens não vão ao modelo.
 - Erros (`analyst_runs.error`, `last_error`, `processing_failures`) e trechos de evidência gravados com e-mail e telefone mascarados; workflows não guardam execuções.
 
+## Autorização e publicação (2026-12-19/21)
+Usuário autorizou publicar a versão nova do cliente e rodar o teste real. Cliente publicado no n8n local (commit `734e32f`), conferido com o teste de leitura, a sincronização e o teste real acima. O teste de leitura do cliente deixa um registro de falha proposital em `processing_failures` (caso "caminho inválido", agora que o cliente publicado tem o tratamento de erros); foi apagado (id 23).
+
+Ocorrência: o Docker parou de novo (containers com saída 255; n8n "Last session crashed"). O agente religou só Postgres e n8n em 2026-12-21; o agendador da sincronização voltou sozinho. Última sincronização antes da parada: 2026-12-19 04:00 UTC, sem falhas registradas.
+
 ## Pendente
-- Autorização para publicar a versão nova de `GPTM | CORE | GPTMAKER | CLIENTE` (acrescenta a conversa do analista) e rodar `gptmTestAnaReal1` (1–2 chamadas ao analista do sandbox).
 - Ativar o EXECUTOR: só quando houver tarefa de negócio configurada (Fase 3); exige autorização.
