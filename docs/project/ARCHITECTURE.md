@@ -56,10 +56,10 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 | `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
 | `GPTM \| CORE \| ANALISTA \| EXECUTOR` ✅ (2.5) | A cada minuto | Agenda as tarefas configuradas (espera de ociosidade), pega jobs vencidos (`SKIP LOCKED`, lote 3), chama a CHAMADA, grava resultado e `analyst_runs` |
 | `GPTM \| CORE \| ANALISTA \| CHAMADA` ✅ (2.5) | Subworkflow embutido no EXECUTOR | Monta prompt (tarefa versionada + transcrição JSON com IDs curtos), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
-| `GPTM \| CORE \| SAIDA \| SHEETS` | Subworkflow | Escreve linhas nas abas do cliente, guarda a referência da linha |
-| `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê a coluna `status` das abas de aprovação; aprovado → `external_actions` aprovada |
-| `GPTM \| CORE \| ACAO \| EXECUTOR` | A cada 5 min | Executa ações aprovadas uma vez (chave de idempotência), registra resultado |
-| `GPTM \| CORE \| SAIDA \| ALERTA` | Subworkflow | Envia pelo canal `GPTM \| ALERTAS` (`start-conversation`) ou WAHA; deduplica; em modo sombra envia só ao usuário |
+| `GPTM \| CORE \| SAIDA \| SHEETS` | Subworkflow | Escreve linhas nas abas do cliente, guarda a referência da linha (2.6b) |
+| `GPTM \| CORE \| APROVACAO \| LEITURA` | A cada 5 min | Lê as decisões da aba de aprovação; com código de conferência → `action-decide.sql` (2.6b) |
+| `GPTM \| CORE \| ACAO \| EXECUTOR` ✅ | A cada minuto | Executa ações aprovadas uma vez pelo cliente CORE (só `action_id`); incerto → `uncertain`, nunca repete (D-056) |
+| `GPTM \| CORE \| SAIDA \| ALERTA` ✅ | Subworkflow | Grava alertas como ações aprovadas pela política, deduplicadas e com limite por hora; em modo sombra só aos `shadow_recipients` (D-056). WAHA: alternativa futura |
 | `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failures` (transitório × permanente), alerta falhas permanentes |
 | `GPTM \| CORE \| MANUTENCAO \| RETENCAO` | Diário | Apaga texto de mensagens > 12 meses e eventos brutos processados; agregados ficam |
 

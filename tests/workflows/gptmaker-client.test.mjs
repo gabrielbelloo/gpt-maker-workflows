@@ -243,3 +243,64 @@ test('conversa: resposta com message vira data; success=false é falha permanent
   const f = evaluate(prepare(conv(), ANALYST), { statusCode: 200, body: { success: false, error: 'rollback-only' } });
   assert.equal(f.error_code, 'api_reported_failure');
 });
+
+// --- Escrita por ação gravada (external_actions, D-047/D-056) ---
+const ALERTS = { provider: 'gptmaker', channel_id: 'CHALERTA1', recipients: ['5511900000001'], shadow_recipients: ['5511900000002'] };
+const SOMBRA = '[GPTM | MODO SOMBRA] alerta';
+const action = (over = {}) => ({ id: 42, action_type: 'alert', won: true, requires_approval: false, human_approved: false, chat_known: false,
+  payload: { method: 'POST', path: '/v2/channel/CHALERTA1/start-conversation', body: { phone: '5511900000002', message: SOMBRA } }, ...over });
+const rowsWith = (a, alerts = ALERTS, shadow = true) => [{ status: 'active', credential_key: 'sandbox', analyst_agents: [], alerts_config: alerts, shadow_mode: shadow, action: a }];
+const act = (over = {}) => ({ workspace_id: 'WS1', action_id: 42, claim_token: 'tok', return_errors: true, ...over });
+
+test('ação: alerta gravado e reivindicado vira POST exatamente como no banco', () => {
+  const s = prepare(act(), rowsWith(action()));
+  assert.equal(s.next, 'request');
+  assert.equal(s.request.method, 'POST');
+  assert.equal(s.request.path, '/v2/channel/CHALERTA1/start-conversation');
+  assert.deepEqual(s.request.body, { phone: '5511900000002', message: SOMBRA });
+  assert.equal(prepare(act(), rowsWith(JSON.stringify(action()), JSON.stringify(ALERTS))).next, 'request');
+  const r = result(evaluate(s, { statusCode: 200, body: { success: true } }));
+  assert.equal(r.action_id, 42);
+  assert.equal(r.ok, true);
+});
+
+test('ação: recusada antes do HTTP se esta chamada não venceu a marcação, for de outro canal ou destinatário', () => {
+  const code = (a, alerts, input, shadow) => prepare(act(input), rowsWith(a, alerts, shadow)).error_code;
+  assert.equal(code(null), 'action_not_ready', 'marcação não vencida (repetida, já enviada, token diferente, outro workspace)');
+  assert.equal(code(action({ id: 41 })), 'action_not_ready');
+  assert.equal(code(action({ won: false })), 'action_not_ready');
+  assert.equal(code(action(), ALERTS, { claim_token: '' }), 'invalid_input');
+  // Modo vigente na hora do envio.
+  assert.equal(code(action(), ALERTS, {}, false), 'write_not_allowed', 'fora da sombra, telefone de sombra não recebe');
+  const real = action({ payload: { ...action().payload, body: { phone: '5511900000001', message: 'alerta' } } });
+  assert.equal(code(real, ALERTS, {}, false), undefined);
+  assert.equal(code(real, ALERTS, {}, true), 'write_not_allowed', 'criado fora da sombra, cliente voltou para sombra: não envia');
+  assert.equal(code(real, ALERTS, {}, null), 'write_not_allowed', 'sem shadow_mode = sombra');
+  assert.equal(code(action({ payload: { ...action().payload, body: { phone: '5511900000002', message: 'sem prefixo' } } })), 'write_not_allowed');
+  assert.equal(code(action({ payload: { ...action().payload, path: '/v2/channel/OUTRO/start-conversation' } })), 'write_not_allowed');
+  assert.equal(code(action({ payload: { ...action().payload, body: { phone: '5511999999999', message: SOMBRA } } })), 'write_not_allowed');
+  assert.equal(code(action({ payload: { ...action().payload, body: { phone: '+55 11 90000-0002', message: SOMBRA } } })), 'write_not_allowed');
+  assert.equal(code(action({ payload: { ...action().payload, body: { phone: '5511900000002', message: SOMBRA, callbackUrl: 'u' } } })), 'invalid_input');
+  assert.equal(code(action(), { ...ALERTS, channel_id: 'OUTRO' }), 'write_not_allowed');
+  assert.equal(code(action({ action_type: 'create_training' })), 'write_not_allowed');
+  assert.equal(code(action(), ALERTS, { path: '/v2/x' }), 'invalid_input');
+  assert.equal(code(action(), ALERTS, { body: { phone: '1' } }), 'invalid_input');
+  assert.equal(code(action(), ALERTS, { action_id: 'x' }), 'invalid_input');
+});
+
+test('ação: mensagem a chat só com aprovação humana e body restrito', () => {
+  const msg = (over = {}) => action({ action_type: 'send_message', requires_approval: true, human_approved: true, chat_known: true,
+    payload: { method: 'POST', path: '/v2/chat/CHAT-1/send-message', body: { message: 'Olá!' } }, ...over });
+  assert.equal(prepare(act(), rowsWith(msg())).next, 'request');
+  assert.equal(prepare(act(), rowsWith(msg({ human_approved: false }))).error_code, 'write_not_allowed');
+  assert.equal(prepare(act(), rowsWith(msg({ chat_known: false }))).error_code, 'write_not_allowed', 'chat de outro workspace');
+  assert.equal(prepare(act(), rowsWith(msg({ payload: { method: 'POST', path: '/v2/chat/CHAT-1/send-message', body: { message: 'x', media: 'u' } } }))).error_code, 'invalid_input');
+  assert.equal(prepare(act(), rowsWith(msg({ payload: { method: 'POST', path: '/v2/agent/A/trainings', body: { message: 'x' } } }))).error_code, 'write_not_allowed');
+});
+
+test('ação: falha transitória não repete', () => {
+  const s = evaluate(prepare(act(), rowsWith(action())), { statusCode: 502, body: 'x' });
+  assert.equal(s.next, 'finish');
+  assert.equal(s.error_class, 'transient');
+  assert.equal(result(s).action_id, 42);
+});

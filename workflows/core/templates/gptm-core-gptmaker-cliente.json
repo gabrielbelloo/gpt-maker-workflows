@@ -38,9 +38,9 @@
       "alwaysOutputData": true,
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.status, c.config->'gptmaker'->>'credential_key' AS credential_key, to_jsonb(ARRAY(SELECT a.agent_id FROM agents a WHERE a.workspace_id = t.workspace_id AND a.role = 'analyst' ORDER BY a.agent_id)) AS analyst_agents FROM tenants t LEFT JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active WHERE t.workspace_id = $1;",
+        "query": "-- Com action_id: marca a ação 'sending' de forma atômica antes do HTTP. Só a chamada com o claim_token da\n-- reivindicação atual, ação 'executing', trava válida e no prazo vence; qualquer outra (repetida, atrasada,\n-- de outro workflow) não recebe a ação e é recusada antes do HTTP.\nWITH mark AS (\n  UPDATE external_actions x SET status = 'sending', updated_at = now()\n   WHERE $2::bigint > 0 AND x.workspace_id = $1 AND x.id = $2::bigint AND x.status = 'executing'\n     AND x.locked_until > now() AND x.expires_at > now() AND x.claim_token = $3\n     AND EXISTS (SELECT 1 FROM tenants tt WHERE tt.workspace_id = $1 AND tt.status = 'active')\n  RETURNING x.id, x.action_type, x.payload, x.requires_approval, x.approved_by\n)\nSELECT t.status, c.config->'gptmaker'->>'credential_key' AS credential_key,\n  to_jsonb(ARRAY(SELECT a.agent_id FROM agents a WHERE a.workspace_id = t.workspace_id AND a.role = 'analyst' ORDER BY a.agent_id)) AS analyst_agents,\n  c.config->'alerts' AS alerts_config, c.config->'shadow_mode' AS shadow_mode,\n  (SELECT jsonb_build_object('id', m.id, 'action_type', m.action_type, 'payload', m.payload, 'won', true,\n     'requires_approval', m.requires_approval, 'human_approved', m.approved_by IS NOT NULL AND m.approved_by NOT LIKE 'policy:%',\n     'chat_known', EXISTS (SELECT 1 FROM chats ch WHERE ch.workspace_id = t.workspace_id\n        AND ch.chat_id = substring(m.payload->>'path' FROM '^/v2/chat/([A-Za-z0-9_-]{1,128})/send-message$')))\n   FROM mark m) AS action\nFROM tenants t LEFT JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active WHERE t.workspace_id = $1;",
         "options": {
-          "queryReplacement": "={{ [ String($json.workspace_id ?? '') ] }}"
+          "queryReplacement": "={{ [ String($json.workspace_id ?? ''), Number.isSafeInteger(Number($json.action_id)) && Number($json.action_id) > 0 ? Number($json.action_id) : 0, String($json.claim_token ?? '') ] }}"
         }
       },
       "credentials": {
@@ -180,7 +180,7 @@
     },
     {
       "id": "c1a00000-0000-4000-8000-000000000011",
-      "name": "Leitura ou conversa (sandbox)",
+      "name": "Leitura ou escrita (sandbox)",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
@@ -195,7 +195,7 @@
     },
     {
       "id": "c1a00000-0000-4000-8000-000000000010",
-      "name": "Conversar com analista (sandbox)",
+      "name": "Escrever no GPT Maker (sandbox)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
@@ -308,7 +308,7 @@
       "main": [
         [
           {
-            "node": "Leitura ou conversa (sandbox)",
+            "node": "Leitura ou escrita (sandbox)",
             "type": "main",
             "index": 0
           }
@@ -337,7 +337,7 @@
         ]
       ]
     },
-    "Leitura ou conversa (sandbox)": {
+    "Leitura ou escrita (sandbox)": {
       "main": [
         [
           {
@@ -348,14 +348,14 @@
         ],
         [
           {
-            "node": "Conversar com analista (sandbox)",
+            "node": "Escrever no GPT Maker (sandbox)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Conversar com analista (sandbox)": {
+    "Escrever no GPT Maker (sandbox)": {
       "main": [
         [
           {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21 — Fase 2, incremento 2.6a
+- Migração `0005_external_actions`: toda escrita externa com chave de idempotência, pedido exato, aprovação e desfecho.
+- `GPTM | CORE | SAIDA | ALERTA` (alertas como ações aprovadas pela política, deduplicados, limite por hora, modo sombra) e `GPTM | CORE | ACAO | EXECUTOR` (uma ação por vez, nunca repete escrita; incerto → `uncertain`). Nada publicado ou ativado.
+- Cliente CORE: escrita por `action_id` com marcação atômica `sending` (só uma chamada envia), modo sombra conferido no envio, chat do workspace; versão nova não publicada.
+- Decisões humanas por `action-decide.sql` com código de conferência (leitura da planilha no 2.6b).
+- Revisão do `workflow-reviewer` aplicada. Decisões D-056 a D-058; 2.6 dividido em 2.6a/2.6b.
+- Testes: 90 unitários, 10 de banco das ações, 8/8 no n8n sem HTTP.
+
 ## 2026-12-21 — Incremento 2.5 concluído
 - Com autorização do usuário: versão nova de `GPTM | CORE | GPTMAKER | CLIENTE` (conversa com o agente analista) publicada no n8n local.
 - Testes reais: leituras 8/8, sincronização 9/9 e analista real 5/5 (1 chamada, válida na primeira, 5,1 s).

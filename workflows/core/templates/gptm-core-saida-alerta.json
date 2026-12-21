@@ -1,0 +1,214 @@
+{
+  "id": "gptmCoreSaiAle01",
+  "name": "GPTM | CORE | SAIDA | ALERTA",
+  "nodes": [
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000002",
+      "name": "Pedidos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Cada item: {workspace_id, source, dedup_key, text}.\nreturn [{ json: { requests: JSON.stringify($input.all().map((i) => i.json)) } }];\n"
+      }
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000003",
+      "name": "Buscar configuracao",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT x.ord, c.config FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS x(v, ord) LEFT JOIN tenants t ON t.workspace_id = x.v->>'workspace_id' AND t.status = 'active' LEFT JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active ORDER BY x.ord;",
+        "options": {
+          "queryReplacement": "={{ [ $json.requests ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000004",
+      "name": "Montar acoes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nconst reqs = JSON.parse($('Pedidos').first().json.requests);\nconst cfg = new Map($input.all().map((i) => [Number(i.json.ord), i.json.config]));\nconst built = reqs.map((r, k) => alertActions(r, cfg.get(k + 1) || null));\nconst actions = built.flatMap((b) => b.actions);\nreturn [{ json: { built: JSON.stringify(built.map((b) => ({ ok: b.ok, error_code: b.error_code, error: b.error, shadow_mode: b.shadow_mode,\n  keys: b.actions.map((a) => a.idempotency_key) }))), actions: JSON.stringify(actions), count: actions.length } }];\n"
+      }
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000005",
+      "name": "Ha acoes",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.count > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000006",
+      "name": "Gravar acoes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/action-create.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.actions ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d1a0000-0000-4000-8000-000000000007",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Um item por pedido, na ordem: {ok, created, duplicate, suppressed, action_ids} ou {ok:false, error_code, error}.\nconst reqs = JSON.parse($('Pedidos').first().json.requests);\nconst built = JSON.parse($('Montar acoes').first().json.built);\nlet rows = [];\ntry { rows = $('Gravar acoes').all().map((i) => i.json); } catch (e) { rows = []; }\nconst byKey = new Map(rows.filter((r) => r.idempotency_key).map((r) => [r.idempotency_key, r]));\nreturn built.map((b, k) => {\n  const base = { workspace_id: reqs[k].workspace_id ?? null, source: reqs[k].source ?? null, dedup_key: reqs[k].dedup_key ?? null };\n  if (!b.ok) return { json: Object.assign(base, { ok: false, error_code: b.error_code, error: b.error }) };\n  const got = b.keys.map((key) => byKey.get(key) || {});\n  if (got.some((g) => !g.action_id)) return { json: Object.assign(base, { ok: false, error_code: 'tenant_not_active', error: 'cliente inativo ou sem cadastro' }) };\n  const isNew = (g) => g.created === true || g.created === 't';\n  return { json: Object.assign(base, { ok: true, shadow_mode: b.shadow_mode, created: got.filter((g) => isNew(g) && g.status === 'approved').length,\n    duplicate: got.filter((g) => !isNew(g)).length, suppressed: got.filter((g) => isNew(g) && g.status === 'suppressed').length,\n    action_ids: got.map((g) => Number(g.action_id)) }) };\n});\n"
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos": {
+      "main": [
+        [
+          {
+            "node": "Buscar configuracao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar configuracao": {
+      "main": [
+        [
+          {
+            "node": "Montar acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar acoes": {
+      "main": [
+        [
+          {
+            "node": "Ha acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha acoes": {
+      "main": [
+        [
+          {
+            "node": "Gravar acoes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar acoes": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "executionTimeout": 60
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
