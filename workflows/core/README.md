@@ -57,7 +57,7 @@ Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada
 ## GPTM | CORE | INGESTAO | WEBHOOK (`gptmCoreIngWbh01`)
 | Item | Descrição |
 |---|---|
-| Gatilho | Webhook `POST /webhook/gptm/{segredo}/{evento}` (uma URL por evento: `onNewMessage`, `onLackKnowLedge`, `onTransfer`, `onFirstInteraction`, `onStartInteraction`, `onFinishInteraction`) e, para testes, Execute Workflow Trigger com `{secret, event, body, headers}` |
+| Gatilho | Webhook `POST /webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/{segredo}/{evento}` (o n8n 3.6.6 prefixa caminhos com parâmetro pelo `webhookId` do node; confirmado por teste em 2026-12-21) (uma URL por evento: `onNewMessage`, `onLackKnowLedge`, `onTransfer`, `onFirstInteraction`, `onStartInteraction`, `onFinishInteraction`) e, para testes, Execute Workflow Trigger com `{secret, event, body, headers}` |
 | Cliente | Pelo sha256 do segredo comparado a `tenants.webhook_secret_hash` (cliente ativo); nunca pelo payload |
 | Validação | Agente (`agentId`/`assistantId`) precisa estar em `agents` do cliente; `workspaceId`, se vier, precisa ser o do cliente; corpo precisa ser objeto JSON até 512 KB. Contrato é hipótese (sem amostra real) |
 | Gravação | `inbound_events` (bruto, cabeçalhos por lista permitida, NUL e caracteres inválidos limpos); rejeitados também são guardados (`status = rejected`) para estudar o contrato |
@@ -66,7 +66,7 @@ Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada
 | Erros | Recusa sem cliente vai para `processing_failures` no máximo uma vez por hora por motivo, sem o segredo; falha do banco → 500 (o remetente pode reenviar; a deduplicação protege) |
 | Dados de execução | Não guarda execuções; tempo-limite 30 s |
 | Efeitos externos | Nenhum |
-| Estado | **Não publicado** (publicar exige autorização; sem túnel o endereço só existe na máquina local) |
+| Estado | **Publicado** no n8n local (autorizado em 2026-12-21, 2.8); endereço público só enquanto o túnel restrito estiver no ar (RUNBOOK) |
 
 ## GPTM | CORE | INGESTAO | NORMALIZACAO (`gptmCoreNormal01`)
 | Item | Descrição |
@@ -79,7 +79,7 @@ Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada
 | Esperas | Mensagem de chat ainda não sincronizado e evento recusado pelo banco: 5 min, 10, 20… até 2 h; `failed` após 10 tentativas. Falha de contrato: `failed` na hora (reprocessável) |
 | Erros | Falha de gravação registrada em `processing_failures` (mascarada) |
 | Dados de execução | Não guarda execuções; tempo-limite 4 min |
-| Estado | **Não ativado** (ativar exige autorização) |
+| Estado | **Ativo** no n8n local (autorizado em 2026-12-21, 2.8) |
 
 ## GPTM | CORE | ANALISTA | CHAMADA (`gptmCoreAnaCha01`)
 Uma análise de um job (D-053). **Não é publicado**: o EXECUTOR o embute no build (Execute Workflow com origem "parâmetro"), então não depende de publicação.
