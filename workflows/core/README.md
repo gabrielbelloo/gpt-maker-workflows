@@ -7,21 +7,21 @@ Todos os arquivos versionados têm `active: false`. **Publicar/ativar exige auto
 Publicados no n8n local (autorização do usuário em 2026-12-18): `GPTM | CORE | GPTMAKER | CLIENTE` e `GPTM | CORE | ERROS | TRATAMENTO`. **Importar um workflow publicado o despublica** (confirmado em 2026-12-19: depois de importar a versão nova do cliente, a chamada por ID respondeu "Workflow is not active"): só importe um workflow publicado junto com a autorização para publicar a versão nova, ou importe e publique de volta a versão publicada (commit no RUNBOOK). Os workflows de teste nunca são publicados.
 
 ## GPTM | CORE | GPTMAKER | CLIENTE (`gptmCoreGptmCli1`)
-Cliente único da API do GPT Maker para os demais workflows. Leitura (GET) e **uma única escrita**: a conversa com o agente analista (D-053). As demais escritas entram quando existir a fila de aprovação com chave de idempotência (D-047). Esta versão está publicada no n8n local desde 2026-12-19 (autorização do usuário).
+Cliente único da API do GPT Maker para os demais workflows. Leitura (GET) e dois tipos de escrita: a conversa com o agente analista (D-053) e a execução de uma ação gravada em `external_actions` (D-056). A versão publicada no n8n local (desde 2026-12-19, autorização do usuário) só tem a conversa do analista; a escrita por ação vale depois de publicar a versão nova (exige autorização).
 
 | Item | Descrição |
 |---|---|
 | Gatilho | Execute Workflow Trigger (dados repassados como vieram). Uma requisição por chamada |
-| Entradas | `workspace_id` (obrigatório), `method` (`GET`, ou `POST` só para a conversa do analista), `path` (começa com `/v2/`, sem `{}`, `//`, `..`, `?`, `@`), `query` (objeto de valores simples; com `paginate`, sem `page`/`pageSize`), `paginate`, `stop_when` (`{field, at_or_below}`: para na página que alcança o valor, em lista decrescente), `max_empty_pages` (1–5, padrão 1), `page_size` (1–100, padrão 100), `max_pages` (1–1000, padrão 50), `timeout_ms` (1000–120000, padrão 30000), `return_errors`, `body` (só na conversa do analista: `contextId`, `prompt`, `chatName`) |
+| Entradas | `workspace_id` (obrigatório), `method` (`GET`, ou `POST` só para a conversa do analista), `path` (começa com `/v2/`, sem `{}`, `//`, `..`, `?`, `@`), `query` (objeto de valores simples; com `paginate`, sem `page`/`pageSize`), `paginate`, `stop_when` (`{field, at_or_below}`: para na página que alcança o valor, em lista decrescente), `max_empty_pages` (1–5, padrão 1), `page_size` (1–100, padrão 100), `max_pages` (1–1000, padrão 50), `timeout_ms` (1000–120000, padrão 30000), `return_errors`, `body` (só na conversa do analista: `contextId`, `prompt`, `chatName`), `action_id` (escrita por ação: substitui `method`, `path`, `body`, `query` e `paginate`, que não podem ser enviados) |
 | Saída (sucesso) | `{ok: true, workspace_id, status, attempts, envelope, data}`; com paginação, `data` é a lista de todas as páginas e vêm também `count`, `pages_read`, `truncated` |
 | Saída (falha) | Com `return_errors: true`: `{ok: false, error_class, error_code, error, status}`. Sem: lança `GPTMAKER_API <transient\|permanent> <código> <status> ws=<workspace>: <mensagem>`. A mensagem é só o campo `error`/`message` da API, mascarada e truncada, nunca o corpo inteiro |
-| Efeitos externos | Leituras: nenhum, idempotente. Conversa do analista (`POST /v2/agent/{agentId}/conversation`): só se o agente estiver em `agents` com `role = 'analyst'` naquele workspace, com `contextId` `gptm-analyst-` + 20 hex, `body` só com `contextId`/`prompt` (até 100 mil caracteres)/`chatName`, sem query nem paginação; cria um chat sintético e consome créditos no workspace de análise. Qualquer outro POST, PUT ou DELETE é recusado (`write_not_allowed`/`invalid_input`) antes do HTTP |
+| Efeitos externos | Leituras: nenhum, idempotente. Conversa do analista (`POST /v2/agent/{agentId}/conversation`): só se o agente estiver em `agents` com `role = 'analyst'` naquele workspace, com `contextId` `gptm-analyst-` + 20 hex, `body` só com `contextId`/`prompt` (até 100 mil caracteres)/`chatName`, sem query nem paginação; cria um chat sintético e consome créditos no workspace de análise. Escrita por ação (`action_id` + `claim_token`): a consulta ao cadastro marca a ação `executing → sending` de forma atômica (mesmo workspace, cliente ativo, trava válida, no prazo, token da reivindicação atual), então só uma chamada envia; método, caminho e body vêm dessa linha. Alerta só pelo `alerts.channel_id` do cliente, para um telefone da lista do modo **vigente na hora do envio** (sombra: `shadow_recipients` e prefixo obrigatório; fora dela: `recipients`), body só `phone`/`message`; mensagem a chat só com aprovação humana (não `policy:`), a um chat do próprio workspace em `chats`, body só `message`. Outros tipos ainda são recusados. Qualquer outro POST, PUT ou DELETE é recusado (`write_not_allowed`/`invalid_input`/`action_not_ready`) antes do HTTP |
 | Isolamento | O `workspace_id` precisa estar em `tenants` com status `active`; a credencial vem de `tenant_configs.config.gptmaker.credential_key` e o node HTTP só envia a credencial a `https://api.gptmaker.ai`, sem seguir redirecionamentos |
-| Erros | 4xx, `success:false` e corpo só com `{error}` → permanente, sem nova tentativa. 5xx, 429, timeout e falha de rede → transitório; nova tentativa só em GET, até 3 tentativas (espera 2 s e 4 s). A conversa do analista nunca é repetida pelo cliente (quem chama decide, com outro `contextId`) |
+| Erros | 4xx, `success:false` e corpo só com `{error}` → permanente, sem nova tentativa. 5xx, 429, timeout e falha de rede → transitório; nova tentativa só em GET, até 3 tentativas (espera 2 s e 4 s). Escritas (conversa do analista e ações) nunca são repetidas pelo cliente |
 | Paginação | `page`/`pageSize` até a página vazia; para no `max_pages` e marca `truncated: true`. Para volumes grandes, pagine no chamador com `paginate: false` |
 | Dados de execução | Não guarda execuções, nem as com erro (`saveDataSuccessExecution` e `saveDataErrorExecution: none`), para não reter dados pessoais no n8n |
 
-Novo cliente com outra credencial: criar a credencial no n8n, acrescentar a chave ao fim de `KNOWN_CREDENTIALS` (`src/gptmaker-client.js`), aumentar `numberOutputs` do node "Escolher credencial" e ligar a nova saída a cópias do switch "Leitura ou conversa" e dos dois nodes HTTP (GET e POST) com a nova credencial (D-044). O teste unitário confere que lista, saídas e nodes HTTP batem.
+Novo cliente com outra credencial: criar a credencial no n8n, acrescentar a chave ao fim de `KNOWN_CREDENTIALS` (`src/gptmaker-client.js`), aumentar `numberOutputs` do node "Escolher credencial" e ligar a nova saída a cópias do switch "Leitura ou escrita" e dos dois nodes HTTP (GET e POST) com a nova credencial (D-044). O teste unitário confere que lista, saídas e nodes HTTP batem.
 
 ## GPTM | CORE | ERROS | TRATAMENTO (`gptmCoreErrosTrt`)
 | Item | Descrição |
@@ -111,6 +111,32 @@ Fila de análises (D-037, D-040). **Não ativado** (exige autorização). Sem ta
 
 Prompts: ver [`workflows/prompts/README.md`](../prompts/README.md). O `build.py` embute o registro de prompts nos Code nodes (`@@prompts@@`).
 
+## GPTM | CORE | SAIDA | ALERTA (`gptmCoreSaiAle01`)
+Pedido de alerta interno → ações em `external_actions` (D-056). Não envia nada: quem envia é o `ACAO | EXECUTOR`. Subworkflow; chamado por ID depois de publicado, ou embutido.
+
+| Item | Descrição |
+|---|---|
+| Entradas | Um item por alerta: `workspace_id`, `source` (`a-z0-9_:.-`, até 60, ex. `a14:anomalia`), `dedup_key` (até 100: o mesmo alerta nunca sai duas vezes), `text` (até 3000) |
+| Destinatários | Modo sombra (`shadow_mode` diferente de `false`): só `alerts.shadow_recipients`, com o prefixo `[GPTM \| MODO SOMBRA]`; fora dele, `alerts.recipients`. Telefones só dígitos (10–15), sem repetição. Uma ação por destinatário, chave `alert:<source>:<dedup_key>:<pseudônimo do telefone>` (FNV-1a de 8 hex; o telefone fica só no `payload`) |
+| Política | Alerta nasce `approved` pela política (`approved_by = 'policy:alert'`), vence em 2 h; acima de `alerts.max_per_hour` (padrão 20) por cliente nasce `suppressed` e fica com a chave: para repetir um alerta periódico, ponha o período no `dedup_key` (ex. `a14:anomalia:2026-12-21`) |
+| Saída | Um item por pedido, na ordem: `{ok: true, shadow_mode, created, duplicate, suppressed, action_ids}` ou `{ok: false, error_code, error}` (`invalid_input`, `config_missing`, `config_invalid`, `no_recipients`, `provider_not_supported`, `tenant_not_active`). Recusa não é registrada como falha: quem chama decide |
+| Provedor | Só `alerts.provider = 'gptmaker'` (canal WhatsApp não oficial, `start-conversation`). WAHA fica para quando for preciso |
+
+## GPTM | CORE | ACAO | EXECUTOR (`gptmCoreAcaExe01`)
+Executa ações aprovadas **uma única vez** (D-047, D-056). **Não ativado** (exige autorização).
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada minuto (e "Entrada de teste") |
+| Antes de reivindicar | `action-expire.sql`: `sending` com a trava vencida (envio começou) → `uncertain` (registrada; nunca repetida sozinha); `executing` com a trava vencida (nunca chegou a enviar) → volta para `approved`, até 3 tentativas, depois `failed`; pendente ou aprovada fora do prazo → `expired` |
+| Fila | `action-claim.sql`: até `ACTION_LIMITS.batch` (5) ações `approved`, no prazo, de clientes ativos; `FOR UPDATE SKIP LOCKED`; trava 10 min e `claim_token` novo. "Entrada de teste" aceita `only_workspace` (os testes nunca tocam ações de outros clientes) |
+| Execução | Uma por vez: chama o cliente CORE por ID com `action_id` e `claim_token` (o pedido vem do banco), grava o desfecho logo depois (`action-finish.sql`: fecha `executing`/`sending`, e também `uncertain` por trava vencida se o resultado chegar depois; senão devolve `not_recorded`, registrado como falha) |
+| Desfecho | Sucesso → `executed` (resposta resumida: status e IDs, sem dados pessoais). Recusa antes do HTTP ou pelo serviço (4xx incluindo 429, `success:false`) → `failed`. Timeout, 5xx, falha de rede ou erro do subworkflow → `uncertain`: pode ter acontecido, uma pessoa confere (RUNBOOK) |
+| Falhas | `failed` e `uncertain` vão para `processing_failures` pelo tratamento de erros, com o cliente e mascarados |
+| Dados de execução | Não guarda execuções; tempo-limite 600 s |
+
+Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha (`APROVACAO | LEITURA`) chega no 2.6b, com a credencial Google.
+
 ## Workflows de teste (executados pelo CLI, nunca publicados)
 | Workflow | O que testa |
 |---|---|
@@ -120,6 +146,7 @@ Prompts: ver [`workflows/prompts/README.md`](../prompts/README.md). O `build.py`
 | `GPTM \| CORE \| TESTES \| FALHA PROPOSITAL` (`gptmTestFalhaPr1`) | Chama o cliente **publicado** pelo ID com um agente inexistente; a execução falha de propósito e o tratamento de erros deve gravar a falha (conferir em `processing_failures` e apagar o registro) |
 | `GPTM \| CORE \| TESTES \| ANALISTA` (`gptmTestAnalis01`) | Sem HTTP: cliente fictício cujo analista fica num workspace sem credencial; agenda (conversa vencida, em espera, sem texto, sintética, só do agente; fim de atendimento com prompt inexistente), roda o EXECUTOR três vezes e confere desfechos, `analyst_runs`, falhas registradas sem texto, idempotência e reprogramação por mensagem nova; apaga tudo no fim |
 | `GPTM \| CORE \| TESTES \| ANALISTA REAL` (`gptmTestAnaReal1`) | **Chama o analista real do sandbox** (cria chat sintético, consome créditos; exige autorização e o cliente publicado com a conversa do analista): conversa fictícia → job `done`, saída válida com evidências que apontam para as mensagens |
+| `GPTM \| CORE \| TESTES \| ACOES` (`gptmTestAcoes001`) | Sem HTTP: cliente fictício sem credencial; pede alertas (válido, sem configuração, fonte inválida, repetido), roda o EXECUTOR duas vezes com ações pendente, vencida e presa e confere: modo sombra, deduplicação, recusa antes do HTTP → `failed`, presa → `uncertain`, pendente intocada, falhas registradas sem telefone, nada repetido; apaga tudo no fim |
 | `GPTM \| CORE \| TESTES \| ERROS` (`gptmTestErrosTr1`) | Dois eventos de erro fictícios → registros classificados, mascarados, com cliente conhecido associado e desconhecido como NULL → apaga os registros de teste |
 
 O `build.py` gera os workflows em memória até estabilizar, então o JSON embutido nos testes é sempre o da versão atual. Os testes chamam os subworkflows passando o JSON gerado (Execute Workflow com origem "parâmetro"), porque o n8n 3.6.6 só executa por ID um subworkflow publicado.
@@ -129,7 +156,7 @@ O `build.py` gera os workflows em memória até estabilizar, então o JSON embut
 python -I workflows/tools/build.py
 ```
 ```powershell
-python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json workflows/core/gptm-core-ingestao-webhook.json workflows/core/gptm-core-ingestao-normalizacao.json workflows/core/gptm-core-testes-ingestao.json workflows/core/gptm-core-analista-chamada.json workflows/core/gptm-core-analista-executor.json workflows/core/gptm-core-testes-analista.json workflows/core/gptm-core-testes-analista-real.json
+python -I workflows/tools/n8n.py import workflows/core/gptm-core-erros-tratamento.json workflows/core/gptm-core-gptmaker-cliente.json workflows/core/gptm-core-testes-cliente-gptmaker.json workflows/core/gptm-core-testes-erros.json workflows/core/gptm-core-testes-falha-proposital.json workflows/core/gptm-core-sincronizacao-workspace.json workflows/core/gptm-core-sincronizacao-api.json workflows/core/gptm-core-testes-sincronizacao.json workflows/core/gptm-core-ingestao-webhook.json workflows/core/gptm-core-ingestao-normalizacao.json workflows/core/gptm-core-testes-ingestao.json workflows/core/gptm-core-analista-chamada.json workflows/core/gptm-core-analista-executor.json workflows/core/gptm-core-testes-analista.json workflows/core/gptm-core-testes-analista-real.json workflows/core/gptm-core-saida-alerta.json workflows/core/gptm-core-acao-executor.json workflows/core/gptm-core-testes-acoes.json
 ```
 A lista acima inclui o cliente e o tratamento de erros, que estão publicados: importá-los os despublica (ver acima).
 ```powershell
@@ -137,6 +164,9 @@ python -I workflows/tools/n8n.py run gptmTestIngest01
 ```
 ```powershell
 python -I workflows/tools/n8n.py run gptmTestAnalis01
+```
+```powershell
+python -I workflows/tools/n8n.py run gptmTestAcoes001
 ```
 ```powershell
 python -I workflows/tools/n8n.py run gptmTestSync0001

@@ -4,7 +4,7 @@
 
 ## Fase atual
 **Fase 2 — Infraestrutura compartilhada: Em desenvolvimento.**
-Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox.
+Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
 
@@ -45,7 +45,9 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.3 Conversas e sincronização pela API | Concluído — `SINCRONIZACAO \| WORKSPACE` publicado e `SINCRONIZACAO \| API` ativo no n8n local (autorizado em 2026-12-19; leitura de hora em hora do sandbox) | tests/reports/2026-12-18-core-sync-api.md |
 | 2.4 Ingestão e normalização de webhooks | Concluído com fixtures fictícias — `INGESTAO \| WEBHOOK` não publicado e `INGESTAO \| NORMALIZACAO` não ativado (aguardam autorização); contrato real pendente (2.8) | tests/reports/2026-12-19-core-webhook-ingest.md |
 | 2.5 Agente analista (fila, EXECUTOR, CHAMADA, prompts) | Concluído — cliente CORE com a conversa do analista publicado no n8n local (autorizado em 2026-12-19); analista real 5/5; EXECUTOR não ativado (sem tarefa de negócio até a Fase 3) | tests/reports/2026-12-19-core-analyst.md |
-| 2.6–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
+| 2.6a Ações externas (alerta, executor, decisões) | Concluído — testes sem HTTP; nada publicado nem ativado; a escrita por ação no cliente CORE ainda não está publicada | tests/reports/2026-12-21-core-actions.md |
+| 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; canal `GPTM \| ALERTAS` conectado; telefone de sombra | IMPLEMENTATION_PLAN |
+| 2.7–2.8 | Não iniciado | IMPLEMENTATION_PLAN |
 
 ## Automações
 Todas as 13: **Não iniciado** (Fase 3 em diante).
@@ -64,4 +66,4 @@ Todas as 13: **Não iniciado** (Fase 3 em diante).
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Incremento 2.6 (fila de aprovação e saídas: Google Sheets e alertas). Aguardando autorização: publicar `GPTM | CORE | INGESTAO | WEBHOOK` e ativar `GPTM | CORE | INGESTAO | NORMALIZACAO` (só faz sentido com webhooks configurados, 2.8). Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
+2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n + planilha; conectar o canal `GPTM | ALERTAS` por QR code; informar o telefone que recebe alertas em modo sombra. Enquanto isso, 2.7 (retenção) não depende de terceiros. Aguardando autorização: publicar `GPTM | CORE | INGESTAO | WEBHOOK` e ativar `GPTM | CORE | INGESTAO | NORMALIZACAO` (só faz sentido com webhooks configurados, 2.8). Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).

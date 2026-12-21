@@ -2,11 +2,14 @@
 // Funções puras: testadas em tests/workflows/gptmaker-client.test.mjs e embutidas
 // nos Code nodes pelo workflows/tools/build.py (src/mask.js vem antes).
 //
-// Leitura (GET) e uma única escrita: conversa com um agente cadastrado como analista
-// (role 'analyst') do próprio workspace, com contextId "gptm-analyst-" (D-053). Essa
-// conversa só cria chat sintético no workspace de análise; não tem nova tentativa
-// automática (quem chama decide, com outro contextId). As demais escritas entram com a
-// fila de aprovação e a chave de idempotência (D-047).
+// Leitura (GET) e dois tipos de escrita, sempre sem nova tentativa automática:
+// - conversa com um agente cadastrado como analista (role 'analyst') do próprio workspace,
+//   com contextId "gptm-analyst-" (D-053);
+// - ação externa gravada em external_actions (D-047, D-056): quem chama manda action_id e o
+//   claim_token da reivindicação; a consulta ao cadastro marca a ação 'sending' de forma
+//   atômica (só uma chamada vence) e devolve método, caminho e body gravados. Tipos aceitos:
+//   alerta pelo canal de alertas do cliente a um destinatário do modo vigente (sombra ou
+//   não); mensagem com aprovação humana a um chat do próprio workspace.
 
 const clientMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;
 
@@ -17,6 +20,9 @@ const ANALYST_CONVERSATION = /^\/v2\/agent\/([A-Za-z0-9]{1,64})\/conversation$/;
 const ANALYST_CONTEXT = /^gptm-analyst-[a-f0-9]{20}$/;
 const CONVERSATION_KEYS = ['contextId', 'prompt', 'chatName'];
 const MAX_PROMPT_CHARS = 100000;
+const SHADOW_PREFIX = '[GPTM | MODO SOMBRA] ';
+const ALERT_PATH = /^\/v2\/channel\/([A-Za-z0-9]{1,64})\/start-conversation$/;
+const MESSAGE_PATH = /^\/v2\/chat\/[A-Za-z0-9_-]{1,128}\/send-message$/;
 const MAX_ATTEMPTS = 3;
 
 function fail(state, errorClass, code, message, status) {
@@ -56,6 +62,18 @@ function prepare(input, tenantRows) {
   const credentialKey = rows[0].credential_key;
   if (!KNOWN_CREDENTIALS.includes(credentialKey)) {
     return fail(state, 'permanent', 'credential_unknown', 'chave de credencial ausente ou desconhecida');
+  }
+  if (input.action_id !== undefined && input.action_id !== null) {
+    const action = actionWrite(state, input, rows[0]);
+    if (action.error) return fail(state, 'permanent', action.code, action.error);
+    Object.assign(state, {
+      next: 'request', credential_key: credentialKey, credential_index: KNOWN_CREDENTIALS.indexOf(credentialKey),
+      paginate: false, page: 1, max_pages: 1, stop_when: null, max_empty_pages: 1, empty_streak: 0, stopped_early: false,
+      action_id: action.id,
+      request: { method: 'POST', path: action.path, query: {}, body: action.body, page_size: 100, timeout_ms: action.timeout_ms },
+    });
+    state.request.query_effective = {};
+    return state;
   }
   const method = String(input.method || 'GET').toUpperCase();
   if (!METHODS.includes(method)) return fail(state, 'permanent', 'invalid_input', 'método não permitido (só GET e conversa do analista)');
@@ -124,6 +142,64 @@ function prepare(input, tenantRows) {
   });
   state.request.query_effective = effectiveQuery(state);
   return state;
+}
+
+function parseJson(v, fallback) {
+  if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return fallback; } }
+  return v ?? fallback;
+}
+
+function phoneDigits(v) {
+  const d = String(isPlainObject(v) ? v.phone : v ?? '').replace(/[\s()+.-]/g, '');
+  return /^[0-9]{10,15}$/.test(d) ? d : null;
+}
+
+// Escrita por ação gravada. Devolve {id, path, body, timeout_ms} ou {code, error}.
+function actionWrite(state, input, row) {
+  for (const key of ['method', 'path', 'body', 'query', 'paginate']) {
+    if (input[key] !== undefined && input[key] !== null) return { code: 'invalid_input', error: `com action_id, ${key} vem do banco e não pode ser enviado` };
+  }
+  const id = Number(input.action_id);
+  if (!Number.isSafeInteger(id) || id <= 0) return { code: 'invalid_input', error: 'action_id inválido' };
+  if (typeof input.claim_token !== 'string' || !input.claim_token) return { code: 'invalid_input', error: 'claim_token ausente' };
+  const action = parseJson(row.action, null);
+  if (!isPlainObject(action) || action.won !== true || Number(action.id) !== id) {
+    return { code: 'action_not_ready', error: 'ação não reivindicada por esta chamada (inexistente, outro workspace, já enviada, vencida ou token diferente)' };
+  }
+  const payload = parseJson(action.payload, null);
+  if (!isPlainObject(payload) || payload.method !== 'POST' || typeof payload.path !== 'string' || !isPlainObject(payload.body)) {
+    return { code: 'invalid_input', error: 'pedido gravado inválido' };
+  }
+  const body = payload.body;
+  const keys = Object.keys(body);
+  const timeoutMs = Number.isInteger(input.timeout_ms) && input.timeout_ms >= 1000 && input.timeout_ms <= 120000 ? input.timeout_ms : 30000;
+  if (action.action_type === 'alert') {
+    const m = ALERT_PATH.exec(payload.path);
+    const alerts = parseJson(row.alerts_config, {}) || {};
+    if (!m || !isPlainObject(alerts) || m[1] !== alerts.channel_id) return { code: 'write_not_allowed', error: 'alerta só pelo canal de alertas do cliente' };
+    if (keys.some((k) => !['phone', 'message'].includes(k)) || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 4000) {
+      return { code: 'invalid_input', error: 'alerta aceita só phone e message (até 4000)' };
+    }
+    // Modo vigente na hora do envio (não o da criação): sombra só para shadow_recipients e com o prefixo.
+    const shadow = parseJson(row.shadow_mode, null) !== false;
+    const list = shadow ? alerts.shadow_recipients : alerts.recipients;
+    const allowed = (Array.isArray(list) ? list : []).map(phoneDigits).filter(Boolean);
+    if (!phoneDigits(body.phone) || phoneDigits(body.phone) !== body.phone || !allowed.includes(body.phone)) {
+      return { code: 'write_not_allowed', error: `destinatário fora da lista de alertas do modo ${shadow ? 'sombra' : 'normal'}` };
+    }
+    if (shadow && !body.message.startsWith(SHADOW_PREFIX)) return { code: 'write_not_allowed', error: 'alerta em modo sombra sem o prefixo' };
+    return { id, path: payload.path, body, timeout_ms: timeoutMs };
+  }
+  if (action.action_type === 'send_message') {
+    if (!MESSAGE_PATH.test(payload.path)) return { code: 'write_not_allowed', error: 'caminho de mensagem inválido' };
+    if (action.requires_approval !== true || action.human_approved !== true) return { code: 'write_not_allowed', error: 'mensagem sem aprovação humana' };
+    if (action.chat_known !== true) return { code: 'write_not_allowed', error: 'chat não pertence a este workspace' };
+    if (keys.some((k) => k !== 'message') || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 4000) {
+      return { code: 'invalid_input', error: 'mensagem aceita só message (até 4000)' };
+    }
+    return { id, path: payload.path, body, timeout_ms: timeoutMs };
+  }
+  return { code: 'write_not_allowed', error: `tipo de ação ${String(action.action_type).slice(0, 30)} ainda não suportado pelo cliente` };
 }
 
 function effectiveQuery(state) {
@@ -200,6 +276,7 @@ function result(state) {
     ok: state.ok === true, workspace_id: state.workspace_id, ref: state.ref ?? null, status: state.status ?? null,
     attempts: state.attempt, envelope: state.envelope ?? null,
   };
+  if (state.action_id !== undefined) out.action_id = state.action_id;
   if (out.ok) {
     if (state.paginate) {
       Object.assign(out, { data: state.results, count: state.results.length, pages_read: state.pages_read, truncated: state.truncated,

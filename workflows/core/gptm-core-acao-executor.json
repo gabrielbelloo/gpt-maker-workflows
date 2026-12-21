@@ -1,0 +1,606 @@
+{
+  "id": "gptmCoreAcaExe01",
+  "name": "GPTM | CORE | ACAO | EXECUTOR",
+  "nodes": [
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000001",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Ações externas: alertas internos, escritas aprovadas e execução (D-009, D-047, D-056).\n// Funções puras: testadas em tests/workflows/actions.test.mjs e embutidas nos Code nodes de\n// GPTM | CORE | SAIDA | ALERTA e GPTM | CORE | ACAO | EXECUTOR pelo workflows/tools/build.py\n// (src/mask.js vem antes).\n//\n// Regras:\n// - O pedido ao serviço (método, caminho, body) é montado aqui, gravado em external_actions e\n//   executado exatamente como gravado; o cliente CORE lê o pedido do banco pelo id da ação.\n// - Escrita externa não é idempotente: nunca há nova tentativa automática. Resultado incerto\n//   (timeout, 5xx, execução interrompida) vira 'uncertain' e uma pessoa confere.\n\nconst actionMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst ACTION_LIMITS = { batch: 5, timeout_ms: 30000 };\nconst ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';\nconst ALERT_EXPIRES_MINUTES = 120;\nconst MAX_ALERT_CHARS = 3000;\nconst MAX_MESSAGE_CHARS = 4000;\nconst SOURCE = /^[a-z0-9_:.-]{1,60}$/;\nconst DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;\nconst CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;\nconst CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;\n// Erros do cliente CORE que acontecem antes de qualquer HTTP: a ação certamente não foi feita.\nconst PRE_HTTP_ERRORS = ['invalid_input', 'write_not_allowed', 'tenant_not_found', 'tenant_inactive', 'credential_unknown', 'action_not_ready'];\n// Respostas do serviço que recusam o pedido: não foi feito.\nconst REJECTED_ERRORS = ['http_error', 'api_reported_failure', 'api_error'];\n\nfunction isObj(v) {\n  return v !== null && typeof v === 'object' && !Array.isArray(v);\n}\n\nfunction parseConfig(config) {\n  if (typeof config === 'string') { try { return JSON.parse(config); } catch (e) { return null; } }\n  return isObj(config) ? config : null;\n}\n\n// Telefone só com dígitos (DDI + número), 10 a 15 dígitos; senão null.\nfunction normalizePhone(value) {\n  if (typeof value !== 'string' && typeof value !== 'number') return null;\n  const digits = String(value).replace(/[\\s()+.-]/g, '');\n  return /^[0-9]{10,15}$/.test(digits) ? digits : null;\n}\n\n// Destinatários de alerta vigentes: em modo sombra, só alerts.shadow_recipients (o usuário); fora dele, alerts.recipients.\nfunction alertRecipients(config) {\n  const alerts = isObj(config.alerts) ? config.alerts : {};\n  const list = config.shadow_mode === false ? alerts.recipients : alerts.shadow_recipients;\n  const phones = (Array.isArray(list) ? list : []).map((r) => normalizePhone(isObj(r) ? r.phone : r)).filter(Boolean);\n  return [...new Set(phones)];\n}\n\n// Pseudônimo curto do telefone (FNV-1a 32 bits) para a chave de idempotência: a chave aparece em\n// planilhas e consultas; o telefone fica só no payload.\nfunction phoneTag(phone) {\n  let h = 0x811c9dc5;\n  for (const ch of String(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, '0');\n}\n\nfunction refuse(code, message) {\n  return { ok: false, error_code: code, error: message, actions: [] };\n}\n\n// input: {workspace_id, source, dedup_key, text}. Um pedido de alerta vira uma ação por destinatário,\n// com chave alert:<source>:<dedup_key>:<telefone> (o mesmo alerta nunca é mandado duas vezes à mesma pessoa).\nfunction alertActions(input, config) {\n  const cfg = parseConfig(config);\n  if (!isObj(input)) return refuse('invalid_input', 'pedido de alerta ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido (a-z, 0-9, _:.-, até 60)');\n  if (typeof input.dedup_key !== 'string' || !DEDUP_KEY.test(input.dedup_key)) return refuse('invalid_input', 'dedup_key inválida (A-Z, 0-9, :._-, até 100)');\n  if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > MAX_ALERT_CHARS) {\n    return refuse('invalid_input', `texto vazio ou acima de ${MAX_ALERT_CHARS} caracteres`);\n  }\n  if (!cfg) return refuse('config_missing', 'cliente sem configuração ativa');\n  const alerts = isObj(cfg.alerts) ? cfg.alerts : {};\n  if (alerts.provider !== 'gptmaker') return refuse('provider_not_supported', 'só o provedor gptmaker está implementado (WAHA: alternativa futura)');\n  if (typeof alerts.channel_id !== 'string' || !CHANNEL_ID.test(alerts.channel_id)) return refuse('config_invalid', 'alerts.channel_id ausente ou inválido');\n  const phones = alertRecipients(cfg);\n  if (!phones.length) return refuse('no_recipients', cfg.shadow_mode === false ? 'alerts.recipients vazio' : 'modo sombra sem alerts.shadow_recipients');\n  const message = (cfg.shadow_mode === false ? '' : ALERT_PREFIX_SHADOW) + input.text.trim();\n  const actions = phones.map((phone) => ({\n    workspace_id: input.workspace_id, action_type: 'alert', source: input.source,\n    idempotency_key: `alert:${input.source}:${input.dedup_key}:${phoneTag(phone)}`,\n    payload: { method: 'POST', path: `/v2/channel/${alerts.channel_id}/start-conversation`, body: { phone, message } },\n    summary: actionMask(input.text.trim()).slice(0, 200), requires_approval: false, expires_minutes: ALERT_EXPIRES_MINUTES,\n  }));\n  return { ok: true, shadow_mode: cfg.shadow_mode !== false, recipients: phones.length, actions };\n}\n\n// Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,\n// idempotency_key, chat_id, message, summary?, expires_minutes?}.\nfunction messageAction(input) {\n  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');\n  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');\n  if (typeof input.chat_id !== 'string' || !CHAT_ID.test(input.chat_id)) return refuse('invalid_input', 'chat_id inválido');\n  if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > MAX_MESSAGE_CHARS) {\n    return refuse('invalid_input', `mensagem vazia ou acima de ${MAX_MESSAGE_CHARS} caracteres`);\n  }\n  const expires = Number.isInteger(input.expires_minutes) ? input.expires_minutes : 4320;\n  return { ok: true, actions: [{\n    workspace_id: input.workspace_id, action_type: 'send_message', source: input.source,\n    idempotency_key: `msg:${input.idempotency_key}`,\n    payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },\n    summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),\n    requires_approval: true, expires_minutes: expires,\n  }] };\n}\n\n// Linhas da fila de aprovação (planilha) → decisões para action-decide.sql. Linha sem decisão é ignorada\n// em silêncio; linha com decisão mas inválida vai para problems (nunca vira aprovação).\nfunction parseDecisions(rows, workspaceId) {\n  const decisions = [];\n  const problems = [];\n  const seen = new Set();\n  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase();\n  (Array.isArray(rows) ? rows : []).forEach((row, i) => {\n    if (!isObj(row)) return;\n    const raw = norm(row.decisao);\n    if (!raw) return;\n    const where = `linha ${i + 1}`;\n    const decision = { APROVAR: 'approve', APROVADO: 'approve', REJEITAR: 'reject', REJEITADO: 'reject' }[raw];\n    const id = Number(row.action_id);\n    const check = String(row.codigo ?? '').trim().toLowerCase();\n    const approver = String(row.responsavel ?? '').trim();\n    if (!decision) return problems.push({ where, error: 'decisão desconhecida (use APROVAR ou REJEITAR)' });\n    if (!Number.isSafeInteger(id) || id <= 0) return problems.push({ where, error: 'action_id inválido' });\n    if (!/^[a-f0-9]{8}$/.test(check)) return problems.push({ where, error: 'código de conferência inválido' });\n    if (!approver || approver.length > 100) return problems.push({ where, error: 'responsável obrigatório' });\n    if (/^policy:/i.test(approver)) return problems.push({ where, error: 'responsável inválido' });\n    if (seen.has(id)) return problems.push({ where, error: 'ação repetida na planilha' });\n    seen.add(id);\n    decisions.push({ workspace_id: workspaceId, action_id: id, check, decision, approver,\n      note: String(row.observacao ?? '').trim().slice(0, 500) });\n  });\n  return { decisions, problems };\n}\n\n// Pedido ao cliente CORE: o id da ação e o token da reivindicação; método, caminho e body vêm do banco.\nfunction executionRequest(action) {\n  return { workspace_id: action.workspace_id, action_id: Number(action.action_id), claim_token: String(action.claim_token || ''), return_errors: true,\n    ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };\n}\n\n// Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.\nfunction resultSummary(r) {\n  const out = { status: r.status ?? null };\n  const data = isObj(r.data) ? r.data : {};\n  for (const key of ['success', 'messageId', 'id', 'chatId', 'contextId']) {\n    if (['string', 'number', 'boolean'].includes(typeof data[key])) out[key] = typeof data[key] === 'string' ? data[key].slice(0, 100) : data[key];\n  }\n  return out;\n}\n\n// Desfecho de uma ação a partir do resultado do cliente CORE (ou de um item de erro do subworkflow).\nfunction executionOutcome(action, r) {\n  const id = Number(action.action_id);\n  if (!isObj(r) || typeof r.ok !== 'boolean') {\n    const msg = isObj(r) && r.error ? String(r.error.message || r.error) : 'sem resultado do cliente';\n    return { action_id: id, outcome: 'uncertain', result: null, error: actionMask(`subworkflow: ${msg}`).slice(0, 300) };\n  }\n  if (r.ok) return { action_id: id, outcome: 'executed', result: resultSummary(r), error: null };\n  const err = actionMask(`${r.error_code}: ${r.error || ''}`).slice(0, 300);\n  // 429: o serviço recusou por limite, a ação não foi feita.\n  if (PRE_HTTP_ERRORS.includes(r.error_code) || REJECTED_ERRORS.includes(r.error_code) || r.status === 429) {\n    return { action_id: id, outcome: 'failed', result: { status: r.status ?? null }, error: err };\n  }\n  return { action_id: id, outcome: 'uncertain', result: { status: r.status ?? null }, error: err };\n}\n\n// Falhas e incertezas → eventos no formato do GPTM | CORE | ERROS | TRATAMENTO.\nfunction actionFailureEvents(problems) {\n  let list = problems;\n  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }\n  return (Array.isArray(list) ? list : []).map((p) => ({\n    workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },\n    execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',\n      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },\n  }));\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,\n    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };\n}\n\n// --- n8n ---\n// Limites num lugar só (src/actions.js: ACTION_LIMITS). only_workspace: só nos testes (Entrada de teste).\nconst inp = $input.first().json;\nconst only = typeof inp.only_workspace === 'string' && /^[A-Za-z0-9]{1,64}$/.test(inp.only_workspace) ? inp.only_workspace : '';\nreturn [{ json: Object.assign({}, ACTION_LIMITS, { only_workspace: only }) }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000004",
+      "name": "Encerrar presos e vencidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Antes de reivindicar ($1: só este workspace, ou vazio/NULL para todos; usado pelos testes):\n-- (1) 'sending' com a trava vencida (o cliente começou o envio e a execução parou) vira 'uncertain': o efeito pode\n--     ter acontecido, então nunca é repetida sozinha (escrita não idempotente); uma pessoa confere.\n-- (2) 'executing' com a trava vencida nunca chegou a enviar (o cliente não marcou 'sending'): volta para 'approved'\n--     até 3 tentativas; depois, 'failed'.\n-- (3) Pendente ou aprovada fora do prazo vira 'expired' (alerta velho não é enviado).\nWITH stuck AS (\n    UPDATE external_actions\n       SET status = 'uncertain', locked_until = NULL, claim_token = NULL, updated_at = now(),\n           error = 'lock_expired: envio interrompido; conferir no serviço antes de repetir'\n     WHERE status = 'sending' AND locked_until < now() AND (NULLIF($1::text, '') IS NULL OR workspace_id = $1::text)\n    RETURNING id, workspace_id, action_type, status, error\n), unsent AS (\n    UPDATE external_actions\n       SET status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'approved' END, locked_until = NULL, claim_token = NULL, updated_at = now(),\n           error = CASE WHEN attempts >= 3 THEN 'max_attempts: execução interrompida antes do envio' ELSE error END\n     WHERE status = 'executing' AND locked_until < now() AND (NULLIF($1::text, '') IS NULL OR workspace_id = $1::text)\n    RETURNING id, workspace_id, action_type, status, error\n), old AS (\n    UPDATE external_actions\n       SET status = 'expired', updated_at = now()\n     WHERE status IN ('pending_approval', 'approved') AND expires_at <= now() AND (NULLIF($1::text, '') IS NULL OR workspace_id = $1::text)\n    RETURNING id\n)\nSELECT (SELECT count(*) FROM stuck) AS uncertain, (SELECT count(*) FROM unsent WHERE status = 'approved') AS requeued,\n       (SELECT count(*) FROM old) AS expired,\n       COALESCE((SELECT jsonb_agg(jsonb_build_object('action_id', id, 'workspace_id', workspace_id, 'action_type', action_type,\n                                                     'outcome', status, 'error', error) ORDER BY id)\n                   FROM (SELECT * FROM stuck UNION ALL SELECT * FROM unsent WHERE status = 'failed') p), '[]'::jsonb) AS problems;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000005",
+      "name": "Houve presos",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ (typeof $json.problems === 'string' ? JSON.parse($json.problems) : $json.problems || []).length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000006",
+      "name": "Eventos de presos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        140
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Ações externas: alertas internos, escritas aprovadas e execução (D-009, D-047, D-056).\n// Funções puras: testadas em tests/workflows/actions.test.mjs e embutidas nos Code nodes de\n// GPTM | CORE | SAIDA | ALERTA e GPTM | CORE | ACAO | EXECUTOR pelo workflows/tools/build.py\n// (src/mask.js vem antes).\n//\n// Regras:\n// - O pedido ao serviço (método, caminho, body) é montado aqui, gravado em external_actions e\n//   executado exatamente como gravado; o cliente CORE lê o pedido do banco pelo id da ação.\n// - Escrita externa não é idempotente: nunca há nova tentativa automática. Resultado incerto\n//   (timeout, 5xx, execução interrompida) vira 'uncertain' e uma pessoa confere.\n\nconst actionMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst ACTION_LIMITS = { batch: 5, timeout_ms: 30000 };\nconst ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';\nconst ALERT_EXPIRES_MINUTES = 120;\nconst MAX_ALERT_CHARS = 3000;\nconst MAX_MESSAGE_CHARS = 4000;\nconst SOURCE = /^[a-z0-9_:.-]{1,60}$/;\nconst DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;\nconst CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;\nconst CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;\n// Erros do cliente CORE que acontecem antes de qualquer HTTP: a ação certamente não foi feita.\nconst PRE_HTTP_ERRORS = ['invalid_input', 'write_not_allowed', 'tenant_not_found', 'tenant_inactive', 'credential_unknown', 'action_not_ready'];\n// Respostas do serviço que recusam o pedido: não foi feito.\nconst REJECTED_ERRORS = ['http_error', 'api_reported_failure', 'api_error'];\n\nfunction isObj(v) {\n  return v !== null && typeof v === 'object' && !Array.isArray(v);\n}\n\nfunction parseConfig(config) {\n  if (typeof config === 'string') { try { return JSON.parse(config); } catch (e) { return null; } }\n  return isObj(config) ? config : null;\n}\n\n// Telefone só com dígitos (DDI + número), 10 a 15 dígitos; senão null.\nfunction normalizePhone(value) {\n  if (typeof value !== 'string' && typeof value !== 'number') return null;\n  const digits = String(value).replace(/[\\s()+.-]/g, '');\n  return /^[0-9]{10,15}$/.test(digits) ? digits : null;\n}\n\n// Destinatários de alerta vigentes: em modo sombra, só alerts.shadow_recipients (o usuário); fora dele, alerts.recipients.\nfunction alertRecipients(config) {\n  const alerts = isObj(config.alerts) ? config.alerts : {};\n  const list = config.shadow_mode === false ? alerts.recipients : alerts.shadow_recipients;\n  const phones = (Array.isArray(list) ? list : []).map((r) => normalizePhone(isObj(r) ? r.phone : r)).filter(Boolean);\n  return [...new Set(phones)];\n}\n\n// Pseudônimo curto do telefone (FNV-1a 32 bits) para a chave de idempotência: a chave aparece em\n// planilhas e consultas; o telefone fica só no payload.\nfunction phoneTag(phone) {\n  let h = 0x811c9dc5;\n  for (const ch of String(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, '0');\n}\n\nfunction refuse(code, message) {\n  return { ok: false, error_code: code, error: message, actions: [] };\n}\n\n// input: {workspace_id, source, dedup_key, text}. Um pedido de alerta vira uma ação por destinatário,\n// com chave alert:<source>:<dedup_key>:<telefone> (o mesmo alerta nunca é mandado duas vezes à mesma pessoa).\nfunction alertActions(input, config) {\n  const cfg = parseConfig(config);\n  if (!isObj(input)) return refuse('invalid_input', 'pedido de alerta ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido (a-z, 0-9, _:.-, até 60)');\n  if (typeof input.dedup_key !== 'string' || !DEDUP_KEY.test(input.dedup_key)) return refuse('invalid_input', 'dedup_key inválida (A-Z, 0-9, :._-, até 100)');\n  if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > MAX_ALERT_CHARS) {\n    return refuse('invalid_input', `texto vazio ou acima de ${MAX_ALERT_CHARS} caracteres`);\n  }\n  if (!cfg) return refuse('config_missing', 'cliente sem configuração ativa');\n  const alerts = isObj(cfg.alerts) ? cfg.alerts : {};\n  if (alerts.provider !== 'gptmaker') return refuse('provider_not_supported', 'só o provedor gptmaker está implementado (WAHA: alternativa futura)');\n  if (typeof alerts.channel_id !== 'string' || !CHANNEL_ID.test(alerts.channel_id)) return refuse('config_invalid', 'alerts.channel_id ausente ou inválido');\n  const phones = alertRecipients(cfg);\n  if (!phones.length) return refuse('no_recipients', cfg.shadow_mode === false ? 'alerts.recipients vazio' : 'modo sombra sem alerts.shadow_recipients');\n  const message = (cfg.shadow_mode === false ? '' : ALERT_PREFIX_SHADOW) + input.text.trim();\n  const actions = phones.map((phone) => ({\n    workspace_id: input.workspace_id, action_type: 'alert', source: input.source,\n    idempotency_key: `alert:${input.source}:${input.dedup_key}:${phoneTag(phone)}`,\n    payload: { method: 'POST', path: `/v2/channel/${alerts.channel_id}/start-conversation`, body: { phone, message } },\n    summary: actionMask(input.text.trim()).slice(0, 200), requires_approval: false, expires_minutes: ALERT_EXPIRES_MINUTES,\n  }));\n  return { ok: true, shadow_mode: cfg.shadow_mode !== false, recipients: phones.length, actions };\n}\n\n// Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,\n// idempotency_key, chat_id, message, summary?, expires_minutes?}.\nfunction messageAction(input) {\n  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');\n  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');\n  if (typeof input.chat_id !== 'string' || !CHAT_ID.test(input.chat_id)) return refuse('invalid_input', 'chat_id inválido');\n  if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > MAX_MESSAGE_CHARS) {\n    return refuse('invalid_input', `mensagem vazia ou acima de ${MAX_MESSAGE_CHARS} caracteres`);\n  }\n  const expires = Number.isInteger(input.expires_minutes) ? input.expires_minutes : 4320;\n  return { ok: true, actions: [{\n    workspace_id: input.workspace_id, action_type: 'send_message', source: input.source,\n    idempotency_key: `msg:${input.idempotency_key}`,\n    payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },\n    summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),\n    requires_approval: true, expires_minutes: expires,\n  }] };\n}\n\n// Linhas da fila de aprovação (planilha) → decisões para action-decide.sql. Linha sem decisão é ignorada\n// em silêncio; linha com decisão mas inválida vai para problems (nunca vira aprovação).\nfunction parseDecisions(rows, workspaceId) {\n  const decisions = [];\n  const problems = [];\n  const seen = new Set();\n  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase();\n  (Array.isArray(rows) ? rows : []).forEach((row, i) => {\n    if (!isObj(row)) return;\n    const raw = norm(row.decisao);\n    if (!raw) return;\n    const where = `linha ${i + 1}`;\n    const decision = { APROVAR: 'approve', APROVADO: 'approve', REJEITAR: 'reject', REJEITADO: 'reject' }[raw];\n    const id = Number(row.action_id);\n    const check = String(row.codigo ?? '').trim().toLowerCase();\n    const approver = String(row.responsavel ?? '').trim();\n    if (!decision) return problems.push({ where, error: 'decisão desconhecida (use APROVAR ou REJEITAR)' });\n    if (!Number.isSafeInteger(id) || id <= 0) return problems.push({ where, error: 'action_id inválido' });\n    if (!/^[a-f0-9]{8}$/.test(check)) return problems.push({ where, error: 'código de conferência inválido' });\n    if (!approver || approver.length > 100) return problems.push({ where, error: 'responsável obrigatório' });\n    if (/^policy:/i.test(approver)) return problems.push({ where, error: 'responsável inválido' });\n    if (seen.has(id)) return problems.push({ where, error: 'ação repetida na planilha' });\n    seen.add(id);\n    decisions.push({ workspace_id: workspaceId, action_id: id, check, decision, approver,\n      note: String(row.observacao ?? '').trim().slice(0, 500) });\n  });\n  return { decisions, problems };\n}\n\n// Pedido ao cliente CORE: o id da ação e o token da reivindicação; método, caminho e body vêm do banco.\nfunction executionRequest(action) {\n  return { workspace_id: action.workspace_id, action_id: Number(action.action_id), claim_token: String(action.claim_token || ''), return_errors: true,\n    ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };\n}\n\n// Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.\nfunction resultSummary(r) {\n  const out = { status: r.status ?? null };\n  const data = isObj(r.data) ? r.data : {};\n  for (const key of ['success', 'messageId', 'id', 'chatId', 'contextId']) {\n    if (['string', 'number', 'boolean'].includes(typeof data[key])) out[key] = typeof data[key] === 'string' ? data[key].slice(0, 100) : data[key];\n  }\n  return out;\n}\n\n// Desfecho de uma ação a partir do resultado do cliente CORE (ou de um item de erro do subworkflow).\nfunction executionOutcome(action, r) {\n  const id = Number(action.action_id);\n  if (!isObj(r) || typeof r.ok !== 'boolean') {\n    const msg = isObj(r) && r.error ? String(r.error.message || r.error) : 'sem resultado do cliente';\n    return { action_id: id, outcome: 'uncertain', result: null, error: actionMask(`subworkflow: ${msg}`).slice(0, 300) };\n  }\n  if (r.ok) return { action_id: id, outcome: 'executed', result: resultSummary(r), error: null };\n  const err = actionMask(`${r.error_code}: ${r.error || ''}`).slice(0, 300);\n  // 429: o serviço recusou por limite, a ação não foi feita.\n  if (PRE_HTTP_ERRORS.includes(r.error_code) || REJECTED_ERRORS.includes(r.error_code) || r.status === 429) {\n    return { action_id: id, outcome: 'failed', result: { status: r.status ?? null }, error: err };\n  }\n  return { action_id: id, outcome: 'uncertain', result: { status: r.status ?? null }, error: err };\n}\n\n// Falhas e incertezas → eventos no formato do GPTM | CORE | ERROS | TRATAMENTO.\nfunction actionFailureEvents(problems) {\n  let list = problems;\n  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }\n  return (Array.isArray(list) ? list : []).map((p) => ({\n    workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },\n    execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',\n      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },\n  }));\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,\n    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };\n}\n\n// --- n8n ---\nreturn actionFailureEvents($input.first().json.problems).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000007",
+      "name": "Registrar presos",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        140
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000008",
+      "name": "Reivindicar acoes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Reivindica até $1 ações aprovadas e no prazo, de clientes ativos ($2: só este workspace, ou vazio/NULL para todos;\n-- usado pelos testes). SKIP LOCKED: execuções sobrepostas nunca pegam a mesma ação. Cada reivindicação ganha um\n-- claim_token novo, que o cliente CORE exige ao marcar 'sending' antes do HTTP.\nWITH c AS (\n    SELECT a.id\n    FROM external_actions a\n    JOIN tenants t ON t.workspace_id = a.workspace_id AND t.status = 'active'\n    WHERE a.status = 'approved' AND a.expires_at > now() AND (NULLIF($2::text, '') IS NULL OR a.workspace_id = $2::text)\n    ORDER BY a.created_at, a.id\n    LIMIT $1\n    FOR UPDATE OF a SKIP LOCKED\n)\nUPDATE external_actions a\n   SET status = 'executing', attempts = a.attempts + 1, locked_until = now() + interval '10 minutes', updated_at = now(),\n       claim_token = gen_random_uuid()::text\n  FROM c\n WHERE a.id = c.id\nRETURNING a.id AS action_id, a.workspace_id, a.action_type, a.source, a.claim_token;\n",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.batch, $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000009",
+      "name": "Acoes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $input.all().map((i) => i.json).filter((r) => r.action_id !== undefined && r.action_id !== null);\nreturn a.length ? a.map((json) => ({ json })) : [{ json: { _empty: true } }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000010",
+      "name": "Ha acoes",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._empty === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000011",
+      "name": "Uma por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000012",
+      "name": "Pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Ações externas: alertas internos, escritas aprovadas e execução (D-009, D-047, D-056).\n// Funções puras: testadas em tests/workflows/actions.test.mjs e embutidas nos Code nodes de\n// GPTM | CORE | SAIDA | ALERTA e GPTM | CORE | ACAO | EXECUTOR pelo workflows/tools/build.py\n// (src/mask.js vem antes).\n//\n// Regras:\n// - O pedido ao serviço (método, caminho, body) é montado aqui, gravado em external_actions e\n//   executado exatamente como gravado; o cliente CORE lê o pedido do banco pelo id da ação.\n// - Escrita externa não é idempotente: nunca há nova tentativa automática. Resultado incerto\n//   (timeout, 5xx, execução interrompida) vira 'uncertain' e uma pessoa confere.\n\nconst actionMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst ACTION_LIMITS = { batch: 5, timeout_ms: 30000 };\nconst ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';\nconst ALERT_EXPIRES_MINUTES = 120;\nconst MAX_ALERT_CHARS = 3000;\nconst MAX_MESSAGE_CHARS = 4000;\nconst SOURCE = /^[a-z0-9_:.-]{1,60}$/;\nconst DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;\nconst CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;\nconst CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;\n// Erros do cliente CORE que acontecem antes de qualquer HTTP: a ação certamente não foi feita.\nconst PRE_HTTP_ERRORS = ['invalid_input', 'write_not_allowed', 'tenant_not_found', 'tenant_inactive', 'credential_unknown', 'action_not_ready'];\n// Respostas do serviço que recusam o pedido: não foi feito.\nconst REJECTED_ERRORS = ['http_error', 'api_reported_failure', 'api_error'];\n\nfunction isObj(v) {\n  return v !== null && typeof v === 'object' && !Array.isArray(v);\n}\n\nfunction parseConfig(config) {\n  if (typeof config === 'string') { try { return JSON.parse(config); } catch (e) { return null; } }\n  return isObj(config) ? config : null;\n}\n\n// Telefone só com dígitos (DDI + número), 10 a 15 dígitos; senão null.\nfunction normalizePhone(value) {\n  if (typeof value !== 'string' && typeof value !== 'number') return null;\n  const digits = String(value).replace(/[\\s()+.-]/g, '');\n  return /^[0-9]{10,15}$/.test(digits) ? digits : null;\n}\n\n// Destinatários de alerta vigentes: em modo sombra, só alerts.shadow_recipients (o usuário); fora dele, alerts.recipients.\nfunction alertRecipients(config) {\n  const alerts = isObj(config.alerts) ? config.alerts : {};\n  const list = config.shadow_mode === false ? alerts.recipients : alerts.shadow_recipients;\n  const phones = (Array.isArray(list) ? list : []).map((r) => normalizePhone(isObj(r) ? r.phone : r)).filter(Boolean);\n  return [...new Set(phones)];\n}\n\n// Pseudônimo curto do telefone (FNV-1a 32 bits) para a chave de idempotência: a chave aparece em\n// planilhas e consultas; o telefone fica só no payload.\nfunction phoneTag(phone) {\n  let h = 0x811c9dc5;\n  for (const ch of String(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, '0');\n}\n\nfunction refuse(code, message) {\n  return { ok: false, error_code: code, error: message, actions: [] };\n}\n\n// input: {workspace_id, source, dedup_key, text}. Um pedido de alerta vira uma ação por destinatário,\n// com chave alert:<source>:<dedup_key>:<telefone> (o mesmo alerta nunca é mandado duas vezes à mesma pessoa).\nfunction alertActions(input, config) {\n  const cfg = parseConfig(config);\n  if (!isObj(input)) return refuse('invalid_input', 'pedido de alerta ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido (a-z, 0-9, _:.-, até 60)');\n  if (typeof input.dedup_key !== 'string' || !DEDUP_KEY.test(input.dedup_key)) return refuse('invalid_input', 'dedup_key inválida (A-Z, 0-9, :._-, até 100)');\n  if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > MAX_ALERT_CHARS) {\n    return refuse('invalid_input', `texto vazio ou acima de ${MAX_ALERT_CHARS} caracteres`);\n  }\n  if (!cfg) return refuse('config_missing', 'cliente sem configuração ativa');\n  const alerts = isObj(cfg.alerts) ? cfg.alerts : {};\n  if (alerts.provider !== 'gptmaker') return refuse('provider_not_supported', 'só o provedor gptmaker está implementado (WAHA: alternativa futura)');\n  if (typeof alerts.channel_id !== 'string' || !CHANNEL_ID.test(alerts.channel_id)) return refuse('config_invalid', 'alerts.channel_id ausente ou inválido');\n  const phones = alertRecipients(cfg);\n  if (!phones.length) return refuse('no_recipients', cfg.shadow_mode === false ? 'alerts.recipients vazio' : 'modo sombra sem alerts.shadow_recipients');\n  const message = (cfg.shadow_mode === false ? '' : ALERT_PREFIX_SHADOW) + input.text.trim();\n  const actions = phones.map((phone) => ({\n    workspace_id: input.workspace_id, action_type: 'alert', source: input.source,\n    idempotency_key: `alert:${input.source}:${input.dedup_key}:${phoneTag(phone)}`,\n    payload: { method: 'POST', path: `/v2/channel/${alerts.channel_id}/start-conversation`, body: { phone, message } },\n    summary: actionMask(input.text.trim()).slice(0, 200), requires_approval: false, expires_minutes: ALERT_EXPIRES_MINUTES,\n  }));\n  return { ok: true, shadow_mode: cfg.shadow_mode !== false, recipients: phones.length, actions };\n}\n\n// Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,\n// idempotency_key, chat_id, message, summary?, expires_minutes?}.\nfunction messageAction(input) {\n  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');\n  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');\n  if (typeof input.chat_id !== 'string' || !CHAT_ID.test(input.chat_id)) return refuse('invalid_input', 'chat_id inválido');\n  if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > MAX_MESSAGE_CHARS) {\n    return refuse('invalid_input', `mensagem vazia ou acima de ${MAX_MESSAGE_CHARS} caracteres`);\n  }\n  const expires = Number.isInteger(input.expires_minutes) ? input.expires_minutes : 4320;\n  return { ok: true, actions: [{\n    workspace_id: input.workspace_id, action_type: 'send_message', source: input.source,\n    idempotency_key: `msg:${input.idempotency_key}`,\n    payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },\n    summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),\n    requires_approval: true, expires_minutes: expires,\n  }] };\n}\n\n// Linhas da fila de aprovação (planilha) → decisões para action-decide.sql. Linha sem decisão é ignorada\n// em silêncio; linha com decisão mas inválida vai para problems (nunca vira aprovação).\nfunction parseDecisions(rows, workspaceId) {\n  const decisions = [];\n  const problems = [];\n  const seen = new Set();\n  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase();\n  (Array.isArray(rows) ? rows : []).forEach((row, i) => {\n    if (!isObj(row)) return;\n    const raw = norm(row.decisao);\n    if (!raw) return;\n    const where = `linha ${i + 1}`;\n    const decision = { APROVAR: 'approve', APROVADO: 'approve', REJEITAR: 'reject', REJEITADO: 'reject' }[raw];\n    const id = Number(row.action_id);\n    const check = String(row.codigo ?? '').trim().toLowerCase();\n    const approver = String(row.responsavel ?? '').trim();\n    if (!decision) return problems.push({ where, error: 'decisão desconhecida (use APROVAR ou REJEITAR)' });\n    if (!Number.isSafeInteger(id) || id <= 0) return problems.push({ where, error: 'action_id inválido' });\n    if (!/^[a-f0-9]{8}$/.test(check)) return problems.push({ where, error: 'código de conferência inválido' });\n    if (!approver || approver.length > 100) return problems.push({ where, error: 'responsável obrigatório' });\n    if (/^policy:/i.test(approver)) return problems.push({ where, error: 'responsável inválido' });\n    if (seen.has(id)) return problems.push({ where, error: 'ação repetida na planilha' });\n    seen.add(id);\n    decisions.push({ workspace_id: workspaceId, action_id: id, check, decision, approver,\n      note: String(row.observacao ?? '').trim().slice(0, 500) });\n  });\n  return { decisions, problems };\n}\n\n// Pedido ao cliente CORE: o id da ação e o token da reivindicação; método, caminho e body vêm do banco.\nfunction executionRequest(action) {\n  return { workspace_id: action.workspace_id, action_id: Number(action.action_id), claim_token: String(action.claim_token || ''), return_errors: true,\n    ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };\n}\n\n// Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.\nfunction resultSummary(r) {\n  const out = { status: r.status ?? null };\n  const data = isObj(r.data) ? r.data : {};\n  for (const key of ['success', 'messageId', 'id', 'chatId', 'contextId']) {\n    if (['string', 'number', 'boolean'].includes(typeof data[key])) out[key] = typeof data[key] === 'string' ? data[key].slice(0, 100) : data[key];\n  }\n  return out;\n}\n\n// Desfecho de uma ação a partir do resultado do cliente CORE (ou de um item de erro do subworkflow).\nfunction executionOutcome(action, r) {\n  const id = Number(action.action_id);\n  if (!isObj(r) || typeof r.ok !== 'boolean') {\n    const msg = isObj(r) && r.error ? String(r.error.message || r.error) : 'sem resultado do cliente';\n    return { action_id: id, outcome: 'uncertain', result: null, error: actionMask(`subworkflow: ${msg}`).slice(0, 300) };\n  }\n  if (r.ok) return { action_id: id, outcome: 'executed', result: resultSummary(r), error: null };\n  const err = actionMask(`${r.error_code}: ${r.error || ''}`).slice(0, 300);\n  // 429: o serviço recusou por limite, a ação não foi feita.\n  if (PRE_HTTP_ERRORS.includes(r.error_code) || REJECTED_ERRORS.includes(r.error_code) || r.status === 429) {\n    return { action_id: id, outcome: 'failed', result: { status: r.status ?? null }, error: err };\n  }\n  return { action_id: id, outcome: 'uncertain', result: { status: r.status ?? null }, error: err };\n}\n\n// Falhas e incertezas → eventos no formato do GPTM | CORE | ERROS | TRATAMENTO.\nfunction actionFailureEvents(problems) {\n  let list = problems;\n  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }\n  return (Array.isArray(list) ? list : []).map((p) => ({\n    workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },\n    execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',\n      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },\n  }));\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,\n    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };\n}\n\n// --- n8n ---\nreturn [{ json: executionRequest($input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000013",
+      "name": "Executar acao",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000014",
+      "name": "Desfecho",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Ações externas: alertas internos, escritas aprovadas e execução (D-009, D-047, D-056).\n// Funções puras: testadas em tests/workflows/actions.test.mjs e embutidas nos Code nodes de\n// GPTM | CORE | SAIDA | ALERTA e GPTM | CORE | ACAO | EXECUTOR pelo workflows/tools/build.py\n// (src/mask.js vem antes).\n//\n// Regras:\n// - O pedido ao serviço (método, caminho, body) é montado aqui, gravado em external_actions e\n//   executado exatamente como gravado; o cliente CORE lê o pedido do banco pelo id da ação.\n// - Escrita externa não é idempotente: nunca há nova tentativa automática. Resultado incerto\n//   (timeout, 5xx, execução interrompida) vira 'uncertain' e uma pessoa confere.\n\nconst actionMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst ACTION_LIMITS = { batch: 5, timeout_ms: 30000 };\nconst ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';\nconst ALERT_EXPIRES_MINUTES = 120;\nconst MAX_ALERT_CHARS = 3000;\nconst MAX_MESSAGE_CHARS = 4000;\nconst SOURCE = /^[a-z0-9_:.-]{1,60}$/;\nconst DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;\nconst CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;\nconst CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;\n// Erros do cliente CORE que acontecem antes de qualquer HTTP: a ação certamente não foi feita.\nconst PRE_HTTP_ERRORS = ['invalid_input', 'write_not_allowed', 'tenant_not_found', 'tenant_inactive', 'credential_unknown', 'action_not_ready'];\n// Respostas do serviço que recusam o pedido: não foi feito.\nconst REJECTED_ERRORS = ['http_error', 'api_reported_failure', 'api_error'];\n\nfunction isObj(v) {\n  return v !== null && typeof v === 'object' && !Array.isArray(v);\n}\n\nfunction parseConfig(config) {\n  if (typeof config === 'string') { try { return JSON.parse(config); } catch (e) { return null; } }\n  return isObj(config) ? config : null;\n}\n\n// Telefone só com dígitos (DDI + número), 10 a 15 dígitos; senão null.\nfunction normalizePhone(value) {\n  if (typeof value !== 'string' && typeof value !== 'number') return null;\n  const digits = String(value).replace(/[\\s()+.-]/g, '');\n  return /^[0-9]{10,15}$/.test(digits) ? digits : null;\n}\n\n// Destinatários de alerta vigentes: em modo sombra, só alerts.shadow_recipients (o usuário); fora dele, alerts.recipients.\nfunction alertRecipients(config) {\n  const alerts = isObj(config.alerts) ? config.alerts : {};\n  const list = config.shadow_mode === false ? alerts.recipients : alerts.shadow_recipients;\n  const phones = (Array.isArray(list) ? list : []).map((r) => normalizePhone(isObj(r) ? r.phone : r)).filter(Boolean);\n  return [...new Set(phones)];\n}\n\n// Pseudônimo curto do telefone (FNV-1a 32 bits) para a chave de idempotência: a chave aparece em\n// planilhas e consultas; o telefone fica só no payload.\nfunction phoneTag(phone) {\n  let h = 0x811c9dc5;\n  for (const ch of String(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, '0');\n}\n\nfunction refuse(code, message) {\n  return { ok: false, error_code: code, error: message, actions: [] };\n}\n\n// input: {workspace_id, source, dedup_key, text}. Um pedido de alerta vira uma ação por destinatário,\n// com chave alert:<source>:<dedup_key>:<telefone> (o mesmo alerta nunca é mandado duas vezes à mesma pessoa).\nfunction alertActions(input, config) {\n  const cfg = parseConfig(config);\n  if (!isObj(input)) return refuse('invalid_input', 'pedido de alerta ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido (a-z, 0-9, _:.-, até 60)');\n  if (typeof input.dedup_key !== 'string' || !DEDUP_KEY.test(input.dedup_key)) return refuse('invalid_input', 'dedup_key inválida (A-Z, 0-9, :._-, até 100)');\n  if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > MAX_ALERT_CHARS) {\n    return refuse('invalid_input', `texto vazio ou acima de ${MAX_ALERT_CHARS} caracteres`);\n  }\n  if (!cfg) return refuse('config_missing', 'cliente sem configuração ativa');\n  const alerts = isObj(cfg.alerts) ? cfg.alerts : {};\n  if (alerts.provider !== 'gptmaker') return refuse('provider_not_supported', 'só o provedor gptmaker está implementado (WAHA: alternativa futura)');\n  if (typeof alerts.channel_id !== 'string' || !CHANNEL_ID.test(alerts.channel_id)) return refuse('config_invalid', 'alerts.channel_id ausente ou inválido');\n  const phones = alertRecipients(cfg);\n  if (!phones.length) return refuse('no_recipients', cfg.shadow_mode === false ? 'alerts.recipients vazio' : 'modo sombra sem alerts.shadow_recipients');\n  const message = (cfg.shadow_mode === false ? '' : ALERT_PREFIX_SHADOW) + input.text.trim();\n  const actions = phones.map((phone) => ({\n    workspace_id: input.workspace_id, action_type: 'alert', source: input.source,\n    idempotency_key: `alert:${input.source}:${input.dedup_key}:${phoneTag(phone)}`,\n    payload: { method: 'POST', path: `/v2/channel/${alerts.channel_id}/start-conversation`, body: { phone, message } },\n    summary: actionMask(input.text.trim()).slice(0, 200), requires_approval: false, expires_minutes: ALERT_EXPIRES_MINUTES,\n  }));\n  return { ok: true, shadow_mode: cfg.shadow_mode !== false, recipients: phones.length, actions };\n}\n\n// Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,\n// idempotency_key, chat_id, message, summary?, expires_minutes?}.\nfunction messageAction(input) {\n  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');\n  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');\n  if (typeof input.chat_id !== 'string' || !CHAT_ID.test(input.chat_id)) return refuse('invalid_input', 'chat_id inválido');\n  if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > MAX_MESSAGE_CHARS) {\n    return refuse('invalid_input', `mensagem vazia ou acima de ${MAX_MESSAGE_CHARS} caracteres`);\n  }\n  const expires = Number.isInteger(input.expires_minutes) ? input.expires_minutes : 4320;\n  return { ok: true, actions: [{\n    workspace_id: input.workspace_id, action_type: 'send_message', source: input.source,\n    idempotency_key: `msg:${input.idempotency_key}`,\n    payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },\n    summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),\n    requires_approval: true, expires_minutes: expires,\n  }] };\n}\n\n// Linhas da fila de aprovação (planilha) → decisões para action-decide.sql. Linha sem decisão é ignorada\n// em silêncio; linha com decisão mas inválida vai para problems (nunca vira aprovação).\nfunction parseDecisions(rows, workspaceId) {\n  const decisions = [];\n  const problems = [];\n  const seen = new Set();\n  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase();\n  (Array.isArray(rows) ? rows : []).forEach((row, i) => {\n    if (!isObj(row)) return;\n    const raw = norm(row.decisao);\n    if (!raw) return;\n    const where = `linha ${i + 1}`;\n    const decision = { APROVAR: 'approve', APROVADO: 'approve', REJEITAR: 'reject', REJEITADO: 'reject' }[raw];\n    const id = Number(row.action_id);\n    const check = String(row.codigo ?? '').trim().toLowerCase();\n    const approver = String(row.responsavel ?? '').trim();\n    if (!decision) return problems.push({ where, error: 'decisão desconhecida (use APROVAR ou REJEITAR)' });\n    if (!Number.isSafeInteger(id) || id <= 0) return problems.push({ where, error: 'action_id inválido' });\n    if (!/^[a-f0-9]{8}$/.test(check)) return problems.push({ where, error: 'código de conferência inválido' });\n    if (!approver || approver.length > 100) return problems.push({ where, error: 'responsável obrigatório' });\n    if (/^policy:/i.test(approver)) return problems.push({ where, error: 'responsável inválido' });\n    if (seen.has(id)) return problems.push({ where, error: 'ação repetida na planilha' });\n    seen.add(id);\n    decisions.push({ workspace_id: workspaceId, action_id: id, check, decision, approver,\n      note: String(row.observacao ?? '').trim().slice(0, 500) });\n  });\n  return { decisions, problems };\n}\n\n// Pedido ao cliente CORE: o id da ação e o token da reivindicação; método, caminho e body vêm do banco.\nfunction executionRequest(action) {\n  return { workspace_id: action.workspace_id, action_id: Number(action.action_id), claim_token: String(action.claim_token || ''), return_errors: true,\n    ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };\n}\n\n// Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.\nfunction resultSummary(r) {\n  const out = { status: r.status ?? null };\n  const data = isObj(r.data) ? r.data : {};\n  for (const key of ['success', 'messageId', 'id', 'chatId', 'contextId']) {\n    if (['string', 'number', 'boolean'].includes(typeof data[key])) out[key] = typeof data[key] === 'string' ? data[key].slice(0, 100) : data[key];\n  }\n  return out;\n}\n\n// Desfecho de uma ação a partir do resultado do cliente CORE (ou de um item de erro do subworkflow).\nfunction executionOutcome(action, r) {\n  const id = Number(action.action_id);\n  if (!isObj(r) || typeof r.ok !== 'boolean') {\n    const msg = isObj(r) && r.error ? String(r.error.message || r.error) : 'sem resultado do cliente';\n    return { action_id: id, outcome: 'uncertain', result: null, error: actionMask(`subworkflow: ${msg}`).slice(0, 300) };\n  }\n  if (r.ok) return { action_id: id, outcome: 'executed', result: resultSummary(r), error: null };\n  const err = actionMask(`${r.error_code}: ${r.error || ''}`).slice(0, 300);\n  // 429: o serviço recusou por limite, a ação não foi feita.\n  if (PRE_HTTP_ERRORS.includes(r.error_code) || REJECTED_ERRORS.includes(r.error_code) || r.status === 429) {\n    return { action_id: id, outcome: 'failed', result: { status: r.status ?? null }, error: err };\n  }\n  return { action_id: id, outcome: 'uncertain', result: { status: r.status ?? null }, error: err };\n}\n\n// Falhas e incertezas → eventos no formato do GPTM | CORE | ERROS | TRATAMENTO.\nfunction actionFailureEvents(problems) {\n  let list = problems;\n  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }\n  return (Array.isArray(list) ? list : []).map((p) => ({\n    workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },\n    execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',\n      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },\n  }));\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,\n    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };\n}\n\n// --- n8n ---\nconst action = $('Uma por vez').first().json;\nreturn [{ json: { outcomes: JSON.stringify([executionOutcome(action, $input.first().json)]) } }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000015",
+      "name": "Gravar desfecho",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Fecha ações. $1: JSON [{action_id, outcome ('executed'|'failed'|'uncertain'), result, error}] de src/actions.js\n-- (executionOutcome). Fecha ação 'executing'/'sending' e também a que action-expire marcou 'uncertain' por trava\n-- vencida durante a chamada (o resultado que chegou depois vale mais que a dúvida). Qualquer outra situação não\n-- muda nada (gravar de novo é inofensivo) e o pedido volta em problems como 'not_recorded'.\nWITH o AS (\n    SELECT DISTINCT ON (action_id) action_id, outcome, result, error\n    FROM (SELECT (v->>'action_id')::bigint AS action_id, v->>'outcome' AS outcome, v->'result' AS result, left(v->>'error', 500) AS error\n          FROM jsonb_array_elements($1::jsonb) AS e(v)\n          WHERE v->>'outcome' IN ('executed', 'failed', 'uncertain')) x\n    ORDER BY action_id\n), upd AS (\n    UPDATE external_actions a\n       SET status = o.outcome, result = o.result, error = o.error, locked_until = NULL, claim_token = NULL, updated_at = now(),\n           executed_at = CASE WHEN o.outcome = 'executed' THEN now() END\n      FROM o\n     WHERE a.id = o.action_id\n       AND (a.status IN ('executing', 'sending') OR (a.status = 'uncertain' AND a.error LIKE 'lock_expired:%' AND o.outcome <> 'uncertain'))\n    RETURNING a.id, a.workspace_id, a.action_type, a.status, a.error\n), missed AS (\n    SELECT o.action_id, x.workspace_id, x.action_type, x.status FROM o\n    LEFT JOIN external_actions x ON x.id = o.action_id\n    WHERE NOT EXISTS (SELECT 1 FROM upd u WHERE u.id = o.action_id)\n)\nSELECT (SELECT count(*) FROM upd) AS closed,\n       (SELECT count(*) FROM upd WHERE status = 'executed') AS executed,\n       (SELECT count(*) FROM upd WHERE status = 'failed') AS failed,\n       (SELECT count(*) FROM upd WHERE status = 'uncertain') AS uncertain,\n       (SELECT count(*) FROM missed) AS not_recorded,\n       COALESCE((SELECT jsonb_agg(p ORDER BY p->>'action_id') FROM (\n            SELECT jsonb_build_object('action_id', id, 'workspace_id', workspace_id, 'action_type', action_type, 'outcome', status, 'error', error) AS p\n              FROM upd WHERE status IN ('failed', 'uncertain')\n            UNION ALL\n            SELECT jsonb_build_object('action_id', action_id, 'workspace_id', workspace_id, 'action_type', action_type, 'outcome', 'not_recorded',\n                                      'error', 'desfecho não gravado: ação em ' || COALESCE(status, 'inexistente'))\n              FROM missed) q), '[]'::jsonb) AS problems;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.outcomes ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000016",
+      "name": "Houve falha",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3080,
+        100
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ Number($json.failed) + Number($json.uncertain) + Number($json.not_recorded) > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000017",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mascaramento de dados pessoais em textos de erro e log (LGPD).\n// Embutido nos Code nodes antes dos demais arquivos de src/ pelo workflows/tools/build.py.\n\nfunction maskPersonalData(text) {\n  return String(text ?? '')\n    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g, '[email]')\n    .replace(/\\+?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 8 ? '[telefone]' : m));\n}\n\nif (typeof module !== 'undefined') module.exports = { maskPersonalData };\n\n// Ações externas: alertas internos, escritas aprovadas e execução (D-009, D-047, D-056).\n// Funções puras: testadas em tests/workflows/actions.test.mjs e embutidas nos Code nodes de\n// GPTM | CORE | SAIDA | ALERTA e GPTM | CORE | ACAO | EXECUTOR pelo workflows/tools/build.py\n// (src/mask.js vem antes).\n//\n// Regras:\n// - O pedido ao serviço (método, caminho, body) é montado aqui, gravado em external_actions e\n//   executado exatamente como gravado; o cliente CORE lê o pedido do banco pelo id da ação.\n// - Escrita externa não é idempotente: nunca há nova tentativa automática. Resultado incerto\n//   (timeout, 5xx, execução interrompida) vira 'uncertain' e uma pessoa confere.\n\nconst actionMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;\n\nconst ACTION_LIMITS = { batch: 5, timeout_ms: 30000 };\nconst ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';\nconst ALERT_EXPIRES_MINUTES = 120;\nconst MAX_ALERT_CHARS = 3000;\nconst MAX_MESSAGE_CHARS = 4000;\nconst SOURCE = /^[a-z0-9_:.-]{1,60}$/;\nconst DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;\nconst CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;\nconst CHAT_ID = /^[A-Za-z0-9_-]{1,128}$/;\n// Erros do cliente CORE que acontecem antes de qualquer HTTP: a ação certamente não foi feita.\nconst PRE_HTTP_ERRORS = ['invalid_input', 'write_not_allowed', 'tenant_not_found', 'tenant_inactive', 'credential_unknown', 'action_not_ready'];\n// Respostas do serviço que recusam o pedido: não foi feito.\nconst REJECTED_ERRORS = ['http_error', 'api_reported_failure', 'api_error'];\n\nfunction isObj(v) {\n  return v !== null && typeof v === 'object' && !Array.isArray(v);\n}\n\nfunction parseConfig(config) {\n  if (typeof config === 'string') { try { return JSON.parse(config); } catch (e) { return null; } }\n  return isObj(config) ? config : null;\n}\n\n// Telefone só com dígitos (DDI + número), 10 a 15 dígitos; senão null.\nfunction normalizePhone(value) {\n  if (typeof value !== 'string' && typeof value !== 'number') return null;\n  const digits = String(value).replace(/[\\s()+.-]/g, '');\n  return /^[0-9]{10,15}$/.test(digits) ? digits : null;\n}\n\n// Destinatários de alerta vigentes: em modo sombra, só alerts.shadow_recipients (o usuário); fora dele, alerts.recipients.\nfunction alertRecipients(config) {\n  const alerts = isObj(config.alerts) ? config.alerts : {};\n  const list = config.shadow_mode === false ? alerts.recipients : alerts.shadow_recipients;\n  const phones = (Array.isArray(list) ? list : []).map((r) => normalizePhone(isObj(r) ? r.phone : r)).filter(Boolean);\n  return [...new Set(phones)];\n}\n\n// Pseudônimo curto do telefone (FNV-1a 32 bits) para a chave de idempotência: a chave aparece em\n// planilhas e consultas; o telefone fica só no payload.\nfunction phoneTag(phone) {\n  let h = 0x811c9dc5;\n  for (const ch of String(phone)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }\n  return h.toString(16).padStart(8, '0');\n}\n\nfunction refuse(code, message) {\n  return { ok: false, error_code: code, error: message, actions: [] };\n}\n\n// input: {workspace_id, source, dedup_key, text}. Um pedido de alerta vira uma ação por destinatário,\n// com chave alert:<source>:<dedup_key>:<telefone> (o mesmo alerta nunca é mandado duas vezes à mesma pessoa).\nfunction alertActions(input, config) {\n  const cfg = parseConfig(config);\n  if (!isObj(input)) return refuse('invalid_input', 'pedido de alerta ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido (a-z, 0-9, _:.-, até 60)');\n  if (typeof input.dedup_key !== 'string' || !DEDUP_KEY.test(input.dedup_key)) return refuse('invalid_input', 'dedup_key inválida (A-Z, 0-9, :._-, até 100)');\n  if (typeof input.text !== 'string' || !input.text.trim() || input.text.length > MAX_ALERT_CHARS) {\n    return refuse('invalid_input', `texto vazio ou acima de ${MAX_ALERT_CHARS} caracteres`);\n  }\n  if (!cfg) return refuse('config_missing', 'cliente sem configuração ativa');\n  const alerts = isObj(cfg.alerts) ? cfg.alerts : {};\n  if (alerts.provider !== 'gptmaker') return refuse('provider_not_supported', 'só o provedor gptmaker está implementado (WAHA: alternativa futura)');\n  if (typeof alerts.channel_id !== 'string' || !CHANNEL_ID.test(alerts.channel_id)) return refuse('config_invalid', 'alerts.channel_id ausente ou inválido');\n  const phones = alertRecipients(cfg);\n  if (!phones.length) return refuse('no_recipients', cfg.shadow_mode === false ? 'alerts.recipients vazio' : 'modo sombra sem alerts.shadow_recipients');\n  const message = (cfg.shadow_mode === false ? '' : ALERT_PREFIX_SHADOW) + input.text.trim();\n  const actions = phones.map((phone) => ({\n    workspace_id: input.workspace_id, action_type: 'alert', source: input.source,\n    idempotency_key: `alert:${input.source}:${input.dedup_key}:${phoneTag(phone)}`,\n    payload: { method: 'POST', path: `/v2/channel/${alerts.channel_id}/start-conversation`, body: { phone, message } },\n    summary: actionMask(input.text.trim()).slice(0, 200), requires_approval: false, expires_minutes: ALERT_EXPIRES_MINUTES,\n  }));\n  return { ok: true, shadow_mode: cfg.shadow_mode !== false, recipients: phones.length, actions };\n}\n\n// Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,\n// idempotency_key, chat_id, message, summary?, expires_minutes?}.\nfunction messageAction(input) {\n  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');\n  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');\n  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');\n  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');\n  if (typeof input.chat_id !== 'string' || !CHAT_ID.test(input.chat_id)) return refuse('invalid_input', 'chat_id inválido');\n  if (typeof input.message !== 'string' || !input.message.trim() || input.message.length > MAX_MESSAGE_CHARS) {\n    return refuse('invalid_input', `mensagem vazia ou acima de ${MAX_MESSAGE_CHARS} caracteres`);\n  }\n  const expires = Number.isInteger(input.expires_minutes) ? input.expires_minutes : 4320;\n  return { ok: true, actions: [{\n    workspace_id: input.workspace_id, action_type: 'send_message', source: input.source,\n    idempotency_key: `msg:${input.idempotency_key}`,\n    payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },\n    summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),\n    requires_approval: true, expires_minutes: expires,\n  }] };\n}\n\n// Linhas da fila de aprovação (planilha) → decisões para action-decide.sql. Linha sem decisão é ignorada\n// em silêncio; linha com decisão mas inválida vai para problems (nunca vira aprovação).\nfunction parseDecisions(rows, workspaceId) {\n  const decisions = [];\n  const problems = [];\n  const seen = new Set();\n  const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase();\n  (Array.isArray(rows) ? rows : []).forEach((row, i) => {\n    if (!isObj(row)) return;\n    const raw = norm(row.decisao);\n    if (!raw) return;\n    const where = `linha ${i + 1}`;\n    const decision = { APROVAR: 'approve', APROVADO: 'approve', REJEITAR: 'reject', REJEITADO: 'reject' }[raw];\n    const id = Number(row.action_id);\n    const check = String(row.codigo ?? '').trim().toLowerCase();\n    const approver = String(row.responsavel ?? '').trim();\n    if (!decision) return problems.push({ where, error: 'decisão desconhecida (use APROVAR ou REJEITAR)' });\n    if (!Number.isSafeInteger(id) || id <= 0) return problems.push({ where, error: 'action_id inválido' });\n    if (!/^[a-f0-9]{8}$/.test(check)) return problems.push({ where, error: 'código de conferência inválido' });\n    if (!approver || approver.length > 100) return problems.push({ where, error: 'responsável obrigatório' });\n    if (/^policy:/i.test(approver)) return problems.push({ where, error: 'responsável inválido' });\n    if (seen.has(id)) return problems.push({ where, error: 'ação repetida na planilha' });\n    seen.add(id);\n    decisions.push({ workspace_id: workspaceId, action_id: id, check, decision, approver,\n      note: String(row.observacao ?? '').trim().slice(0, 500) });\n  });\n  return { decisions, problems };\n}\n\n// Pedido ao cliente CORE: o id da ação e o token da reivindicação; método, caminho e body vêm do banco.\nfunction executionRequest(action) {\n  return { workspace_id: action.workspace_id, action_id: Number(action.action_id), claim_token: String(action.claim_token || ''), return_errors: true,\n    ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };\n}\n\n// Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.\nfunction resultSummary(r) {\n  const out = { status: r.status ?? null };\n  const data = isObj(r.data) ? r.data : {};\n  for (const key of ['success', 'messageId', 'id', 'chatId', 'contextId']) {\n    if (['string', 'number', 'boolean'].includes(typeof data[key])) out[key] = typeof data[key] === 'string' ? data[key].slice(0, 100) : data[key];\n  }\n  return out;\n}\n\n// Desfecho de uma ação a partir do resultado do cliente CORE (ou de um item de erro do subworkflow).\nfunction executionOutcome(action, r) {\n  const id = Number(action.action_id);\n  if (!isObj(r) || typeof r.ok !== 'boolean') {\n    const msg = isObj(r) && r.error ? String(r.error.message || r.error) : 'sem resultado do cliente';\n    return { action_id: id, outcome: 'uncertain', result: null, error: actionMask(`subworkflow: ${msg}`).slice(0, 300) };\n  }\n  if (r.ok) return { action_id: id, outcome: 'executed', result: resultSummary(r), error: null };\n  const err = actionMask(`${r.error_code}: ${r.error || ''}`).slice(0, 300);\n  // 429: o serviço recusou por limite, a ação não foi feita.\n  if (PRE_HTTP_ERRORS.includes(r.error_code) || REJECTED_ERRORS.includes(r.error_code) || r.status === 429) {\n    return { action_id: id, outcome: 'failed', result: { status: r.status ?? null }, error: err };\n  }\n  return { action_id: id, outcome: 'uncertain', result: { status: r.status ?? null }, error: err };\n}\n\n// Falhas e incertezas → eventos no formato do GPTM | CORE | ERROS | TRATAMENTO.\nfunction actionFailureEvents(problems) {\n  let list = problems;\n  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }\n  return (Array.isArray(list) ? list : []).map((p) => ({\n    workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },\n    execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',\n      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },\n  }));\n}\n\nif (typeof module !== 'undefined') {\n  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,\n    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };\n}\n\n// --- n8n ---\nreturn actionFailureEvents($input.first().json.problems).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000018",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000019",
+      "name": "Fim da acao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const g = $('Gravar desfecho').first().json;\nreturn [{ json: { closed: Number(g.closed), executed: Number(g.executed), failed: Number(g.failed), uncertain: Number(g.uncertain),\n  not_recorded: Number(g.not_recorded) } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000020",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $('Encerrar presos e vencidos').first().json;\nconst out = { uncertain_stuck: Number(e.uncertain), requeued: Number(e.requeued), expired: Number(e.expired), claimed: 0,\n  executed: 0, failed: 0, uncertain: 0, not_recorded: 0 };\nif (!$('Acoes').first().json._empty) {\n  let ends = [];\n  try { ends = $('Uma por vez').all(0).map((i) => i.json).filter((x) => x.closed !== undefined); } catch (err) { ends = []; }\n  const sum = (k) => ends.reduce((a, x) => a + (Number(x[k]) || 0), 0);\n  Object.assign(out, { claimed: $('Acoes').all().length, executed: sum('executed'), failed: sum('failed'), uncertain: sum('uncertain'),\n    not_recorded: sum('not_recorded') });\n}\nreturn [{ json: out }];\n"
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Encerrar presos e vencidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encerrar presos e vencidos": {
+      "main": [
+        [
+          {
+            "node": "Houve presos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve presos": {
+      "main": [
+        [
+          {
+            "node": "Eventos de presos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reivindicar acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de presos": {
+      "main": [
+        [
+          {
+            "node": "Registrar presos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar presos": {
+      "main": [
+        [
+          {
+            "node": "Reivindicar acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reivindicar acoes": {
+      "main": [
+        [
+          {
+            "node": "Acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acoes": {
+      "main": [
+        [
+          {
+            "node": "Ha acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha acoes": {
+      "main": [
+        [
+          {
+            "node": "Uma por vez",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uma por vez": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido": {
+      "main": [
+        [
+          {
+            "node": "Executar acao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar acao": {
+      "main": [
+        [
+          {
+            "node": "Desfecho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Desfecho": {
+      "main": [
+        [
+          {
+            "node": "Gravar desfecho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar desfecho": {
+      "main": [
+        [
+          {
+            "node": "Houve falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falha": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim da acao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Fim da acao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fim da acao": {
+      "main": [
+        [
+          {
+            "node": "Uma por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "executionTimeout": 600
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -136,6 +136,11 @@ Webhooks (2.4): reprocessar eventos com falha depois de ajustar o contrato ou o 
 Rejeitados (`status = 'rejected'`) só voltam à fila depois de corrigir o motivo (ex.: agente cadastrado); a chave deles começa com `rejected:`, então um reenvio do GPT Maker entra como evento novo.
 Fila: `SELECT status, count(*) FROM inbound_events GROUP BY 1;`. Ao reiniciar depois de uma queda, o n8n recupera execuções interrompidas e pode disparar de novo o tratamento de erros de execuções antigas (visto em 2026-12-19): conferir `processing_failures` recentes antes de agir.
 
+Ações externas (2.6a): `SELECT status, action_type, count(*) FROM external_actions GROUP BY 1, 2;` no `gptm_intel`.
+- Ação `uncertain` (timeout, 5xx ou execução interrompida): **não repetir às cegas**. Conferir no GPT Maker se o efeito aconteceu (ex.: a mensagem está no chat/canal). Se aconteceu: `UPDATE external_actions SET status = 'executed', error = error || ' | conferido: feito', updated_at = now() WHERE id = <id> AND status = 'uncertain';`. Se não aconteceu e ainda faz sentido: `UPDATE external_actions SET status = 'approved', locked_until = NULL, updated_at = now() WHERE id = <id> AND status = 'uncertain' AND expires_at > now();` (o executor manda uma vez). Senão: `status = 'failed'`.
+- Ação `failed`: corrigir a causa (canal desconectado, destinatário, credencial) e pedir de novo com outra chave de idempotência; não reabrir a mesma linha.
+- Parar todos os envios de um cliente: `UPDATE tenants SET status = 'paused' WHERE workspace_id = '<ws>';` (o executor só reivindica clientes ativos).
+
 Conferir a última sincronização (os workflows de sincronização não guardam execuções bem-sucedidas): `SELECT resource, last_seen_at, last_run_at FROM sync_watermarks;` e `SELECT * FROM sync_locks;` no `gptm_intel`; falhas em `processing_failures`.
 
 ## Procedimentos pendentes
