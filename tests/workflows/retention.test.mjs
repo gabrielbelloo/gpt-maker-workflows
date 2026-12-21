@@ -28,6 +28,7 @@ test('rodadas: soma, continua enquanto o lote enche, para no limite', () => {
   assert.equal(R.shouldContinue(acc, p), true);
   acc = R.accumulate(acc, { messages: '20', more: false, inbound_events_open: '1' });
   assert.deepEqual([acc.rounds, acc.purged.messages, acc.purged.processing_failures, acc.more], [2, 10020, 3, false]);
+  assert.equal(R.accumulate(acc, { contacts: '4', more: false }).purged.contacts, 4, 'contatos anonimizados contam');
   assert.equal(R.shouldContinue(acc, p), false);
   assert.equal(R.shouldContinue({ ...acc, more: true, rounds: 10 }, p), false, 'no máximo 10 rodadas por execução');
 });

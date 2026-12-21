@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-21 — Retenção: anonimização de contatos (decisão do usuário)
+- Migração `0007_retention_contacts`: índices de varredura de contatos e de eventos de atendimento.
+- `GPTM | CORE | MANUTENCAO | RETENCAO` anonimiza nome, telefone e e-mail de contatos sem atividade há 12 meses e apaga o `contextId` de eventos de atendimento antigos; linhas e IDs ficam. `chats.context_id` fica (parte do `chat_id` em chats de API; limitação na D-061, apontada pela revisão).
+- Testes: 6/6 de banco, 6/6 no n8n, 5/5 unitários; prévia real só leitura: nada vencido.
+
 ## 2026-12-21 — Fase 2, incremento 2.7
 - Migração `0006_retention`: `purged_at`, índices de varredura por data, trigger que impede regravar texto expurgado de mensagem, `maintenance_runs` (contagens).
 - `GPTM | CORE | MANUTENCAO | RETENCAO` (de hora em hora, não ativado): apaga o conteúdo com mais de 12 meses e mantém as linhas; falhas antigas apagadas; nunca menos de 12 meses; itens abertos além do prazo geram aviso diário.

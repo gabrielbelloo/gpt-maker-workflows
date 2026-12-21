@@ -9,7 +9,7 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 - Datas `timestamptz` em UTC (a API devolve epoch em ms; conversão na normalização).
 - Chaves únicas garantem idempotência; gravações usam `INSERT … ON CONFLICT`.
 - Nomes em inglês, `snake_case`, tabelas no plural.
-- Retenção (D-059, migração `0006`): após 12 meses o conteúdo é apagado e a linha fica (`purged_at` marca o expurgo em `messages`, `inbound_events`, `analyst_runs`, `external_actions`): `messages.text/media/referral`, `interactions.observation`, `inbound_events.payload/headers` (só encerrados), `interaction_events.details.summary/observation`, `analyst_runs.output`, `external_actions` corpo/resumo/observação/resposta (só encerradas); `processing_failures` apagada. Trigger `messages_keep_purged` impede regravar o texto. Contatos: decisão pendente (D-060).
+- Retenção (D-059, migração `0006`): após 12 meses o conteúdo é apagado e a linha fica (`purged_at` marca o expurgo em `messages`, `inbound_events`, `analyst_runs`, `external_actions`): `messages.text/media/referral`, `interactions.observation`, `inbound_events.payload/headers` (só encerrados), `interaction_events.details.summary/observation`, `analyst_runs.output`, `external_actions` corpo/resumo/observação/resposta (só encerradas); `processing_failures` apagada. Trigger `messages_keep_purged` impede regravar o texto. Contatos sem atividade há 12 meses: `contacts.name/phone_e164/email` anonimizados; `interaction_events.context_id` com mais de 12 meses apagado (D-061, migração `0007`). `chats.context_id` fica (faz parte do `chat_id` em chats de API; limitação da D-061).
 
 ## Tabelas
 

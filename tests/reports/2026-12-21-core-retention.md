@@ -27,7 +27,16 @@ Prévia (`dry_run`) conta e não apaga; expurgo do cliente de teste com lote 1 e
 ## Revisão (`workflow-reviewer`)
 Aplicado: observação de atendimento sem `start_at` não era expurgada; `decision_note` e `result` das ações; índices que não serviam à varredura global (agora parciais pela mesma expressão de data); laço de rodadas inexistente (comentário divergente); prévia rodando sempre; `try/catch` que engolia erro; auditoria das contagens (`maintenance_runs`); aviso de itens abertos além do prazo.
 Registrado (D-060): regravação de observação/detalhes por até 1 h; evento expurgado não reprocessável; `phoneTag` reversível; autovacuum; planilhas do 2.6b fora do alcance.
-**Pendente de decisão do usuário**: anonimizar `contacts` e `chats.context_id` sem atividade há 12 meses.
+Decisão do usuário ("Sim, anonimizar"): contatos sem atividade há 12 meses anonimizados (D-061), testes abaixo.
+
+## Anonimização de contatos (D-061, migração 0007)
+| Suíte | Tipo | Resultado |
+|---|---|---|
+| `tests/db/test_retention.py` | Integração local | 6/6: contato antigo e contato sem datas (pela `updated_at`) anonimizados; contato com atividade recente ou ressincronizado mantido; `chats.context_id` intacto; `interaction_events.context_id` antigo apagado; prévia conta 2 contatos; outro cliente intacto |
+| `GPTM \| CORE \| TESTES \| RETENCAO` | Integração local (n8n) | 6/6, execução 1508 |
+
+Revisão do `workflow-reviewer`: anular `chats.context_id` seria cosmético em chats de API (o `contextId` está no próprio `chat_id`, chave em várias tabelas) e atrasaria a correlação de webhooks; essa parte foi retirada e a limitação registrada na D-061, com o adiamento por releituras e a janela de contato ativo só por webhook.
+| `retention.test.mjs` | Mock | 5/5 |
 
 ## Importação dos 90 dias
 Já coberta pela primeira execução da sincronização (D-048: `initial_import_days` 90, marca d'água só avança com leitura completa, chats com falha voltam com espera crescente; testado em 2.3). Teste com o token real continua bloqueado (token do workspace do piloto).

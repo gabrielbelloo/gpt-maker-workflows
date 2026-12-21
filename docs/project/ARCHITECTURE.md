@@ -61,7 +61,7 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 | `GPTM \| CORE \| ACAO \| EXECUTOR` ✅ | A cada minuto | Executa ações aprovadas uma vez pelo cliente CORE (só `action_id`); incerto → `uncertain`, nunca repete (D-056) |
 | `GPTM \| CORE \| SAIDA \| ALERTA` ✅ | Subworkflow | Grava alertas como ações aprovadas pela política, deduplicadas e com limite por hora; em modo sombra só aos `shadow_recipients` (D-056). WAHA: alternativa futura |
 | `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failures` (transitório × permanente), alerta falhas permanentes |
-| `GPTM \| CORE \| MANUTENCAO \| RETENCAO` ✅ (2.7) | A cada hora (min. 17) | Apaga o conteúdo com mais de 12 meses (mensagens, observações, eventos brutos encerrados, saídas do analista, pedidos de ações encerradas) e as falhas antigas; as linhas e os agregados ficam; contagens em `maintenance_runs` (D-059) |
+| `GPTM \| CORE \| MANUTENCAO \| RETENCAO` ✅ (2.7) | A cada hora (min. 17) | Apaga o conteúdo com mais de 12 meses (mensagens, observações, eventos brutos encerrados, saídas do analista, pedidos de ações encerradas) e as falhas antigas; anonimiza contatos sem atividade há 12 meses (D-061); as linhas e os agregados ficam; contagens em `maintenance_runs` (D-059) |
 
 Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n local por CLI (`n8n import:workflow`) e exportados de volta após edição. Credenciais nunca vão para o JSON.
 
