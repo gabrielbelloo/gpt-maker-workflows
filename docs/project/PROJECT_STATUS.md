@@ -48,7 +48,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.6a Ações externas (alerta, executor, decisões) | Concluído — testes sem HTTP; nada publicado nem ativado; a escrita por ação no cliente CORE ainda não está publicada | tests/reports/2026-12-21-core-actions.md |
 | 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; canal `GPTM \| ALERTAS` conectado; telefone de sombra | IMPLEMENTATION_PLAN |
 | 2.7 Retenção de dados; importação dos 90 dias | Concluído — `MANUTENCAO \| RETENCAO` não ativado (apaga dados; aguarda autorização); contatos sem atividade há 12 meses anonimizados (D-061; `contextId` de chat de API fica no `chat_id`, limitação registrada); importação coberta pela 1ª sincronização (D-048), teste com token real pendente | tests/reports/2026-12-21-core-retention.md |
-| 2.8 | Não iniciado | IMPLEMENTATION_PLAN |
+| 2.8 Amostras reais de webhooks | Aguardando aprovação — plano de captura e ferramenta de anonimização prontos (`tests/tools/webhook_samples.py`, 3/3 testes); faltam as autorizações do plano | WEBHOOK_CATALOG |
 
 ## Automações
 Todas as 13: **Não iniciado** (Fase 3 em diante).
