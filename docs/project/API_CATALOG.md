@@ -86,11 +86,11 @@ Fatos de 2026-12-18 (teste, sandbox):
 - Atendimentos paginados com `pageSize=100`: 479 itens em 5 páginas + 1 vazia, sem IDs repetidos entre páginas (teste).
 
 ## Escritas testadas (2026-12-17, com autorização)
-| `POST /v2/workspace/{id}/agents` (2026-12-21) | Sem `jobDescription` → 400 `jobDescription is required` (o node trata como opcional); com os campos `name`, `type`, `communicationType`, `jobName`, `jobDescription`, `behavior` → 500 `{"error":"403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}`: limite de agentes do plano; nada criado |
 
 | Endpoint | Resultado |
 |---|---|
 | `POST /v2/workspace/{id}/agents` | **HTTP 500** com corpo `{"error": "403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}` — o plano TRIAL permite 1 agente. Erro de limite chega como 500, não 403 |
+| `POST /v2/workspace/{id}/agents` (2026-12-21, captura 2.8) | Sem `jobDescription` → 400 `jobDescription is required` (o node trata como opcional); com os campos `name`, `type`, `communicationType`, `jobName`, `jobDescription`, `behavior` → 500 `{"error":"403 FORBIDDEN \"AGENTS_LIMIT_REACHED\""}`: limite de agentes do plano; nada criado | Confirma o limite de 1 agente do TRIAL |
 | `PUT /v2/agent/{id}` (perfil) | 200; devolve o agente atualizado. Agente ficou `ACTIVE` |
 | `DELETE /v2/training/{id}` | 200 `{"success": true}` (7 treinamentos do Carlito, com backup local) |
 | `PUT /v2/agent/{id}/settings` com todos os campos documentados | 200; troca de `prefferModel` confirmada por GET logo em seguida |
