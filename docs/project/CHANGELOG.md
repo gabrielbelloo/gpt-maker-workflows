@@ -2,6 +2,7 @@
 
 ## 2026-12-22 — Automação 14: consumo de créditos (D-067)
 - Migração `0009` (`credit_balance_snapshots`, `daily_credit_usages`); módulo `workflows/estrategico/` com `CREDITOS | COLETA` e `CREDITOS | RELATORIO`, não ativados.
+- Com autorização: `CREDITOS | COLETA` ativada (versão ativa conferida no n8n). `RELATORIO` segue inativo.
 - Testes: 116/116 unitários, 5/5 de banco, 7/7 no n8n (execução 2043) e leitura real do sandbox (execução 2058; soma igual à da API).
 
 ## 2026-12-22 — Contrato real dos webhooks (2.8, D-065)

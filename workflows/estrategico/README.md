@@ -1,6 +1,6 @@
 # Workflows ESTRATÉGICO
 
-Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Nenhum está ativo: ativar exige autorização expressa.
+Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Ativa no n8n local: só a `COLETA`, desde 2026-12-22 (autorizada). Reimportar despublica; publicar de novo exige autorização.
 
 ## Automação 14 — controle de consumo de créditos (D-067)
 

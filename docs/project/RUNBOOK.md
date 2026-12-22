@@ -166,6 +166,7 @@ python -I -c "import sys,pathlib; sys.path.insert(0,'db'); from pg import psql; 
 ```
 - Ordem das colunas: mensagens, atendimentos, eventos, eventos abertos, eventos de atendimento, saídas do analista, ações, falhas, ações abertas, contatos, chats. Em 2026-12-21: tudo 0 (o sandbox só tem dados de dezembro de 2026).
 - `GPTM | CORE | MANUTENCAO | RETENCAO` ativo desde 2026-12-22 (autorizado); roda no minuto 17 de cada hora e **apaga dados**. Conferir: `SELECT * FROM maintenance_runs ORDER BY id DESC LIMIT 10;` (só registra quando apagou algo). Reimportar o workflow o despublica: publicar de novo exige autorização. Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreRetenc01`.
+- `GPTM | ESTRATEGICO | CREDITOS | COLETA` ativo desde 2026-12-22 (autorizado); todo dia às 08h00 de Brasília, só leituras e banco local. Conferir: `SELECT * FROM credit_balance_snapshots ORDER BY taken_at DESC LIMIT 5;` (uma linha por cliente e dia). Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmEstCredCol1`.
 - Conferir o que está ativo: `docker exec -u node n8n-waha-local-n8n-1 n8n list:workflow --active=true` (com `N8N_LOG_LEVEL=error` a lista não aparece).
 - `more = true` por muitas horas seguidas: o volume passou do lote; aumentar `RETENTION_LIMITS.batch` em `workflows/core/src/retention.js` e regenerar.
 - Aviso "itens abertos além do prazo": evento parado na fila ou ação em andamento há mais de 12 meses; resolver o item (reprocessar ou marcar `failed`/`expired`) para que a retenção o alcance.

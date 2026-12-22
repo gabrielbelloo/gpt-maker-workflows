@@ -53,7 +53,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 ## Automações
 | Automação | Estado | Evidência |
 |---|---|---|
-| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox; nada ativado. Falta: alerta real e planilha (2.6b), ativação (autorização) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
+| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; 1º disparo agendado para 2026-12-23, a conferir. `RELATORIO` não ativado. Falta: alerta real e planilha (2.6b) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
 
 As outras 12: **Não iniciado**.
 
@@ -71,6 +71,6 @@ As outras 12: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Automação 14: autorizar a ativação de `CREDITOS | COLETA` (só leituras e banco local) para acumular histórico; confirmar o piso de 50 créditos e os 7 dias de histórico (D-067).
+Automação 14: conferir a 1ª coleta agendada (2026-12-23, 08h00; RUNBOOK); confirmar o piso de 50 créditos e os 7 dias de histórico (D-067).
 
 2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n + planilha; conectar o canal `GPTM | ALERTAS` por QR code; informar o telefone que recebe alertas em modo sombra. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
