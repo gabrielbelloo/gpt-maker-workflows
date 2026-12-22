@@ -3,7 +3,7 @@
 Última atualização: 2026-12-22
 
 ## Fase atual
-**Fase 2 — Infraestrutura compartilhada: Em desenvolvimento.**
+**Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Em desenvolvimento**, falta só o 2.6b (bloqueado).
 Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
@@ -51,7 +51,11 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.8 Amostras reais de webhooks | Concluído — 52 amostras reais dos 6 eventos, contrato confirmado; correções da D-065 publicadas e confirmadas com eventos reais; captura desfeita e túnel parado (D-063). `INGESTAO \| WEBHOOK` e `NORMALIZACAO` seguem ativos, sem agente configurado. Limites: um canal, sem documento nem vídeo, menos de 5 amostras em 5 eventos | tests/reports/2026-12-22-webhook-real-samples.md |
 
 ## Automações
-Todas as 13: **Não iniciado** (Fase 3 em diante).
+| Automação | Estado | Evidência |
+|---|---|---|
+| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox; nada ativado. Falta: alerta real e planilha (2.6b), ativação (autorização) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
+
+As outras 12: **Não iniciado**.
 
 ## Pendências do usuário
 - Conectar o número dedicado ao canal `GPTM | ALERTAS` (QR code no painel do GPT Maker).
@@ -67,4 +71,6 @@ Todas as 13: **Não iniciado** (Fase 3 em diante).
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
+Automação 14: autorizar a ativação de `CREDITOS | COLETA` (só leituras e banco local) para acumular histórico; confirmar o piso de 50 créditos e os 7 dias de histórico (D-067).
+
 2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n + planilha; conectar o canal `GPTM | ALERTAS` por QR code; informar o telefone que recebe alertas em modo sombra. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).

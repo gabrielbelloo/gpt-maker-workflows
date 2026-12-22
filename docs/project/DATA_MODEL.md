@@ -64,8 +64,8 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 ### Créditos (14)
 | Tabela | Chave | Colunas principais |
 |---|---|---|
-| `credit_balance_snapshots` | `workspace_id, taken_at` | `credits`, `plan_status` |
-| `daily_credit_usages` | `workspace_id, agent_id, day, model` | `credits`, `fetched_at` |
+| `credit_balance_snapshots` ✅ | `workspace_id, taken_at` | `credits`, `plan_status` |
+| `daily_credit_usages` ✅ | `workspace_id, agent_id, day, model` | `credits`, `fetched_at` |
 
 ### Treinador (9, 10, 24)
 | Tabela | Chave | Colunas principais |

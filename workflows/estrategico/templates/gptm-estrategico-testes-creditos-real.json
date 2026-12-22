@@ -1,0 +1,165 @@
+{
+  "id": "gptmTestCredRea1",
+  "name": "GPTM | ESTRATEGICO | TESTES | CREDITOS REAL",
+  "nodes": [
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000002",
+      "name": "Escopo 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000003",
+      "name": "Coleta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-coleta.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000004",
+      "name": "Escopo 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000005",
+      "name": "Relatorio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a4a0000-0000-4000-8000-000000000006",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { coleta: $('Coleta').first().json, relatorio: $('Relatorio').first().json } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Escopo 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 1": {
+      "main": [
+        [
+          {
+            "node": "Coleta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coleta": {
+      "main": [
+        [
+          {
+            "node": "Escopo 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 2": {
+      "main": [
+        [
+          {
+            "node": "Relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
