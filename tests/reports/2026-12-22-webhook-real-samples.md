@@ -13,4 +13,10 @@
 | `GPTM \| CORE \| TESTES \| INGESTAO` | Sem regressão | 25/25, execução 1815 |
 
 **Problemas encontrados e corrigidos (D-065)**: deduplicação sem prazo de eventos sem data; mensagens internas gravadas como conversa.
-**Limites**: um canal, um agente; sem anexos; 1 ou 2 amostras em 5 dos 6 eventos (meta: 5). Versões corrigidas publicadas às 19:55 UTC (código novo conferido na versão ativa); ainda não verificadas com evento real.
+**Limites**: um canal, um agente; sem anexos; 1 ou 2 amostras em 5 dos 6 eventos (meta: 5). Versões corrigidas publicadas às 19:55 UTC (código novo conferido na versão ativa); em seguida, 21 eventos reais:
+
+| Verificação (versão nova) | Resultado |
+|---|---|
+| Mensagens internas | Nenhuma das internas foi gravada; ficaram 4 respostas do agente e 4 mensagens do cliente |
+| Foto e áudio | Gravados com o link em `messages.media` |
+| Transferência repetida com corpo idêntico | **Ainda não verificada com evento real** (a 2ª veio com outro nome de contato, então o corpo era diferente); coberta em `tests/db/test_inbound.py` |
