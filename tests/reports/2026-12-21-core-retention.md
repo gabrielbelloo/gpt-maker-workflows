@@ -51,5 +51,5 @@ Revisão feita pelo próprio agente (sem o `workflow-reviewer`).
 ## Importação dos 90 dias
 Já coberta pela primeira execução da sincronização (D-048: `initial_import_days` 90, marca d'água só avança com leitura completa, chats com falha voltam com espera crescente; testado em 2.3). Teste com o token real continua bloqueado (token do workspace do piloto).
 
-## Não feito (exige autorização)
-Ativar `GPTM | CORE | MANUTENCAO | RETENCAO` (apaga dados).
+## Ativação (2026-12-22, autorizada)
+Prévia real repetida antes de ativar: 0 em todas as tabelas. `GPTM | CORE | MANUTENCAO | RETENCAO` publicado e ativo, na versão testada (execução 1771).
