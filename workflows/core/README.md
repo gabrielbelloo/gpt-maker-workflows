@@ -145,6 +145,7 @@ Retenção de dados pessoais de 12 meses (D-010, D-059). **Não ativado**: apaga
 | Gatilho | A cada hora, no minuto 17 (e "Entrada de teste": `only_workspace`, `dry_run` e, só com escopo, `batch`) |
 | Prévia | `dry_run: true` → `retention-preview.sql`: quanto passou do prazo por tabela e quantos itens abertos; não muda nada |
 | Expurgo | `retention-purge.sql` em rodadas de até 10.000 linhas por tabela (`FOR UPDATE SKIP LOCKED`), até 10 rodadas; o resto fica para a hora seguinte. Apaga o conteúdo e mantém a linha; anonimiza contato sem atividade há 12 meses (nome, telefone, e-mail) e apaga o `contextId` de evento de atendimento antigo (D-061); nunca menos de 12 meses (SQL); não toca evento na fila nem ação em andamento |
+| Troca do id de chats | `retention-chats.sql`, logo após cada rodada do expurgo (até 500 chats): `<canal>-<telefone>` → `<canal>-anon-<código>` em `chats`, `messages`, `interactions` e `analysis_jobs`, só em chats sem atividade há 12 meses (D-064) |
 | Registro | `retention-log.sql`: contagens em `maintenance_runs` quando houve expurgo ou sobrou trabalho |
 | Avisos | Itens abertos além do prazo → uma falha permanente por dia (03 h UTC) no tratamento de erros, só com contagens |
 | Idempotência | Repetir não faz nada (só pega o que ainda tem conteúdo); trigger impede regravar texto expurgado |

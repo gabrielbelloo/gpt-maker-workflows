@@ -1,4 +1,4 @@
-"""Testes da migração 0006_retention e das consultas de retenção (D-010, D-059).
+"""Testes das migrações 0006 a 0008 e das consultas de retenção (D-010, D-059, D-061, D-064).
 
 Tipo: integração local (Postgres de desenvolvimento), banco descartável gptm_intel_test_retention.
 As consultas são as mesmas embutidas no GPTM | CORE | MANUTENCAO | RETENCAO, executadas com PREPARE/EXECUTE.
@@ -123,7 +123,7 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "4")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "8")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "10")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
@@ -132,7 +132,7 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
-        self.assertEqual(prev[9:], ["2"], "contatos sem atividade (sem data usa updated_at)")
+        self.assertEqual(prev[9:], ["2", "1"], "contatos sem atividade (sem data usa updated_at) e chats sem atividade")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
@@ -148,7 +148,7 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
                          "anonimiza só sem atividade; linha e datas ficam")
         self.assertEqual(q("SELECT chat_id, coalesce(context_id, '-') FROM chats WHERE workspace_id = WS ORDER BY 1").splitlines(),
                          ["C1|-", "C-OLD|5511900000001", "C-RECENT|5511900000002", "C-RESYNCED|5511900000003", "C-SYNTH|gptm-analyst-0000"],
-                         "chats.context_id não é anonimizado (faz parte do chat_id em chats de API; D-061)")
+                         "os chats são tratados à parte (retention-chats.sql)")
         self.assertEqual(q("SELECT message_id, text IS NULL, media IS NULL, referral IS NULL, purged_at IS NOT NULL, role, sent_at IS NOT NULL "
                            "FROM messages WHERE workspace_id = WS ORDER BY message_id").splitlines(),
                          ["M-NEW|f|t|t|f|user|t", "M-NULLDATE|t|t|t|t|user|f", "M-OLD|t|t|t|t|user|t"])
@@ -164,7 +164,7 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
                          ["gptm-analyst-new|f", "gptm-analyst-old|t"])
         self.assertEqual(q("SELECT idempotency_key, payload::text, summary IS NULL, status FROM external_actions WHERE workspace_id = WS ORDER BY 1").splitlines()[0:2],
                          ['msg:new|{"body": {"message": "Oi Fulano, 5511900000001"}, "path": "/v2/chat/C1/send-message", "method": "POST"}|f|executed',
-                          'msg:old|{"body": {}, "path": "/v2/chat/C1/send-message", "method": "POST"}|t|executed'])
+                          'msg:old|{"body": {}, "path": "/v2/chat/anon/send-message", "method": "POST"}|t|executed'])
         self.assertEqual(q("SELECT decision_note IS NULL, result IS NULL, approved_by, status FROM external_actions WHERE workspace_id = WS "
                            "AND idempotency_key = 'msg:old'"), "t|t|G|executed", "observação e resposta apagadas; quem aprovou e o desfecho ficam")
         self.assertEqual(q("SELECT purged_at IS NULL FROM external_actions WHERE workspace_id = WS AND idempotency_key = 'msg:old-pending'"), "t",
@@ -208,6 +208,77 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
         self.assertEqual(sql(f"SELECT text IS NULL, media IS NULL, referral IS NULL, purged_at IS NOT NULL, sequence FROM messages "
                              f"WHERE workspace_id = '{WS}' AND message_id = 'M-OLD'"), "t|t|t|t|1",
                          "conteúdo expurgado não volta; o resto (sequência) atualiza")
+
+    CH = "AAAA0000BBBB1111CCCC2222DDDD3333"
+
+    def seed_chats(self, ws: str):
+        """Chats no formato real do WhatsApp (<canal>-<telefone>) e de API; telefones fictícios."""
+        ch = self.CH
+        chats = [(f"{ch}-5511900000011", "Z_API", OLD), (f"{ch}-5511900000012", "Z_API", OLD), (f"{ch}-5511900000013", "Z_API", OLD),
+                 (f"{ch}-5511900000014", "Z_API", OLD), (f"{ch}-5511900000015", "Z_API", OLD), (f"{ch}-5511900000016", "Z_API", NEW),
+                 (f"public-api-{ch}-5511900000017", "API", OLD), ("5511900000018@c.us", "WHATSAPP", OLD)]
+        for chat_id, kind, last in chats:
+            sql(f"INSERT INTO chats (workspace_id, chat_id, context_id, chat_type, created_at, last_message_at, synced_at) "
+                f"VALUES ('{ws}', '{chat_id}', 'ctx-5511900000099', '{kind}', {OLD}, {last}, {OLD})")
+        pay = json.dumps({"method": "POST", "path": f"/v2/chat/{ch}-5511900000014/send-message", "body": {"message": "Oi"}})
+        sql(f"""
+INSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES
+  ('{ws}', 'W-1', '{ch}-5511900000011', 'user', 'TEXT', 'a', {OLD}, 'api'), ('{ws}', 'W-2', '{ch}-5511900000011', 'assistant', 'TEXT', 'b', {OLD}, 'api'),
+  ('{ws}', 'W-3', '{ch}-5511900000012', 'user', 'TEXT', 'webhook recente', {NEW}, 'webhook');
+INSERT INTO interactions (workspace_id, interaction_id, chat_id, status, start_at, synced_at) VALUES
+  ('{ws}', 'W-I1', '{ch}-5511900000011', 'RESOLVED', {OLD}, {OLD}), ('{ws}', 'W-I2', '{ch}-5511900000013', 'WAITING', {OLD}, {NEW}),
+  ('{ws}', 'W-I3', '{ch}-5511900000020', 'RESOLVED', {OLD}, {OLD}), ('{ws}', 'W-I4', '{ch}-5511900000021', 'RESOLVED', {OLD}, {OLD}),
+  ('{ws}', 'W-I5', '{ch}-5511900000021', 'RESOLVED', {NEW}, {NEW});
+INSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, requires_approval, status, expires_at, created_at)
+  VALUES ('{ws}', 'send_message', 'a2:t', 'msg:w-open', '{pay}', repeat('a', 64), true, 'pending_approval', now(), {OLD});
+INSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, status, due_at) VALUES
+  ('{ws}', 't', 'chat', '{ch}-5511900000015', 'pending', now()), ('{ws}', 't', 'chat', '{ch}-5511900000011', 'done', {OLD});""")
+
+    def test_07_chat_id_replaced_everywhere_only_when_inactive(self):
+        for ws in (WS, OTHER_WS):
+            self.seed_chats(ws)
+        ch = self.CH
+        call("retention-purge.sql", "12", WS, "1000")
+        row = call("retention-chats.sql", "12", WS, "1000")[0]
+        # 11, API 17, sem prefixo 18, C-OLD da carga comum e o atendimento 20 (sem linha em chats).
+        self.assertEqual(row, ["5", "2", "2", "1", "f"], "chats, mensagens, atendimentos, análises, sobra")
+        kept = sql(f"SELECT string_agg(right(chat_id, 2), ',' ORDER BY chat_id) FROM chats WHERE workspace_id = '{WS}' AND chat_id LIKE '{ch}-55%'")
+        self.assertEqual(kept, "12,13,14,15,16", "mensagem recente, atendimento recente, ação aberta, análise na fila e chat ativo ficam")
+        new = sql(f"SELECT chat_id FROM messages WHERE workspace_id = '{WS}' AND message_id = 'W-1'")
+        self.assertRegex(new, f"^{ch}-anon-[0-9a-f-]{{36}}$", "canal fica; telefone vira código aleatório")
+        self.assertEqual(sql(f"SELECT count(*) FROM messages WHERE workspace_id = '{WS}' AND chat_id = '{new}'"), "2")
+        self.assertEqual(sql(f"SELECT chat_id = '{new}' FROM interactions WHERE workspace_id = '{WS}' AND interaction_id = 'W-I1'"), "t", "mesmo código")
+        self.assertEqual(sql(f"SELECT subject_id = '{new}' FROM analysis_jobs WHERE workspace_id = '{WS}' AND status = 'done'"), "t")
+        self.assertEqual(sql(f"SELECT context_id IS NULL, anonymized_at IS NOT NULL, messages_synced_at >= last_message_at FROM chats "
+                             f"WHERE workspace_id = '{WS}' AND chat_id = '{new}'"), "t|t|t", "fora da fila de busca de mensagens")
+        self.assertEqual(sql(f"SELECT count(*) FROM chats WHERE workspace_id = '{WS}' AND chat_id LIKE 'public-api-{ch}-anon-%'"), "1")
+        self.assertEqual(sql(f"SELECT count(*) FROM chats WHERE workspace_id = '{WS}' AND chat_id LIKE 'anon-%'"), "2", "sem prefixo conhecido: troca tudo")
+        self.assertEqual(sql(f"SELECT interaction_id || ':' || (chat_id LIKE '{ch}-anon-%') FROM interactions "
+                             f"WHERE workspace_id = '{WS}' AND interaction_id IN ('W-I3', 'W-I4', 'W-I5') ORDER BY 1").splitlines(),
+                         ["W-I3:true", "W-I4:false", "W-I5:false"], "atendimento sem linha em chats também; recente protege o antigo")
+        for table, col in (("chats", "chat_id"), ("messages", "chat_id"), ("interactions", "chat_id"), ("analysis_jobs", "subject_id")):
+            self.assertEqual(sql(f"SELECT count(*) FROM {table} WHERE workspace_id = '{WS}' AND {col} ~ '55119000000(11|17|18|20)'"), "0", table)
+        self.assertEqual(sql(f"SELECT count(*) FROM chats WHERE workspace_id = '{WS}' AND is_synthetic AND anonymized_at IS NULL"), "1")
+        self.assertEqual(sql(f"SELECT count(*) FROM chats WHERE workspace_id = '{OTHER_WS}' AND anonymized_at IS NOT NULL"), "0", "outro cliente intacto")
+        self.assertEqual(call("retention-chats.sql", "1", WS, "1000")[0], ["0", "0", "0", "0", "f"], "nova rodada: nada; mínimo de 12 meses")
+
+    def test_08_returning_chat_and_batches(self):
+        self.seed_chats(WS)
+        rounds, total = 0, 0
+        while True:
+            rounds += 1
+            row = call("retention-chats.sql", "12", WS, "1")[0]
+            total += int(row[0])
+            if row[4] == "f":
+                break
+            self.assertLess(rounds, 20)
+        self.assertEqual(total, 5, "lote de 1 chega ao mesmo total")
+        # O cliente volta a escrever: o chat reaparece com o identificador original, sem conflito, e pode ser trocado de novo depois.
+        back = f"{self.CH}-5511900000011"
+        sql(f"INSERT INTO chats (workspace_id, chat_id, chat_type, last_message_at) VALUES ('{WS}', '{back}', 'Z_API', now())")
+        self.assertEqual(call("retention-chats.sql", "12", WS, "1000")[0][0], "0", "ativo: não troca")
+        sql(f"UPDATE chats SET created_at = {OLD}, last_message_at = {OLD}, synced_at = {OLD} WHERE workspace_id = '{WS}' AND chat_id = '{back}'")
+        self.assertEqual(call("retention-chats.sql", "12", WS, "1000")[0][0], "1")
 
 
 if __name__ == "__main__":

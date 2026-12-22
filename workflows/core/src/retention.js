@@ -5,7 +5,7 @@
 
 const RETENTION_LIMITS = { months: 12, batch: 10000, max_rounds: 10, report_hour_utc: 3 };
 const RETENTION_TABLES = ['messages', 'interactions', 'inbound_events', 'interaction_events', 'analyst_runs', 'external_actions', 'processing_failures',
-  'contacts'];
+  'contacts', 'chats'];
 const OPEN_KEYS = ['inbound_events_open', 'external_actions_open'];
 
 // input: item que disparou o workflow. Agendado: tudo, de verdade. Entrada de teste: only_workspace, dry_run e,
@@ -25,12 +25,15 @@ function toCounts(row, keys) {
   return out;
 }
 
-// Soma uma rodada de retention-purge.sql ao acumulado (prev: null na primeira rodada).
-function accumulate(prev, row) {
-  const add = toCounts(row, RETENTION_TABLES);
+const isTrue = (v) => v === true || v === 't';
+
+// Soma uma rodada ao acumulado (prev: null na primeira). row: retention-purge.sql; chatsRow: retention-chats.sql.
+function accumulate(prev, row, chatsRow) {
+  const ch = chatsRow !== null && typeof chatsRow === 'object' ? chatsRow : {};
+  const add = toCounts({ ...row, chats: ch.chats }, RETENTION_TABLES);
   const purged = toCounts(prev && prev.purged, RETENTION_TABLES);
   for (const k of RETENTION_TABLES) purged[k] += add[k];
-  return { rounds: (prev ? prev.rounds : 0) + 1, purged, more: row.more === true || row.more === 't', open: toCounts(row, OPEN_KEYS) };
+  return { rounds: (prev ? prev.rounds : 0) + 1, purged, more: isTrue(row.more) || isTrue(ch.more), open: toCounts(row, OPEN_KEYS) };
 }
 
 function shouldContinue(acc, params) {
