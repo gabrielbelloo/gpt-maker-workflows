@@ -38,6 +38,16 @@ Decisão do usuário ("Sim, anonimizar"): contatos sem atividade há 12 meses an
 Revisão do `workflow-reviewer`: anular `chats.context_id` seria cosmético em chats de API (o `contextId` está no próprio `chat_id`, chave em várias tabelas) e atrasaria a correlação de webhooks; essa parte foi retirada e a limitação registrada na D-061, com o adiamento por releituras e a janela de contato ativo só por webhook.
 | `retention.test.mjs` | Mock | 5/5 |
 
+## Identificador dos chats (D-064, migração 0008, 2026-12-22)
+| Suíte | Tipo | Resultado |
+|---|---|---|
+| `tests/db/test_retention.py` | Integração local (dados fictícios) | 8/8: mesmo código em chats, mensagens, atendimentos e análises; formatos WhatsApp, API e sem prefixo; atendimento sem linha em `chats`; mantidos os chats com mensagem ou atendimento recente, ação aberta ou análise na fila; lotes; cliente que volta; outro cliente intacto |
+| `GPTM \| CORE \| TESTES \| RETENCAO` | Integração local (n8n) | 7/7, execução 1771 |
+| `retention.test.mjs` | Mock | 5/5 (95/95 no total) |
+| Prévia no banco real | Só leitura | 0 em todas as tabelas; índices `chats_retention` e `interactions_chat_retention` usados no plano |
+
+Revisão feita pelo próprio agente (sem o `workflow-reviewer`).
+
 ## Importação dos 90 dias
 Já coberta pela primeira execução da sincronização (D-048: `initial_import_days` 90, marca d'água só avança com leitura completa, chats com falha voltam com espera crescente; testado em 2.3). Teste com o token real continua bloqueado (token do workspace do piloto).
 

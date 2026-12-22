@@ -115,6 +115,30 @@
     },
     {
       "id": "5e1a0000-0000-4000-8000-000000000007",
+      "name": "Trocar id de chats",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        880,
+        60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/retention-chats.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.months, $('Parametros').first().json.only_workspace, $('Parametros').first().json.batch ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5e1a0000-0000-4000-8000-000000000008",
       "name": "Acumular",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -124,11 +148,11 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nconst prev = $runIndex > 0 ? $('Acumular').all(0, $runIndex - 1)[0].json : null;\nreturn [{ json: accumulate(prev, $input.first().json) }];\n"
+        "jsCode": "@@include:core/src/retention.js@@\n// --- n8n ---\nconst prev = $runIndex > 0 ? $('Acumular').all(0, $runIndex - 1)[0].json : null;\nreturn [{ json: accumulate(prev, $('Expurgar').all(0, $runIndex)[0].json, $input.first().json) }];\n"
       }
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000008",
+      "id": "5e1a0000-0000-4000-8000-000000000009",
       "name": "Mais uma rodada",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
@@ -143,7 +167,7 @@
       }
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000009",
+      "id": "5e1a0000-0000-4000-8000-000000000010",
       "name": "Totais",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -157,7 +181,7 @@
       }
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000010",
+      "id": "5e1a0000-0000-4000-8000-000000000011",
       "name": "Registrar execucao",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
@@ -182,7 +206,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000011",
+      "id": "5e1a0000-0000-4000-8000-000000000012",
       "name": "Avisos",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -196,7 +220,7 @@
       }
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000012",
+      "id": "5e1a0000-0000-4000-8000-000000000013",
       "name": "Ha aviso",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
@@ -211,7 +235,7 @@
       }
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000013",
+      "id": "5e1a0000-0000-4000-8000-000000000014",
       "name": "Registrar aviso",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
@@ -233,7 +257,7 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "5e1a0000-0000-4000-8000-000000000014",
+      "id": "5e1a0000-0000-4000-8000-000000000015",
       "name": "Resultado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -312,6 +336,17 @@
       ]
     },
     "Expurgar": {
+      "main": [
+        [
+          {
+            "node": "Trocar id de chats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trocar id de chats": {
       "main": [
         [
           {

@@ -86,3 +86,8 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 - Chegada em 0,3 a 3,7 s; fora de ordem (as três do mesmo turno chegaram juntas, não na ordem de `date`); nenhuma repetida.
 - Sem cabeçalho de assinatura: a autenticação depende só do segredo na URL.
 - Mensagem enviada com a IA desligada no chat também gera `onNewMessage`. `onFirstInteraction` e `onStartInteraction` não vieram para essa conversa (o chat já existia): em observação.
+
+### `onFinishInteraction` (1 amostra, 2026-12-22)
+- Os 19 campos da referência vieram, nenhum a mais. `contextId` = `chat_id`; `interactionId` = o da API; `recipient` = telefone só com dígitos; `protocol` é número; datas ISO 8601 em UTC; `category`, `categorizedBy`, `observation` e `agentTransferAt` nulos; `humanParticipated` booleano.
+- `finishAt` é igual à hora da última resposta do agente, mas o evento chegou 10 min depois. **Hipótese**: encerramento automático por inatividade, com a hora da última mensagem.
+- Normalizado sem erro: atendimento `RESOLVED` com as três datas.

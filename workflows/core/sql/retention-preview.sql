@@ -21,4 +21,7 @@ SELECT
   (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
       AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open,
   (SELECT count(*) FROM contacts c, p WHERE (c.name IS NOT NULL OR c.phone_e164 IS NOT NULL OR c.email IS NOT NULL)
-      AND GREATEST(c.last_seen_at, c.first_seen_at, c.updated_at) < p.cutoff AND (p.ws IS NULL OR c.workspace_id = p.ws)) AS contacts;
+      AND GREATEST(c.last_seen_at, c.first_seen_at, c.updated_at) < p.cutoff AND (p.ws IS NULL OR c.workspace_id = p.ws)) AS contacts,
+  -- Candidatos pela data do chat; o retention-chats.sql ainda poupa quem tem mensagem, atendimento, ação ou análise recente.
+  (SELECT count(*) FROM chats h, p WHERE h.anonymized_at IS NULL AND NOT h.is_synthetic
+      AND GREATEST(h.last_message_at, h.created_at, h.synced_at) < p.cutoff AND (p.ws IS NULL OR h.workspace_id = p.ws)) AS chats;

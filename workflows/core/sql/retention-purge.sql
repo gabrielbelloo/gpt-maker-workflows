@@ -43,9 +43,10 @@ m AS (
             LIMIT (SELECT lim FROM p) FOR UPDATE OF r SKIP LOCKED)
     RETURNING 1
 ), a AS (
-    -- Mantém método, caminho, quem aprovou e o desfecho (auditoria); apaga telefone, texto, observação da decisão e
+    -- Mantém método, tipo de caminho, quem aprovou e o desfecho (auditoria); apaga o chat (tem o telefone), texto, observação da decisão e
     -- a resposta resumida. O payload_hash deixa de bater, de propósito.
-    UPDATE external_actions t SET payload = jsonb_set(t.payload, '{body}', '{}'::jsonb), summary = NULL, decision_note = NULL,
+    UPDATE external_actions t SET payload = jsonb_set(jsonb_set(t.payload, '{body}', '{}'::jsonb), '{path}',
+                                      to_jsonb(regexp_replace(t.payload->>'path', '^(/v2/chat/)[^/]+', '\1anon'))), summary = NULL, decision_note = NULL,
                                   result = NULL, purged_at = now()
      WHERE t.id IN (
            SELECT a.id FROM external_actions a, p

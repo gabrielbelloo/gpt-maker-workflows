@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 — Retenção: telefone no identificador do chat (D-064)
+- Migração `0008` e `retention-chats.sql`: chats sem atividade há 12 meses têm o telefone do `chat_id` trocado por código aleatório em todas as tabelas; caminho das ações antigas também.
+- Testes: 8/8 de banco, 7/7 no n8n (execução 1771), demais suítes sem regressão. Workflow continua **não ativado**.
+- 2.8: primeiro `onFinishInteraction` real recebido, com os 19 campos da referência.
+
 ## 2026-12-22 — Incremento 2.8 (captura com o analista)
 - Com autorização: canal `teste` vinculado ao analista e 6 webhooks configurados, temporariamente (D-063); transferência para humano ligada no analista durante a captura. Nenhum evento real recebido até então.
 - Primeiros 5 `onNewMessage` reais: contrato conferido no WEBHOOK_CATALOG; ferramenta de amostras ajustada aos formatos reais (4 testes).
