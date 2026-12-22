@@ -77,3 +77,12 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 - Efeitos no período: quem escrever para o número de teste recebe resposta do analista (só JSON); chamadas de análise também geram eventos.
 - `enabledHumanTransfer` do analista ligado em 2026-12-22 (era `false`; autorizado) para tentar disparar `onTransfer` (**hipótese**). `PUT /v2/agent/{id}/settings` com a configuração completa → 200; o GET mostrou só esse campo alterado.
 - Desfazer: canal com `agentId: null`; os 6 webhooks com `""`; `enabledHumanTransfer: false`; depois parar o túnel.
+
+## Primeiras amostras reais (2026-12-22, canal Z_API, 5 × `onNewMessage`) — confirmado por teste
+- Os 15 campos da referência vieram, nenhum a mais. `date` é ISO 8601 em UTC (`+00:00`, milissegundos); `contactPhone` só dígitos, com DDI e sem `+`; `channel` = `WHATSAPP` (na API o canal é `Z_API`); `referral` nulo, `fromAd` booleano, anexos como listas vazias.
+- `assistantId` = `agentId` da API. `messageId` = `id` da mensagem na API (mensagens do cliente e resposta visível).
+- **`contextId` = `chat_id` da API no WhatsApp, no formato `<id do canal>-<telefone>`**: o telefone faz parte da chave do chat.
+- O evento também dispara para mensagens **internas** que a API de mensagens não lista: `role: tool` (texto de instrução de uma intenção executada) e `assistant` com texto vazio (chamada da ferramenta). Hoje a normalização grava as duas em `messages`; **corrigir** (não são conversa).
+- Chegada em 0,3 a 3,7 s; fora de ordem (as três do mesmo turno chegaram juntas, não na ordem de `date`); nenhuma repetida.
+- Sem cabeçalho de assinatura: a autenticação depende só do segredo na URL.
+- Mensagem enviada com a IA desligada no chat também gera `onNewMessage`. `onFirstInteraction` e `onStartInteraction` não vieram para essa conversa (o chat já existia): em observação.

@@ -37,6 +37,10 @@ PHONE_KEYS = {"contactPhone", "recipient", "phone", "whatsappPhone"}
 EMAIL_KEYS = {"humanEmail", "email", "contactEmail"}
 MEDIA_KEYS = {"images", "audios", "documents", "videos", "media", "url", "fileUrl", "mediaUrl"}
 PHONE_RE = re.compile(r"\+?\d[\d\s().-]{8,}\d")
+ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?")
+# Identificadores internos do GPT Maker (sem dado pessoal): ficam como vieram.
+ID_KEYS = {"messageId", "assistantId", "agentId", "interactionId", "channelId", "workspaceId", "humanId", "protocol"}
+CONTEXT_KEYS = {"contextId", "chatId"}
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 
@@ -55,6 +59,8 @@ def anonymize(value, key: str | None = None):
         return [anonymize(v, key) for v in value]
     if not isinstance(value, str) or value == "":
         return value
+    if key in ID_KEYS or ISO_RE.fullmatch(value):
+        return value
     if key in TEXT_KEYS:
         return f"<texto anonimizado: {len(value)} caracteres>"
     if key in NAME_KEYS:
@@ -66,8 +72,12 @@ def anonymize(value, key: str | None = None):
         return ("+" if value.startswith("+") else "") + "55" + "0" * max(10, len(digits) - 2) if digits else "<anonimizado>"
     if key in MEDIA_KEYS:
         return "https://exemplo.test/anexo" + (pathlib.PurePosixPath(value.split("?")[0]).suffix[:8] if "." in value[-8:] else "")
-    if key == "contextId":
-        return _mask_str(value)  # em WhatsApp costuma ser o telefone
+    if key in CONTEXT_KEYS:
+        # WhatsApp: "<id do canal>-<telefone>" (amostra real de 2026-12-22); o id do canal fica, o telefone não.
+        head, sep, tail = value.rpartition("-")
+        if sep and re.fullmatch(r"\d{8,15}", tail):
+            return f"{head}-55" + "0" * (len(tail) - 2)
+        return _mask_str(value)
     return _mask_str(value)
 
 
@@ -103,7 +113,7 @@ def load(since: str, workspace: str | None) -> list[dict]:
         raise SystemExit("parâmetro inválido")
     where = f"received_at >= '{since}'::timestamptz AND purged_at IS NULL" + (f" AND workspace_id = '{workspace}'" if workspace else "")
     out = psql("SELECT coalesce(json_agg(json_build_object('event_type', event_type, 'status', status, 'payload', payload, "
-               "'header_names', (SELECT json_agg(k) FROM jsonb_object_keys(coalesce(headers, '{}'::jsonb)) k)) ORDER BY id), '[]') "
+               "'header_names', coalesce(headers->'names', '[]'::jsonb)) ORDER BY id), '[]') "
                f"FROM inbound_events WHERE {where};")
     return json.loads(out.strip() or "[]")
 
