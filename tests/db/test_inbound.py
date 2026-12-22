@@ -245,6 +245,25 @@ class InboundTest(unittest.TestCase):
         finally:
             sql("ALTER TABLE messages DROP CONSTRAINT IF EXISTS teste_veneno")
 
+    def test_09_events_without_id_are_deduplicated_only_within_the_window(self):
+        body = {k: v for k, v in fx("real/onTransfer/001.json")["payload"].items()}
+        body["agentId"] = AG
+        prep = node_json(PREPARE_JS, SECRET, "onTransfer", json.dumps(body))
+        self.assertIsNone(prep["native_key"], "onTransfer real não traz ID")
+
+        def send():
+            return call("ingest-register.sql", SECRET, "onTransfer", prep["payload"], prep["headers"], AG, "", "", "")[0]
+
+        first, again = send(), send()
+        self.assertEqual((again[0], again[4]), (first[0], "t"), "repetição imediata")
+        prev = "regexp_replace(dedupe_key, '[0-9]+$', '') || (floor(extract(epoch FROM now()) / 600)::bigint - 1)"
+        sql(f"UPDATE inbound_events SET dedupe_key = {prev}, received_at = now() - interval '4 minutes' WHERE id = {first[0]}")
+        self.assertEqual(send()[0], first[0], "repetição que cruza a janela ainda é a mesma")
+        sql(f"UPDATE inbound_events SET received_at = now() - interval '11 minutes' WHERE id = {first[0]}")
+        second = send()
+        self.assertNotEqual(second[0], first[0], "transferência posterior do mesmo cliente é outro evento")
+        self.assertEqual((second[2], second[4]), ("pending", "f"))
+
     def test_08_refusals_limited_per_hour(self):
         for _ in range(3):
             call("ingest-refusal.sql", "invalid_secret", "onNewMessage")

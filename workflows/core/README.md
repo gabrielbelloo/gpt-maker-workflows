@@ -73,7 +73,7 @@ Agendador: a cada hora, lê `tenants` ativos e chama `… | WORKSPACE` para cada
 |---|---|
 | Gatilho | A cada minuto (e Execute Workflow Trigger para testes). A ingestão não chama a normalização: a varredura é o único caminho |
 | Lote | Até 200 eventos `pending`/`retry` vencidos ou presos há mais de 5 min (`FOR UPDATE SKIP LOCKED`); antes, encerra como `failed` os presos com 10 tentativas |
-| Normalização | `onNewMessage` → `messages` (`source = webhook`, com `from_ad`/`referral`; chat achado por `chat_id` ou `context_id` = `contextId`, hipótese); eventos de atendimento → `interaction_events` (sem nome, telefone, e-mail) e `interactions` (status só avança RUNNING → WAITING → RESOLVED); `onLackKnowLedge` fica só bruto (automação 9) |
+| Normalização | `onNewMessage` → `messages` (`source = webhook`, com `from_ad`/`referral`; chat achado por `chat_id` ou `context_id` = `contextId`; mensagem interna do agente é processada sem gravar, D-065); eventos de atendimento → `interaction_events` (sem nome, telefone, e-mail) e `interactions` (status só avança RUNNING → WAITING → RESOLVED); `onLackKnowLedge` fica só bruto (automação 9) |
 | Gravação | Um statement por evento: evento recusado pelo banco não derruba os outros; volta à fila com espera |
 | Idempotência | Reprocessar não duplica (`ON CONFLICT`); valores da API prevalecem, exceto `from_ad`/`referral` |
 | Esperas | Mensagem de chat ainda não sincronizado e evento recusado pelo banco: 5 min, 10, 20… até 2 h; `failed` após 10 tentativas. Falha de contrato: `failed` na hora (reprocessável) |

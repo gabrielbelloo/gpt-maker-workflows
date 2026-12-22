@@ -1,0 +1,39 @@
+{
+  "_meta": {
+    "status": "processed",
+    "header_names": [
+      "accept-encoding",
+      "b3",
+      "cdn-loop",
+      "cf-connecting-ip",
+      "cf-ew-via",
+      "cf-ipcountry",
+      "cf-ray",
+      "cf-visitor",
+      "cf-warp-tag-id",
+      "cf-worker",
+      "connection",
+      "host",
+      "traceparent",
+      "x-forwarded-for",
+      "x-forwarded-proto"
+    ]
+  },
+  "payload": {
+    "date": "2026-12-22T19:45:23.939+00:00",
+    "role": "tool",
+    "audios": [],
+    "fromAd": false,
+    "images": [],
+    "videos": [],
+    "channel": "WHATSAPP",
+    "message": "<texto anonimizado: 7 caracteres>",
+    "referral": null,
+    "contextId": "3FD9E15DC5E290B7A34B0A44ACAD6507-550000000000",
+    "documents": [],
+    "messageId": "3FE06E2713933008D5A7726889621C55",
+    "assistantId": "3FD7854EF6F140CDD83C36C26FA740BB",
+    "contactName": "Pessoa Ficticia",
+    "contactPhone": "550000000000"
+  }
+}

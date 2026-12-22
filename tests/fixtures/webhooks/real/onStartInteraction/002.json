@@ -1,0 +1,32 @@
+{
+  "_meta": {
+    "status": "processed",
+    "header_names": [
+      "accept-encoding",
+      "b3",
+      "cdn-loop",
+      "cf-connecting-ip",
+      "cf-ew-via",
+      "cf-ipcountry",
+      "cf-ray",
+      "cf-visitor",
+      "cf-warp-tag-id",
+      "cf-worker",
+      "connection",
+      "host",
+      "traceparent",
+      "x-forwarded-for",
+      "x-forwarded-proto"
+    ]
+  },
+  "payload": {
+    "name": "Pessoa Ficticia",
+    "agentId": "3FD7854EF6F140CDD83C36C26FA740BB",
+    "channel": "WHATSAPP",
+    "protocol": 1484,
+    "channelId": "3FD9E15DC5E290B7A34B0A44ACAD6507",
+    "contextId": "3FD9E15DC5E290B7A34B0A44ACAD6507-550000000000",
+    "recipient": "550000000000",
+    "interactionId": "3FE06E36366451D11F6326F59A88EEE8"
+  }
+}

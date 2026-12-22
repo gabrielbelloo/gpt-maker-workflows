@@ -1,8 +1,8 @@
 // Lógica de GPTM | CORE | INGESTAO | WEBHOOK e GPTM | CORE | INGESTAO | NORMALIZACAO.
 // Funções puras: testadas em tests/workflows/webhook.test.mjs e embutidas nos Code nodes.
 //
-// Contrato dos webhooks do GPT Maker: chaves de evento documentadas; campos são HIPÓTESE
-// (referência do prompt mestre, docs/project/WEBHOOK_CATALOG.md) até haver amostras reais.
+// Contrato dos webhooks do GPT Maker: chaves de evento documentadas; campos confirmados por amostras reais do
+// canal Z_API (2026-12-22, docs/project/WEBHOOK_CATALOG.md); anexos e outros canais ainda são hipótese.
 // Por isso a ingestão só exige o mínimo (cliente pelo segredo, agente do cliente) e guarda o bruto;
 // a normalização é tolerante e marca como falha o que não entende, para reprocessar depois.
 
@@ -67,7 +67,8 @@ function agentOf(body) {
   return str(body && body.agentId) || str(body && body.assistantId);
 }
 
-// Chave de deduplicação pelo ID nativo; sem ID, o SQL usa o hash do corpo (null aqui).
+// Chave de deduplicação pelo ID nativo; sem ID (onTransfer, onLackKnowLedge), o SQL usa o hash do corpo dentro de uma
+// janela de tempo (null aqui): esses eventos não trazem data, e dois legítimos do mesmo cliente têm corpo idêntico.
 function nativeKey(event, body) {
   if (event === 'onNewMessage') {
     const id = str(body.messageId);
@@ -130,6 +131,13 @@ function mediaOf(b) {
 
 const ROLE_MAP = { user: 'user', assistant: 'assistant', human: 'human', agent: 'assistant', contact: 'user' };
 
+// Mensagem interna do agente, que a API de mensagens não lista (amostras reais de 2026-12-22): resultado de ferramenta
+// (role tool) e a chamada dela (assistant sem texto nem anexo). Não é conversa; fica só no evento bruto.
+function isInternalMessage(b) {
+  const role = (str(b.role) || '').toLowerCase();
+  return role === 'tool' || (role === 'assistant' && !str(b.message) && mediaOf(b) === null);
+}
+
 // Campos de atendimento sem identificação de contato (nome, telefone, e-mail, conta do atendente ficam só no bruto).
 // summary/observation são texto livre (como messages.text): sujeitos à retenção de 12 meses.
 const DETAIL_FIELDS = ['protocol', 'channel', 'summary', 'observation', 'category', 'categorizedBy', 'humanParticipated',
@@ -150,6 +158,7 @@ function normalizeEvents(events) {
       const id = str(b.messageId);
       if (!id) { fail('message_id_missing'); continue; }
       if (!context) { fail('context_id_missing'); continue; }
+      if (isInternalMessage(b)) { out.processed.push({ id: e.id }); continue; }
       const role = str(b.role);
       out.messages.push({
         event_id: e.id, workspace_id: e.workspace_id, message_id: id, context_id: context, agent_id: agent,
@@ -231,5 +240,5 @@ function refusalOf(prep, event) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { deepClean, perEvent, batchSummary, sqlJson, refusalOf, prepareInbound, inboundResponse, normalizeEvents, safeHeaders, toIso, nativeKey, agentOf, WEBHOOK_EVENTS, SECRET_FORMAT };
+  module.exports = { deepClean, perEvent, batchSummary, sqlJson, refusalOf, prepareInbound, inboundResponse, normalizeEvents, isInternalMessage, safeHeaders, toIso, nativeKey, agentOf, WEBHOOK_EVENTS, SECRET_FORMAT };
 }
