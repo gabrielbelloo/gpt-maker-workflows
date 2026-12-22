@@ -73,7 +73,8 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 | 9. Normalização | Ativa (varredura por minuto) |
 
 ### Captura com o analista (2026-12-22, decisão do usuário: "Usar o analista")
-- **Estado temporário no GPT Maker** (desfazer ao fim da captura): canal `teste` (Z_API) vinculado ao `GPTM | ANALISTA | POC` e os 6 webhooks do projeto configurados nele. Antes: canal sem agente e as 8 chaves vazias. `PUT /v2/agent/{id}/webhooks` com 6 chaves → 200; `onCreateEvent` e `onCancelEvent` continuaram vazias (teste).
+- **Encerrada em 2026-12-22, 20:18 UTC**: canal sem agente, 8 webhooks vazios, configuração do analista igual à original (conferido por GET) e túnel parado. `PUT /v2/agent/{id}/webhooks` com `""` **limpa** o webhook (teste).
+- Estado durante a captura: canal `teste` (Z_API) vinculado ao `GPTM | ANALISTA | POC` e os 6 webhooks do projeto configurados nele. Antes: canal sem agente e as 8 chaves vazias. `PUT /v2/agent/{id}/webhooks` com 6 chaves → 200; `onCreateEvent` e `onCancelEvent` continuaram vazias (teste).
 - Efeitos no período: quem escrever para o número de teste recebe resposta do analista (só JSON); chamadas de análise também geram eventos.
 - `enabledHumanTransfer` do analista ligado em 2026-12-22 (era `false`; autorizado) para tentar disparar `onTransfer` (**hipótese**). `PUT /v2/agent/{id}/settings` com a configuração completa → 200; o GET mostrou só esse campo alterado.
 - Desfazer: canal com `agentId: null`; os 6 webhooks com `""`; `enabledHumanTransfer: false`; depois parar o túnel.
@@ -92,13 +93,13 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 - `finishAt` é igual à hora da última resposta do agente, mas o evento chegou 10 min depois. Encerramento automático por inatividade, com a hora da última mensagem (visto de novo na 2ª amostra).
 - Normalizado sem erro: atendimento `RESOLVED` com as três datas.
 
-### Contrato dos 6 eventos (44 amostras, 2026-12-22, um canal Z_API, um agente) — confirmado por amostra
+### Contrato dos 6 eventos (52 amostras, 2026-12-22, um canal Z_API, um agente) — confirmado por amostra
 | Evento | Amostras | ID nativo | Data no corpo | Observação |
 |---|---|---|---|---|
-| `onNewMessage` | 35 | `messageId` | `date` | Boa parte são mensagens internas (ferramenta) |
+| `onNewMessage` | 42 | `messageId` | `date` | Boa parte são mensagens internas (ferramenta) |
 | `onStartInteraction` | 3 | `interactionId` | não | Todo atendimento novo |
 | `onFirstInteraction` | 1 | `interactionId` | não | Junto com `onStartInteraction`, quando o chat é novo (a conversa tinha sido recriada segundos antes) |
-| `onTransfer` | 2 | não | não | Corpo só muda se mudar o nome do contato; `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
+| `onTransfer` | 3 | não | não | Corpo só muda se mudar o nome do contato; `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
 | `onLackKnowLedge` | 1 | não | não | `question` é a pergunta reescrita pelo agente; chegou antes da resposta |
 | `onFinishInteraction` | 2 | `interactionId` | `startAt`, `transferAt`, `finishAt` | Único com `workspaceId` |
 

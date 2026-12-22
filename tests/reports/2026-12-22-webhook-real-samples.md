@@ -19,4 +19,6 @@
 |---|---|
 | Mensagens internas | Nenhuma das internas foi gravada; ficaram 4 respostas do agente e 4 mensagens do cliente |
 | Foto e áudio | Gravados com o link em `messages.media` |
-| Transferência repetida com corpo idêntico | **Ainda não verificada com evento real** (a 2ª veio com outro nome de contato, então o corpo era diferente); coberta em `tests/db/test_inbound.py` |
+| Transferência repetida com corpo idêntico | Confirmada: 3ª transferência, 11 min depois da 2ª e com corpo idêntico, entrou como evento novo (na versão antiga seria descartada) |
+
+Total ao encerrar: 52 eventos, 0 repetidos, 0 falhas, 0 dados pessoais nas fixtures.

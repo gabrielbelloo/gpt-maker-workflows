@@ -29,7 +29,7 @@ Ordem interna ajustada por dependência técnica, sem mudar módulos nem respons
 | 2.6a ✅ | `external_actions`; `CORE \| SAIDA \| ALERTA` (modo sombra, deduplicação, limite por hora), `ACAO \| EXECUTOR` (escritas no GPT Maker só por ação aprovada, uma vez, D-047/D-056); decisões no banco (`action-decide.sql`) | 2.2 | Ação aprovada executada uma vez mesmo com execuções sobrepostas; alerta deduplicado; incerta nunca repetida |
 | 2.6b | `CORE \| SAIDA \| SHEETS`, `APROVACAO \| LEITURA`; teste real de alerta em modo sombra | 2.6a + credencial Google + planilha + canal `GPTM \| ALERTAS` conectado + telefone de sombra | Aprovação lida da planilha executada uma vez mesmo com leitura repetida; linha adulterada recusada; alerta real recebido uma vez |
 | 2.7 ✅ | `CORE \| MANUTENCAO \| RETENCAO`; importação dos 90 dias (quando houver token real; já coberta pela 1ª sincronização, D-048) | 2.3 | Retenção apaga só o que passou de 12 meses; importação retomável |
-| 2.8 | Amostras reais de webhooks: túnel + configuração dos webhooks **(exige autorização)**; contrato no WEBHOOK_CATALOG | 2.4 + autorização | Payloads reais validados contra as fixtures |
+| 2.8 ✅ | Amostras reais de webhooks: túnel + configuração dos webhooks **(exige autorização)**; contrato no WEBHOOK_CATALOG | 2.4 + autorização | Payloads reais validados contra as fixtures |
 
 Sem token real, 2.1–2.6 avançam no sandbox; 2.7 (importação) e a homologação dependem do token.
 
