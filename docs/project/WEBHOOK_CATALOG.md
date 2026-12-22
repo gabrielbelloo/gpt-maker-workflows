@@ -71,3 +71,9 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 | 5. Publicar a ingestão | Publicada; pelo túnel: segredo inválido → 404, segredo certo sem agente → 400 `agent_missing` (registros de teste apagados) |
 | 6. Configurar webhooks | Aguardando a escolha do agente (passo 1) |
 | 9. Normalização | Ativa (varredura por minuto) |
+
+### Captura com o analista (2026-12-22, decisão do usuário: "Usar o analista")
+- **Estado temporário no GPT Maker** (desfazer ao fim da captura): canal `teste` (Z_API) vinculado ao `GPTM | ANALISTA | POC` e os 6 webhooks do projeto configurados nele. Antes: canal sem agente e as 8 chaves vazias. `PUT /v2/agent/{id}/webhooks` com 6 chaves → 200; `onCreateEvent` e `onCancelEvent` continuaram vazias (teste).
+- Efeitos no período: quem escrever para o número de teste recebe resposta do analista (só JSON); chamadas de análise também geram eventos.
+- `enabledHumanTransfer` está `false` no analista: **hipótese** de que `onTransfer` não dispare assim. Ligar é alteração de configuração (exige autorização).
+- Desfazer: canal com `agentId: null`; os 6 webhooks com `""`; depois parar o túnel.

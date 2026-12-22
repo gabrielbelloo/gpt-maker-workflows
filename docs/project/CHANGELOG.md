@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22 — Incremento 2.8 (captura com o analista)
+- Com autorização: canal `teste` vinculado ao analista e 6 webhooks configurados, temporariamente (D-063). Nenhum evento real recebido ainda.
+- Docker parou de novo; Postgres, n8n, proxy e túnel religados. Endereço novo do túnel levou 4 min para entrar no DNS (RUNBOOK).
+
 ## 2026-12-21 — Incremento 2.8 (captura, com autorização)
 - Túnel público restrito (nginx + cloudflared, perfil `tunnel`) na branch `feat/gptm-webhook-tunnel` da stack; só o caminho da ingestão passa.
 - Segredo do sandbox gerado; `GPTM | CORE | INGESTAO | WEBHOOK` publicado e `GPTM | CORE | INGESTAO | NORMALIZACAO` ativo; recepção validada pelo túnel.
