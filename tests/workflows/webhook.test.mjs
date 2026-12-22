@@ -132,7 +132,9 @@ test('amostras reais: os 6 eventos passam na ingestão e na normalização', () 
   }
   const n = normalizeEvents(all.map(({ type, body }, i) => ({ id: i + 1, workspace_id: 'W1', event_type: type, payload: body, received_at: '2026-12-22T19:50:00Z' })));
   assert.deepEqual(n.failed, []);
-  assert.ok(n.messages.length > 0 && n.messages.every((m) => ['user', 'assistant'].includes(m.role) && m.text), 'só conversa visível');
+  assert.ok(n.messages.length > 0 && n.messages.every((m) => ['user', 'assistant'].includes(m.role) && (m.text || m.media)), 'só conversa visível');
+  assert.deepEqual(n.messages.filter((m) => m.media).map((m) => [m.role, Object.keys(m.media).join(), m.text]).sort(),
+    [['user', 'audios', ''], ['user', 'images', '']], 'foto e áudio do cliente ficam, com o link em lista');
   const internal = all.filter((x) => x.type === 'onNewMessage' && isInternalMessage(x.body)).length;
   assert.ok(internal > 0);
   assert.equal(n.processed.length, internal + all.filter((x) => x.type === 'onLackKnowLedge').length, 'internas processadas sem virar mensagem');

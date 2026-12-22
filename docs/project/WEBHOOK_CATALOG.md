@@ -30,7 +30,7 @@ Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCance
 - Só `onFinishInteraction` traz `workspaceId` no exemplo: como associar os demais ao workspace? (hipótese: pelo agente cadastrado)
 - Chave de idempotência por evento: `messageId` (mensagem), `interactionId` + tipo (atendimento); `onTransfer` e `onLackKnowLedge` sem ID próprio no exemplo.
 - ~~Formato e fuso das datas~~: ISO 8601 em UTC (confirmado, 2026-12-22).
-- Anexos (`images`, `audios`, `documents`, `videos`): URLs públicas? expiram?
+- Anexos: foto e áudio confirmados, link **público** (ver contrato); falta saber se expiram e o formato de documento e vídeo.
 - Entrega: retry? duplicatas? ordem?
 - Webhooks já configurados nos agentes do piloto apontam para outro sistema? (uma URL por evento)
 
@@ -89,19 +89,21 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 
 ### `onFinishInteraction` (1 amostra, 2026-12-22)
 - Os 19 campos da referência vieram, nenhum a mais. `contextId` = `chat_id`; `interactionId` = o da API; `recipient` = telefone só com dígitos; `protocol` é número; datas ISO 8601 em UTC; `category`, `categorizedBy`, `observation` e `agentTransferAt` nulos; `humanParticipated` booleano.
-- `finishAt` é igual à hora da última resposta do agente, mas o evento chegou 10 min depois. **Hipótese**: encerramento automático por inatividade, com a hora da última mensagem.
+- `finishAt` é igual à hora da última resposta do agente, mas o evento chegou 10 min depois. Encerramento automático por inatividade, com a hora da última mensagem (visto de novo na 2ª amostra).
 - Normalizado sem erro: atendimento `RESOLVED` com as três datas.
 
-### Contrato dos 6 eventos (23 amostras, 2026-12-22, um canal Z_API, um agente) — confirmado por amostra
+### Contrato dos 6 eventos (44 amostras, 2026-12-22, um canal Z_API, um agente) — confirmado por amostra
 | Evento | Amostras | ID nativo | Data no corpo | Observação |
 |---|---|---|---|---|
-| `onNewMessage` | 17 | `messageId` | `date` | 8 das 17 são mensagens internas (ferramenta) |
-| `onStartInteraction` | 2 | `interactionId` | não | Todo atendimento novo |
+| `onNewMessage` | 35 | `messageId` | `date` | Boa parte são mensagens internas (ferramenta) |
+| `onStartInteraction` | 3 | `interactionId` | não | Todo atendimento novo |
 | `onFirstInteraction` | 1 | `interactionId` | não | Junto com `onStartInteraction`, quando o chat é novo (a conversa tinha sido recriada segundos antes) |
-| `onTransfer` | 1 | não | não | `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
+| `onTransfer` | 2 | não | não | Corpo só muda se mudar o nome do contato; `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
 | `onLackKnowLedge` | 1 | não | não | `question` é a pergunta reescrita pelo agente; chegou antes da resposta |
-| `onFinishInteraction` | 1 | `interactionId` | `startAt`, `transferAt`, `finishAt` | Único com `workspaceId` |
+| `onFinishInteraction` | 2 | `interactionId` | `startAt`, `transferAt`, `finishAt` | Único com `workspaceId` |
 
 - Em todos, exatamente os campos da referência: nenhum a mais, nenhum a menos. Nenhuma entrega repetida. Fixtures anonimizadas em `tests/fixtures/webhooks/real/`.
 - Eventos de início sem data: `interactions.start_at` fica vazio até a sincronização (de hora em hora) trazer o valor da API; `interaction_events.occurred_at` usa a hora de recebimento.
-- **Em aberto**: anexos (foto, áudio, documento) sem amostra real; menos de 5 amostras em 5 dos 6 eventos (meta da skill); outros canais; repetição de entrega em caso de erro nosso; atendimento encerrado quando o chat é apagado (na API ficou `RESOLVED`; até 19:50 UTC sem `onFinishInteraction`); na API o atendimento transferido ficou sem `transferAt`.
+- **Anexos**: `images` e `audios` são listas de links (`https://gpt-files.com/…`, sem extensão), com `message` vazio; foto e áudio vêm em eventos separados. O link abre **sem autenticação** (HEAD → 200, `image/jpeg` e `audio/ogg`): tratar como dado pessoal (D-066). Na API a mesma mensagem tem `type` `IMAGE`/`AUDIO` e `imageUrl`/`audioUrl`.
+- **Encerramento automático**: `onFinishInteraction` chegou 10 minutos depois da última mensagem nos 2 casos, com `finishAt` igual à hora dela. Atendimento encerrado porque o chat foi apagado não gerou o evento (24 min de espera): quem reconcilia é a sincronização.
+- **Em aberto**: documento e vídeo sem amostra real; menos de 5 amostras em 5 dos 6 eventos (meta da skill); outros canais; repetição de entrega em caso de erro nosso; na API o atendimento transferido ficou sem `transferAt`.
