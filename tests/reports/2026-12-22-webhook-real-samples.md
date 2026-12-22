@@ -13,4 +13,4 @@
 | `GPTM \| CORE \| TESTES \| INGESTAO` | Sem regressão | 25/25, execução 1815 |
 
 **Problemas encontrados e corrigidos (D-065)**: deduplicação sem prazo de eventos sem data; mensagens internas gravadas como conversa.
-**Limites**: um canal, um agente; sem anexos; 1 ou 2 amostras em 5 dos 6 eventos (meta: 5). As versões corrigidas ainda não foram publicadas nem verificadas com evento real.
+**Limites**: um canal, um agente; sem anexos; 1 ou 2 amostras em 5 dos 6 eventos (meta: 5). Versões corrigidas publicadas às 19:55 UTC (código novo conferido na versão ativa); ainda não verificadas com evento real.
