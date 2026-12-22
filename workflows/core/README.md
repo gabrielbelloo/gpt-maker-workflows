@@ -138,7 +138,7 @@ Executa ações aprovadas **uma única vez** (D-047, D-056). **Não ativado** (e
 Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha (`APROVACAO | LEITURA`) chega no 2.6b, com a credencial Google.
 
 ## GPTM | CORE | MANUTENCAO | RETENCAO (`gptmCoreRetenc01`)
-Retenção de dados pessoais de 12 meses (D-010, D-059). **Não ativado**: apaga dados, exige autorização.
+Retenção de dados pessoais de 12 meses (D-010, D-059). **Ativo desde 2026-12-22** (autorizado pelo usuário); apaga dados.
 
 | Item | Descrição |
 |---|---|

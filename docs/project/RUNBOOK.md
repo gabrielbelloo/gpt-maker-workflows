@@ -164,8 +164,9 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 ```powershell
 python -I -c "import sys,pathlib; sys.path.insert(0,'db'); from pg import psql; q=pathlib.Path('workflows/core/sql/retention-preview.sql').read_text(encoding='utf-8').strip().rstrip(';'); print(psql('PREPARE s AS '+q+'; EXECUTE s(12, NULL);'))"
 ```
-- Ordem das colunas: mensagens, atendimentos, eventos, eventos abertos, eventos de atendimento, saídas do analista, ações, falhas, ações abertas, contatos. Em 2026-12-21: tudo 0 (o sandbox só tem dados de dezembro de 2026).
-- Ativar `GPTM | CORE | MANUTENCAO | RETENCAO` **apaga dados**: só com autorização expressa. Depois de ativo, conferir `SELECT * FROM maintenance_runs ORDER BY id DESC LIMIT 10;`.
+- Ordem das colunas: mensagens, atendimentos, eventos, eventos abertos, eventos de atendimento, saídas do analista, ações, falhas, ações abertas, contatos, chats. Em 2026-12-21: tudo 0 (o sandbox só tem dados de dezembro de 2026).
+- `GPTM | CORE | MANUTENCAO | RETENCAO` ativo desde 2026-12-22 (autorizado); roda no minuto 17 de cada hora e **apaga dados**. Conferir: `SELECT * FROM maintenance_runs ORDER BY id DESC LIMIT 10;` (só registra quando apagou algo). Reimportar o workflow o despublica: publicar de novo exige autorização. Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreRetenc01`.
+- Conferir o que está ativo: `docker exec -u node n8n-waha-local-n8n-1 n8n list:workflow --active=true` (com `N8N_LOG_LEVEL=error` a lista não aparece).
 - `more = true` por muitas horas seguidas: o volume passou do lote; aumentar `RETENTION_LIMITS.batch` em `workflows/core/src/retention.js` e regenerar.
 - Aviso "itens abertos além do prazo": evento parado na fila ou ação em andamento há mais de 12 meses; resolver o item (reprocessar ou marcar `failed`/`expired`) para que a retenção o alcance.
 - O expurgo não pode ser desfeito (só restaurando um backup anterior).
