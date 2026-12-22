@@ -28,6 +28,15 @@ class AnonymizeTest(unittest.TestCase):
         self.assertTrue(a["message"].startswith("<texto anonimizado"))
         self.assertEqual(a["nested"][0]["humanEmail"], "pessoa@exemplo.test")
 
+    def test_real_whatsapp_format(self):
+        # Formato visto em 2026-12-22 (valores fictícios): contextId com telefone no fim, data ISO, IDs com muitos dígitos.
+        raw = {"contextId": "3FD0AA00BB0000CC00DD11EE22FF3344-5511987654321", "date": "2026-12-22T19:09:07.254+00:00",
+               "messageId": "3FD1234567890123456789012345ABCD", "contactPhone": "5511987654321", "referral": None}
+        a = W.anonymize(raw)
+        self.assertEqual(a["contextId"], "3FD0AA00BB0000CC00DD11EE22FF3344-5500000000000")
+        self.assertEqual((a["date"], a["messageId"]), (raw["date"], raw["messageId"]), "datas e IDs não mudam")
+        self.assertNotIn("987654321", json.dumps(a))
+
     def test_compare_reports_missing_new_and_types(self):
         lines = "\n".join(W.compare("onNewMessage", [{"messageId": "1", "extra": None}, {"messageId": "2", "extra": 3}]))
         self.assertIn("| `messageId` | string | 2/2 | 0 | esperado |", lines)
