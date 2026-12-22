@@ -1,0 +1,344 @@
+{
+  "id": "gptmTestCredit01",
+  "name": "GPTM | ESTRATEGICO | TESTES | CREDITOS",
+  "nodes": [
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM external_actions WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM daily_credit_usages WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM credit_balance_snapshots WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM agents WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM tenants WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSCREDTESTE', 'Teste creditos (ficticio)'), ('WSCREDOUTRO', 'Outro (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSCREDTESTE', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {\"credits\": {\"anomaly_factor\": 2, \"median_window_days\": 14}}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {\"provider\": \"gptmaker\", \"channel_id\": \"CANALFICTICIO\", \"shadow_recipients\": [\"5511900000002\"]}}', 'teste'), ('WSCREDOUTRO', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {\"credits\": {\"anomaly_factor\": 2, \"median_window_days\": 14}}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {\"provider\": \"gptmaker\", \"channel_id\": \"CANALFICTICIO\", \"shadow_recipients\": [\"5511900000002\"]}}', 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, synced_at) VALUES ('WSCREDTESTE', 'AGCRED1', 'Agente ficticio', now()), ('WSCREDOUTRO', 'AGCRED2', 'Outro agente', now());\nINSERT INTO credit_balance_snapshots (workspace_id, credits, plan_status) VALUES ('WSCREDTESTE', 5000, 'TRIAL');\nINSERT INTO daily_credit_usages (workspace_id, agent_id, day, model, credits)\n  SELECT w.ws, w.ag, (now() AT TIME ZONE 'America/Sao_Paulo')::date - g, 'GPT_6_LUNA', CASE WHEN g = 1 AND w.ws = 'WSCREDTESTE' THEN 500 ELSE 100 END\n    FROM generate_series(1, 40) g, (VALUES ('WSCREDTESTE', 'AGCRED1'), ('WSCREDOUTRO', 'AGCRED2')) AS w(ws, ag);\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000003",
+      "name": "Escopo 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCREDTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000004",
+      "name": "Coleta 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-coleta.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000005",
+      "name": "Escopo 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCREDTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000006",
+      "name": "Coleta 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-coleta.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000007",
+      "name": "Escopo 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCREDTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000008",
+      "name": "Relatorio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000009",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n (SELECT count(*) FROM external_actions WHERE workspace_id = 'WSCREDTESTE' AND source = 'a14:anomalia') AS ws_actions,\n (SELECT count(*) FROM external_actions WHERE workspace_id = 'WSCREDOUTRO') AS other_actions,\n (SELECT count(*) FROM external_actions WHERE workspace_id = 'WSCREDTESTE' AND status IN ('executing', 'sending', 'executed')) AS ws_sent,\n (SELECT payload->'body'->>'message' FROM external_actions WHERE workspace_id = 'WSCREDTESTE' LIMIT 1) AS message,\n (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSCREDTESTE') AS ws_failures,\n (SELECT count(*) FROM daily_credit_usages WHERE workspace_id = 'WSCREDTESTE') AS ws_usages;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000010",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const c = $('Contar').first().json;\nconst r1 = $('Coleta 1').first().json, r2 = $('Coleta 2').first().json, w = $('Relatorio').first().json;\nconst monday = new Date(`${w.week_end}T00:00:00Z`).getUTCDay() === 0 && new Date(`${w.week_start}T00:00:00Z`).getUTCDay() === 1;\nconst checks = [\n  ['anomalia detectada no total e no agente', r1.anomalies.length === 1 && r1.anomalies[0].scopes.join() === 'total,AGCRED1', r1],\n  ['um alerta pedido, nada enviado', r1.alerts_created === 1 && Number(c.ws_actions) === 1 && Number(c.ws_sent) === 0, { r1, c }],\n  ['texto do alerta: modo sombra, valores e projecao', String(c.message).startsWith('[GPTM | MODO SOMBRA] ') && c.message.includes('500 créditos (mediana dos dias anteriores: 100)') && c.message.includes('cerca de 38 dias'), c.message],\n  ['segunda coleta nao repete o alerta', r2.alerts_created === 0 && r2.alerts_duplicate === 1, r2],\n  ['leitura recusada vira falha registrada e nao apaga o historico', r1.read_failures >= 2 && r1.read_failures === r1.reads && Number(c.ws_failures) >= 1 && Number(c.ws_usages) === 40, { r1, c }],\n  ['outro cliente intacto', Number(c.other_actions) === 0, c],\n  ['relatorio: semana fechada de segunda a domingo, com a anterior e o modelo', monday && [700, 1100].includes(w.credits) && w.previous_credits === 700 && w.by_model[0].id === 'GPT_6_LUNA' && w.by_agent[0].name === 'Agente ficticio' && w.projection.days_left === 38, w],\n];\nconst failed = checks.filter((x) => !x[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length,\n  details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000011",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM external_actions WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM daily_credit_usages WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM credit_balance_snapshots WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM agents WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nDELETE FROM tenants WHERE workspace_id IN ('WSCREDTESTE', 'WSCREDOUTRO');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a3a0000-0000-4000-8000-000000000012",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 1": {
+      "main": [
+        [
+          {
+            "node": "Coleta 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coleta 1": {
+      "main": [
+        [
+          {
+            "node": "Escopo 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 2": {
+      "main": [
+        [
+          {
+            "node": "Coleta 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coleta 2": {
+      "main": [
+        [
+          {
+            "node": "Escopo 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 3": {
+      "main": [
+        [
+          {
+            "node": "Relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

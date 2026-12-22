@@ -1,0 +1,513 @@
+{
+  "id": "gptmEstCredCol1",
+  "name": "GPTM | ESTRATEGICO | CREDITOS | COLETA",
+  "nodes": [
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000001",
+      "name": "Todo dia as 08h00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nreturn [{ json: creditParams($input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000004",
+      "name": "Clientes e agentes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/credits-tenants.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000005",
+      "name": "Planejar leituras",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nreturn planReads($input.all().map((i) => i.json), Date.now()).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000006",
+      "name": "Ler API",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000007",
+      "name": "Normalizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nconst r = normalizeReads($('Planejar leituras').all().map((i) => i.json), $input.all().map((i) => i.json));\nreturn [{ json: { balances: JSON.stringify(r.balances), usages: JSON.stringify(r.usages), failures: r.failures, reads: $('Planejar leituras').all().length } }];\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000008",
+      "name": "Gravar coleta",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/credits-save.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.balances, $json.usages ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000009",
+      "name": "Ler consumo",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/credits-series.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000010",
+      "name": "Avaliar anomalias",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nconst alerts = anomalyAlerts($input.all().map((i) => i.json), Date.now());\nreturn alerts.length ? alerts.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000011",
+      "name": "Ha anomalia",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000012",
+      "name": "Pedir alerta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-alerta.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000013",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nconst alerts = $('Avaliar anomalias').all().map((i) => i.json).filter((a) => a._none !== true);\nconst asked = alerts.length ? $input.all().map((i) => i.json) : [];\nconst n = $('Normalizar').first().json, g = $('Gravar coleta').first().json;\nconst events = [...creditFailures(n.failures), ...alertFailures(alerts, asked)];\nconst sum = (k) => asked.reduce((a, r) => a + (Number(r[k]) || 0), 0);\nreturn [{ json: { reads: n.reads, read_failures: n.failures.length, balances: Number(g.balances), usages: Number(g.usages),\n  anomalies: alerts.map((a) => ({ workspace_id: a.workspace_id, day: a.dedup_key, scopes: a.anomalies.map((x) => x.scope) })),\n  alerts_created: sum('created'), alerts_duplicate: sum('duplicate'), failure_events: events } }];\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000014",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000015",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.first().json.failure_events.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000016",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3080,
+        200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6a1a0000-0000-4000-8000-000000000017",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures_recorded = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Todo dia as 08h00": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Clientes e agentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clientes e agentes": {
+      "main": [
+        [
+          {
+            "node": "Planejar leituras",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejar leituras": {
+      "main": [
+        [
+          {
+            "node": "Ler API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler API": {
+      "main": [
+        [
+          {
+            "node": "Normalizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar": {
+      "main": [
+        [
+          {
+            "node": "Gravar coleta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar coleta": {
+      "main": [
+        [
+          {
+            "node": "Ler consumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler consumo": {
+      "main": [
+        [
+          {
+            "node": "Avaliar anomalias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar anomalias": {
+      "main": [
+        [
+          {
+            "node": "Ha anomalia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha anomalia": {
+      "main": [
+        [
+          {
+            "node": "Pedir alerta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir alerta": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 1800
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

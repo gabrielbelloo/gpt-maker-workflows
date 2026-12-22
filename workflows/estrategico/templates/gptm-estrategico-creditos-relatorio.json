@@ -1,0 +1,158 @@
+{
+  "id": "gptmEstCredRel1",
+  "name": "GPTM | ESTRATEGICO | CREDITOS | RELATORIO",
+  "nodes": [
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000001",
+      "name": "Segunda as 08h30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nreturn [{ json: creditParams($input.first().json) }];\n"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000004",
+      "name": "Ler consumo",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/credits-series.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000005",
+      "name": "Montar relatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nreturn $input.all().map((i) => ({ json: weeklyReport(i.json, Date.now()) }));\n"
+      }
+    }
+  ],
+  "connections": {
+    "Segunda as 08h30": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Ler consumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler consumo": {
+      "main": [
+        [
+          {
+            "node": "Montar relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 300
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -58,7 +58,7 @@ Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUD
 | `GET /v2/agent/{id}/webhooks` | 200 | Objeto com as 8 chaves de evento; todas `null` quando não configuradas |
 | `GET /v2/agent/{id}/intentions` | 200, `{data:[], count}` | Intenção = chamada HTTP configurada (`url`, `httpMethod`, `requestBody`, `instructions`…) |
 | `GET /v2/agent/{id}/trainings` | 200, `{data:[], count}` | Tipos observados: só `TEXT` |
-| `GET /v2/agent/{id}/credits-spent?year&month` | 200 | `{total, data:[{year,month,day,model,credits}]}` — consumo por dia **e por modelo** |
+| `GET /v2/agent/{id}/credits-spent?year&month` | 200 | `{total, data:[{year,month,day,model,credits}]}` — consumo por dia **e por modelo**. Dia em horário de Brasília (inferido por teste, 2026-12-22); `year` obrigatório (400 sem ele); sem consumo → `data: []`; agente inexistente → 400 com corpo vazio |
 | `GET /v2/workspace/{id}/chats` | 200, **lista direta** (sem `data`) | `page`/`pageSize` aceitos; página vazia ao passar do fim. Campos extras: `contactId`, `channelId`, `type` (API/WIDGET/Z_API), `conversationType`, `lastMessageMetadata`… |
 | `GET /v2/chat/{id}/messages` | 200, lista | `role`: user/assistant/system; `type`: TEXT/NOTIFICATION; `time` epoch ms; `metadata.protocol` |
 | `GET /v2/workspace/{id}/interactions` | 200; em 2026-12-18 veio como `{pages, count, pageSize, page, data}` (pageSize padrão 10; antes registrado como lista) | Campos extras: `contactId`, `contactName`, `channelType`, `protocol`, `userLogin`, `categoryName`, `observation`; status observados RUNNING/RESOLVED |
