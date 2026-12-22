@@ -157,6 +157,7 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - URL de cada evento: `<endereço do túnel>/webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/<GPTM_WEBHOOK_SECRET_SANDBOX>/<evento>`; o segredo só no `.env`.
 - O endereço muda a cada início do `cloudflared`: os webhooks configurados no agente param de chegar (precisam ser reconfigurados com autorização). Ao encerrar a captura, esvaziar os webhooks do agente antes de parar o túnel.
 - Conferência: fora do caminho do webhook tudo deve responder 404.
+- O endereço novo pode levar alguns minutos para entrar no DNS, mesmo com o túnel conectado (4 min em 2026-12-22): esperar, sem recriar o contêiner. Se o log não mostrar endereço novo após uma queda do Docker, recriar só o `cloudflared` (`up -d --no-deps --force-recreate cloudflared`).
 
 ## Retenção de dados (2.7, testado em 2026-12-21)
 - Prévia sem efeito, todos os clientes (só conta):
