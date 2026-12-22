@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 — Contrato real dos webhooks (2.8, D-065)
+- 23 amostras reais dos 6 eventos, anonimizadas em `tests/fixtures/webhooks/real/`; campos iguais aos da referência.
+- Correção: `onTransfer` e `onLackKnowLedge` (sem data nem ID) deduplicados só em janela de 10 minutos; mensagens internas do agente não entram mais em `messages`.
+- Testes: 97/97 unitários, 9/9 de banco da ingestão, 25/25 no n8n (execução 1815). Versões corrigidas **ainda não publicadas**.
+
 ## 2026-12-22 — Retenção: telefone no identificador do chat (D-064)
 - Migração `0008` e `retention-chats.sql`: chats sem atividade há 12 meses têm o telefone do `chat_id` trocado por código aleatório em todas as tabelas; caminho das ações antigas também.
 - Testes: 8/8 de banco, 7/7 no n8n (execução 1771), demais suítes sem regressão.

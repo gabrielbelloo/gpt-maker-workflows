@@ -25,11 +25,11 @@ Eventos documentados fora do escopo atual (não usar): `onCreateEvent`, `onCance
 - A arquitetura trata o webhook como sinal e reconcilia chats e atendimentos pela API ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Questões técnicas abertas (Fase 1)
-- `assistantId` (mensagens, falta de conhecimento) × `agentId` (atendimentos): mesmo identificador? (hipótese: sim)
-- `contextId` × `chatId`: o schema de Interaction sugere equivalência (doc parcial).
+- ~~`assistantId` × `agentId`~~: mesmo identificador (confirmado, 2026-12-22).
+- ~~`contextId` × `chatId`~~: iguais no WhatsApp (Z_API) (confirmado, 2026-12-22).
 - Só `onFinishInteraction` traz `workspaceId` no exemplo: como associar os demais ao workspace? (hipótese: pelo agente cadastrado)
 - Chave de idempotência por evento: `messageId` (mensagem), `interactionId` + tipo (atendimento); `onTransfer` e `onLackKnowLedge` sem ID próprio no exemplo.
-- Formato e fuso de `date`, `startAt`, `finishAt`, `transferAt`.
+- ~~Formato e fuso das datas~~: ISO 8601 em UTC (confirmado, 2026-12-22).
 - Anexos (`images`, `audios`, `documents`, `videos`): URLs públicas? expiram?
 - Entrega: retry? duplicatas? ordem?
 - Webhooks já configurados nos agentes do piloto apontam para outro sistema? (uma URL por evento)
@@ -39,7 +39,7 @@ Use a skill `webhook-contract-validation` para fechar cada item.
 ## Ingestão implementada (2026-12-19, incremento 2.4 — testada só com fixtures fictícias)
 - URL: `POST /webhook/5b1a0000-aaaa-4bbb-8ccc-000000000001/gptm/{segredo}/{evento}`, uma por evento (o prefixo é o `webhookId` do node, que o n8n 3.6.6 exige em caminhos com parâmetro — confirmado por teste em 2026-12-21). Segredo de 32–128 caracteres `[A-Za-z0-9_-]`, guardado como sha256 em `tenants`. Endereço público só com túnel (2.8).
 - Mínimo exigido: corpo objeto JSON (≤512 KB) e agente (`agentId` ou `assistantId`) cadastrado no cliente. O resto é validado na normalização; o que falhar fica `failed` com o motivo e pode ser reprocessado depois de ajustar o contrato.
-- Deduplicação: `messageId` (mensagem), `interactionId` + evento (atendimentos), hash do corpo (`onTransfer`, `onLackKnowLedge`, ou quando falta o ID). **Risco**: duas entregas legítimas com corpo idêntico (sem data no payload) viram uma; o contador `duplicates` guarda quantas vezes chegou. Validar com a 1ª amostra real.
+- Deduplicação: `messageId` (mensagem), `interactionId` + evento (atendimentos), hash do corpo em janela de 10 minutos (`onTransfer`, `onLackKnowLedge`, ou quando falta o ID; D-065). As amostras reais confirmaram que esses dois não trazem data nem ID: sem a janela, a segunda transferência do mesmo cliente seria descartada.
 - Mensagem → chat: `chats.chat_id = contextId` ou `chats.context_id = contextId` (**hipótese**; confirmado só para chats da API: `public-api-<agente>-<contextId>`). Sem chat, a mensagem espera a sincronização criar o chat (até ~10 h).
 - Datas aceitas: epoch ms, epoch s ou ISO, entre 2000 e 2100 (formato real é hipótese); fora disso o campo fica vazio e vale a hora de recebimento.
 - Cabeçalhos: valor só de `content-type`, `content-length`, `user-agent`, `x-request-id`; dos demais, só o nome (para descobrir assinatura).
@@ -82,7 +82,7 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 - Os 15 campos da referência vieram, nenhum a mais. `date` é ISO 8601 em UTC (`+00:00`, milissegundos); `contactPhone` só dígitos, com DDI e sem `+`; `channel` = `WHATSAPP` (na API o canal é `Z_API`); `referral` nulo, `fromAd` booleano, anexos como listas vazias.
 - `assistantId` = `agentId` da API. `messageId` = `id` da mensagem na API (mensagens do cliente e resposta visível).
 - **`contextId` = `chat_id` da API no WhatsApp, no formato `<id do canal>-<telefone>`**: o telefone faz parte da chave do chat.
-- O evento também dispara para mensagens **internas** que a API de mensagens não lista: `role: tool` (texto de instrução de uma intenção executada) e `assistant` com texto vazio (chamada da ferramenta). Hoje a normalização grava as duas em `messages`; **corrigir** (não são conversa).
+- O evento também dispara para mensagens **internas** que a API de mensagens não lista: `role: tool` (texto de instrução de uma intenção executada) e `assistant` com texto vazio (chamada da ferramenta). A normalização as marca como processadas sem gravar em `messages` (D-065).
 - Chegada em 0,3 a 3,7 s; fora de ordem (as três do mesmo turno chegaram juntas, não na ordem de `date`); nenhuma repetida.
 - Sem cabeçalho de assinatura: a autenticação depende só do segredo na URL.
 - Mensagem enviada com a IA desligada no chat também gera `onNewMessage`. `onFirstInteraction` e `onStartInteraction` não vieram para essa conversa (o chat já existia): em observação.
@@ -91,3 +91,17 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 - Os 19 campos da referência vieram, nenhum a mais. `contextId` = `chat_id`; `interactionId` = o da API; `recipient` = telefone só com dígitos; `protocol` é número; datas ISO 8601 em UTC; `category`, `categorizedBy`, `observation` e `agentTransferAt` nulos; `humanParticipated` booleano.
 - `finishAt` é igual à hora da última resposta do agente, mas o evento chegou 10 min depois. **Hipótese**: encerramento automático por inatividade, com a hora da última mensagem.
 - Normalizado sem erro: atendimento `RESOLVED` com as três datas.
+
+### Contrato dos 6 eventos (23 amostras, 2026-12-22, um canal Z_API, um agente) — confirmado por amostra
+| Evento | Amostras | ID nativo | Data no corpo | Observação |
+|---|---|---|---|---|
+| `onNewMessage` | 17 | `messageId` | `date` | 8 das 17 são mensagens internas (ferramenta) |
+| `onStartInteraction` | 2 | `interactionId` | não | Todo atendimento novo |
+| `onFirstInteraction` | 1 | `interactionId` | não | Junto com `onStartInteraction`, quando o chat é novo (a conversa tinha sido recriada segundos antes) |
+| `onTransfer` | 1 | não | não | `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
+| `onLackKnowLedge` | 1 | não | não | `question` é a pergunta reescrita pelo agente; chegou antes da resposta |
+| `onFinishInteraction` | 1 | `interactionId` | `startAt`, `transferAt`, `finishAt` | Único com `workspaceId` |
+
+- Em todos, exatamente os campos da referência: nenhum a mais, nenhum a menos. Nenhuma entrega repetida. Fixtures anonimizadas em `tests/fixtures/webhooks/real/`.
+- Eventos de início sem data: `interactions.start_at` fica vazio até a sincronização (de hora em hora) trazer o valor da API; `interaction_events.occurred_at` usa a hora de recebimento.
+- **Em aberto**: anexos (foto, áudio, documento) sem amostra real; menos de 5 amostras em 5 dos 6 eventos (meta da skill); outros canais; repetição de entrega em caso de erro nosso; atendimento encerrado quando o chat é apagado (na API ficou `RESOLVED`; até 19:50 UTC sem `onFinishInteraction`); na API o atendimento transferido ficou sem `transferAt`.

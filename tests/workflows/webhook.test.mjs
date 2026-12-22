@@ -1,12 +1,12 @@
 // Testes unitários (mock) da lógica de ingestão e normalização de webhooks.
-// Uso: node --test tests/workflows/webhook.test.mjs   (fixtures fictícias)
+// Uso: node --test tests/workflows/webhook.test.mjs   (fixtures fictícias e amostras reais anonimizadas)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
-const { prepareInbound, inboundResponse, normalizeEvents, safeHeaders, toIso, sqlJson, refusalOf, deepClean, perEvent, batchSummary } = require('../../workflows/core/src/webhook.js');
+const { prepareInbound, inboundResponse, normalizeEvents, safeHeaders, toIso, sqlJson, refusalOf, deepClean, perEvent, batchSummary, isInternalMessage, WEBHOOK_EVENTS } = require('../../workflows/core/src/webhook.js');
 const fx = (p) => JSON.parse(readFileSync(new URL(`../fixtures/webhooks/${p}`, import.meta.url), 'utf8'));
 const SECRET = 'segredo-de-teste-ficticio-0123456789abcdef';
 const AG = 'AGWEBHOOKTESTE00000000000000000A';
@@ -115,6 +115,35 @@ test('normaliza eventos de atendimento sem dados de contato', () => {
   assert.deepEqual(n.interactions.map((x) => [x.event_type, x.status]), [['onFirstInteraction', 'RUNNING'], ['onFinishInteraction', 'RESOLVED']]);
   assert.deepEqual(n.processed, [{ id: 6 }]);
   assert.deepEqual(n.failed, []);
+});
+
+// Amostras reais anonimizadas (canal Z_API, 2026-12-22).
+const REAL = new URL('../fixtures/webhooks/real/', import.meta.url);
+const realFixtures = () => readdirSync(REAL).flatMap((type) => readdirSync(new URL(`${type}/`, REAL)).filter((f) => f.endsWith('.json'))
+  .map((f) => ({ type, body: JSON.parse(readFileSync(new URL(`${type}/${f}`, REAL), 'utf8')).payload })));
+
+test('amostras reais: os 6 eventos passam na ingestão e na normalização', () => {
+  const all = realFixtures();
+  assert.deepEqual([...new Set(all.map((x) => x.type))].sort(), [...WEBHOOK_EVENTS].sort());
+  for (const { type, body } of all) {
+    const p = prepareInbound({ secret: SECRET, event: type, body, headers: {} });
+    assert.deepEqual([p.ok, p.contract_error], [true, null], type);
+    assert.equal(p.native_key === null, ['onTransfer', 'onLackKnowLedge'].includes(type), `${type}: chave nativa`);
+  }
+  const n = normalizeEvents(all.map(({ type, body }, i) => ({ id: i + 1, workspace_id: 'W1', event_type: type, payload: body, received_at: '2026-12-22T19:50:00Z' })));
+  assert.deepEqual(n.failed, []);
+  assert.ok(n.messages.length > 0 && n.messages.every((m) => ['user', 'assistant'].includes(m.role) && m.text), 'só conversa visível');
+  const internal = all.filter((x) => x.type === 'onNewMessage' && isInternalMessage(x.body)).length;
+  assert.ok(internal > 0);
+  assert.equal(n.processed.length, internal + all.filter((x) => x.type === 'onLackKnowLedge').length, 'internas processadas sem virar mensagem');
+});
+
+test('mensagem interna: ferramenta e assistant vazio; o resto é conversa', () => {
+  assert.equal(isInternalMessage({ role: 'tool', message: 'instrução' }), true);
+  assert.equal(isInternalMessage({ role: 'assistant', message: ' ', images: [] }), true);
+  assert.equal(isInternalMessage({ role: 'assistant', message: '', images: ['https://exemplo.invalid/a.png'] }), false, 'resposta só com anexo');
+  assert.equal(isInternalMessage({ role: 'user', message: '', audios: [] }), false, 'mensagem do cliente nunca é descartada');
+  assert.equal(isInternalMessage({ role: 'assistant', message: 'Olá' }), false);
 });
 
 test('normalização marca falha de contrato por evento, sem parar os outros', () => {
