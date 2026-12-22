@@ -5,6 +5,9 @@
 - Correção: `onTransfer` e `onLackKnowLedge` (sem data nem ID) deduplicados só em janela de 10 minutos; mensagens internas do agente não entram mais em `messages`.
 - Testes: 97/97 unitários, 9/9 de banco da ingestão, 25/25 no n8n (execução 1815). Com autorização, `INGESTAO | WEBHOOK` e `INGESTAO | NORMALIZACAO` republicados (código novo conferido na versão ativa).
 - Mais 21 amostras (foto, áudio, 2ª transferência, 2º encerramento): mensagens internas já não são gravadas; links de anexo são públicos (D-066); encerramento automático após 10 minutos.
+- Transferência repetida com corpo idêntico entrou como evento novo (evento real, 11 min depois): D-065 confirmada. 2.8 concluído.
+- Captura encerrada: canal, webhooks e configuração do analista como antes; túnel parado.
+- Retenção: 1ª execução agendada às 20:17 UTC, com sucesso e sem nada a apagar.
 
 ## 2026-12-22 — Retenção: telefone no identificador do chat (D-064)
 - Migração `0008` e `retention-chats.sql`: chats sem atividade há 12 meses têm o telefone do `chat_id` trocado por código aleatório em todas as tabelas; caminho das ações antigas também.
