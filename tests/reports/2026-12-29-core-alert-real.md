@@ -11,4 +11,4 @@ Data: 2026-12-29. Autorizado pelo usuário: publicar o cliente, ativar o executo
 | Repetição | Nenhuma ação nova depois do envio |
 | Leituras com o cliente novo | `gptmTestGptmCli1` 8/8 |
 
-Não comprovado aqui: chegada ao aparelho (depende da confirmação do usuário).
+Chegada ao aparelho: confirmada pelo usuário em 2026-12-29.
