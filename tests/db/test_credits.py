@@ -87,6 +87,13 @@ class CreditsTest(unittest.TestCase):
         self.assertIsNone(rows["WS2"]["agents"][0]["last_fetched_day"], "mesmo agent_id em outro cliente não conta")
         self.assertEqual([r["workspace_id"] for r in call("credits-tenants.sql", "WS2")], ["WS2"])
 
+    def test_agents_after_long_stop(self):
+        """Computador desligado por dias: todos os agentes ficam com data antiga e continuam sendo lidos (visto em 2026-12-29)."""
+        sql("UPDATE agents SET synced_at = synced_at - interval '6 days'")
+        rows = {r["workspace_id"]: r for r in call("credits-tenants.sql", "")}
+        self.assertEqual([a["agent_id"] for a in rows["WS1"]["agents"]], ["AG1"], "o apagado continua fora")
+        self.assertEqual([a["agent_id"] for a in rows["WS2"]["agents"]], ["AG1"])
+
     def test_save_is_idempotent_and_updates(self):
         first = call("credits-save.sql", [{"workspace_id": "WS1", "credits": 100, "plan_status": "TRIAL"}],
                      [usage("WS1", "2026-12-20", 5), usage("WS1", "2026-12-20", 1.5, "M2")])
