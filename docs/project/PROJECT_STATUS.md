@@ -53,7 +53,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 ## Automações
 | Automação | Estado | Evidência |
 |---|---|---|
-| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12); correção da leitura após parada longa pronta, a republicar (exige autorização). `RELATORIO` não ativado. Falta: alerta real e planilha (2.6b) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
+| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12). Correção da leitura após parada longa republicada em 2026-12-29 (autorizado) e confirmada com dados reais. Disparo agendado ainda a conferir (2026-12-30, 08h00). `RELATORIO` não ativado. Falta: alerta real e planilha (2.6b) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
 
 As outras 12: **Não iniciado**.
 
