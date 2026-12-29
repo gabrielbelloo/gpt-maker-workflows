@@ -46,7 +46,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.4 Ingestão e normalização de webhooks | Concluído com fixtures fictícias — `INGESTAO \| WEBHOOK` publicado e `INGESTAO \| NORMALIZACAO` ativo (autorizado); contrato real confirmado no 2.8 | tests/reports/2026-12-19-core-webhook-ingest.md |
 | 2.5 Agente analista (fila, EXECUTOR, CHAMADA, prompts) | Concluído — cliente CORE com a conversa do analista publicado no n8n local (autorizado em 2026-12-19); analista real 5/5; EXECUTOR não ativado (sem tarefa de negócio até a Fase 3) | tests/reports/2026-12-19-core-analyst.md |
 | 2.6a Ações externas (alerta, executor, decisões) | Concluído — testes sem HTTP; nada publicado nem ativado; a escrita por ação no cliente CORE ainda não está publicada | tests/reports/2026-12-21-core-actions.md |
-| 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; telefone de sombra. Canal resolvido: alertas pelo Z_API `teste`, já conectado (D-068) | IMPLEMENTATION_PLAN |
+| 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; autorização para o 1º alerta real. Resolvidos: canal Z_API `teste` (D-068) e telefone de sombra (configuração versão 4, só no banco local) | IMPLEMENTATION_PLAN |
 | 2.7 Retenção de dados; importação dos 90 dias | Concluído — `MANUTENCAO \| RETENCAO` **ativo desde 2026-12-22** (autorizado), de hora em hora no minuto 17; contatos sem atividade há 12 meses anonimizados (D-061) e telefone no `chat_id` trocado por código (D-064); importação coberta pela 1ª sincronização (D-048), teste com token real pendente | tests/reports/2026-12-21-core-retention.md |
 | 2.8 Amostras reais de webhooks | Concluído — 52 amostras reais dos 6 eventos, contrato confirmado; correções da D-065 publicadas e confirmadas com eventos reais; captura desfeita e túnel parado (D-063). `INGESTAO \| WEBHOOK` e `NORMALIZACAO` seguem ativos, sem agente configurado. Limites: um canal, sem documento nem vídeo, menos de 5 amostras em 5 eventos | tests/reports/2026-12-22-webhook-real-samples.md |
 
@@ -60,7 +60,7 @@ As outras 12: **Não iniciado**.
 ## Pendências do usuário
 - Fornecer depois o token do workspace real (piloto).
 - Informar plataformas de anúncio (automação 8).
-- Telefone que recebe os alertas em modo sombra; credencial Google Sheets no n8n; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
+- Credencial Google Sheets no n8n; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
 ## Achados que merecem atenção
 - **2026-12-29:** sincronização, retenção e coleta ficaram paradas de 23 a 29/12 porque o Docker parou. `n8n` e `postgres` agora voltam junto com o Docker (D-069; branch local `chore/gptm-restart-policy` da stack, não enviada). Falta o usuário ligar o início automático do Docker Desktop.
@@ -74,4 +74,4 @@ As outras 12: **Não iniciado**.
 ## Próximo passo
 Automação 14: conferir a 1ª coleta agendada (2026-12-23, 08h00; RUNBOOK); confirmar o piso de 50 créditos e os 7 dias de histórico (D-067).
 
-2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela); telefone que recebe alertas em modo sombra. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
+2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela); 1º alerta real, que exige autorização para publicar o cliente CORE com escritas por ação, ativar `ACAO | EXECUTOR` e enviar a mensagem. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
