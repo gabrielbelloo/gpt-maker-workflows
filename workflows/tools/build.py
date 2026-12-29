@@ -5,6 +5,9 @@ Modelos: workflows/<modulo>/templates/<nome>.json. Qualquer texto
 para embutir nos Code nodes o JavaScript testado em tests/workflows/).
 "@@prompts@@" vira o registro JSON dos prompts versionados de workflows/prompts/
 ({tarefa: {versão: {instruction, schema}}}).
+"@@include-google-falso:<caminho>@@" (só em testes) embute um workflow gerado trocando cada node
+HTTP do Google Sheets pelo GPTM | CORE | TESTES | GOOGLE FALSO: o teste roda o mesmo workflow
+versionado, sem rede e sem credencial.
 Saída: workflows/<modulo>/<nome>.json, sempre com active=false.
 
 Uso: python -I workflows/tools/build.py [--check]
@@ -19,6 +22,10 @@ import sys
 
 WORKFLOWS = pathlib.Path(__file__).resolve().parents[1]
 INCLUDE = re.compile(r"@@include:([A-Za-z0-9_./-]+)@@")
+FAKE_INCLUDE = re.compile(r"@@include-google-falso:([A-Za-z0-9_./-]+)@@")
+FAKE_GOOGLE = (WORKFLOWS / "core" / "gptm-core-testes-google-falso.json").resolve()
+GOOGLE_HOST = "sheets.googleapis.com"
+PENDING = '{"nodes": []}'  # workflow ainda não gerado nesta passada; some quando a geração estabiliza
 PROMPTS = "@@prompts@@"
 VERSION_FILE = re.compile(r"^(v[0-9]+)\.md$")
 
@@ -39,6 +46,19 @@ def prompts_registry() -> str:
     return json.dumps(registry, ensure_ascii=False, sort_keys=True)
 
 
+def with_fake_google(text: str, fake: str) -> str:
+    data = json.loads(text)
+    for node in data["nodes"]:
+        params = node.get("parameters", {})
+        if node["type"] == "n8n-nodes-base.httpRequest" and GOOGLE_HOST in params.get("url", ""):
+            node.pop("credentials", None)
+            node.update(type="n8n-nodes-base.executeWorkflow", typeVersion=1.2,
+                        parameters={"source": "parameter", "workflowJson": fake, "mode": "once", "options": {"waitForSubWorkflow": True}})
+        elif params.get("source") == "parameter":
+            params["workflowJson"] = with_fake_google(params["workflowJson"], fake)
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
 def expand(value, generated: dict):
     if isinstance(value, str):
         def repl(match):
@@ -47,8 +67,12 @@ def expand(value, generated: dict):
                 sys.exit(f"include fora de workflows/: {match.group(1)}")
             if path in generated:  # workflow gerado nesta mesma execução (ex.: subworkflow embutido em teste)
                 return generated[path]
+            if (path.parent / "templates" / path.name).exists():
+                return PENDING
             return path.read_text(encoding="utf-8").replace("\r\n", "\n")
         value = INCLUDE.sub(repl, value)
+        value = FAKE_INCLUDE.sub(lambda m: with_fake_google(generated.get((WORKFLOWS / m.group(1)).resolve(), PENDING),
+                                                            generated.get(FAKE_GOOGLE, PENDING)), value)
         return value.replace(PROMPTS, prompts_registry()) if PROMPTS in value else value
     if isinstance(value, list):
         return [expand(v, generated) for v in value]
@@ -68,6 +92,9 @@ def render_all() -> dict:
             data["active"] = False
             generated[(template.parent.parent / template.name).resolve()] = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         if generated == previous:
+            for template in templates:  # teste com Google falso nunca pode levar o node HTTP real
+                if FAKE_INCLUDE.search(template.read_text(encoding="utf-8")) and GOOGLE_HOST in generated[(template.parent.parent / template.name).resolve()]:
+                    sys.exit(f"node HTTP do Google em teste com Google falso: {template.name}")
             return generated
     sys.exit("includes entre workflows não estabilizam (ciclo?)")
 

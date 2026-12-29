@@ -14,7 +14,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Anomalia | Consumo do dia > `anomaly_factor` (2) × mediana dos `median_window_days` (14) dias anteriores, no total e por agente. Só dias fechados; os 3 últimos são reavaliados a cada coleta |
 | Contra alerta sem sentido | `min_daily_credits` (50) e `min_history_days` (7): padrões técnicos, configuráveis em `rules.credits` |
 | Projeção | Saldo ÷ média diária dos 14 dias; só com saldo finito, lido há menos de 2 dias, e com o histórico mínimo |
-| Saída | Um pedido por cliente e dia ao `SAIDA \| ALERTA` (embutido), chave `a14:anomalia` + dia: o mesmo alerta não sai duas vezes. Só grava em `external_actions`; quem envia é o `ACAO \| EXECUTOR` (não ativado) |
+| Saída | Um pedido por cliente e dia ao `SAIDA \| ALERTA` (embutido), chave `a14:anomalia` + dia: o mesmo alerta não sai duas vezes. Só grava em `external_actions`; quem envia é o `ACAO \| EXECUTOR` |
 | Falhas | Leitura com erro, resposta fora do formato e alerta recusado vão para `processing_failures` |
 | Dados pessoais | Nenhum |
 
@@ -22,11 +22,13 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 
 | Item | Descrição |
 |---|---|
-| Gatilho | Segunda às 08h30 (Brasília) e "Entrada de teste" |
-| Saída | Um item por cliente com a última semana fechada (segunda a domingo): total, variação sobre a semana anterior (nula se não houver dados dela), por dia, agente e modelo, anomalias, projeção e situação do plano |
-| Efeitos | Nenhum. A gravação na planilha entra com o 2.6b; antes disso não há por que ativar |
+| Gatilho | Todo dia às 08h30 (Brasília) e "Entrada de teste". A linha é da semana fechada: repetir só atualiza; se o computador estiver desligado na segunda, sai no dia seguinte |
+| Relatório | Um item por cliente com a última semana fechada (segunda a domingo): total, variação sobre a semana anterior (nula se não houver dados dela), por dia, agente e modelo, anomalias, projeção e situação do plano |
+| Efeitos | Uma linha por semana na aba "Créditos" (chave = segunda-feira), pelo `SAIDA \| SHEETS` embutido. Saldo, média, dias restantes e plano ficam como estavam quando a linha foi criada |
+| Falhas | Gravação recusada vai para `processing_failures` |
+| Estado | Não ativado: falta a credencial do Google e a planilha |
 
 ### Testes
-- `GPTM | ESTRATEGICO | TESTES | CREDITOS` (`gptmTestCredit01`): cenário fictício; a credencial do cliente de teste não existe, então nada sai para a API.
+- `GPTM | ESTRATEGICO | TESTES | CREDITOS` (`gptmTestCredit01`): cenário fictício; a credencial do cliente de teste não existe, então nada sai para a API; a planilha usa o Google falso.
 - `GPTM | ESTRATEGICO | TESTES | CREDITOS REAL` (`gptmTestCredRea1`): leitura real do sandbox; grava no banco local.
 - `tests/workflows/credits.test.mjs` e `tests/db/test_credits.py`.

@@ -12,6 +12,8 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 - Retenção (D-059, migração `0006`): após 12 meses o conteúdo é apagado e a linha fica (`purged_at` marca o expurgo em `messages`, `inbound_events`, `analyst_runs`, `external_actions`): `messages.text/media/referral`, `interactions.observation`, `inbound_events.payload/headers` (só encerrados), `interaction_events.details.summary/observation`, `analyst_runs.output`, `external_actions` corpo/resumo/observação/resposta (só encerradas); `processing_failures` apagada. Trigger `messages_keep_purged` impede regravar o texto. Contatos sem atividade há 12 meses: `contacts.name/phone_e164/email` anonimizados; `interaction_events.context_id` com mais de 12 meses apagado (D-061, migração `0007`). `chats.context_id` fica (faz parte do `chat_id` em chats de API; limitação da D-061).
 - Identificador de chat (D-064, migração `0008`): após 12 meses sem atividade, `chat_id` passa de `<canal>-<telefone>` para `<canal>-anon-<código>` em `chats`, `messages`, `interactions` e `analysis_jobs.subject_id`; `chats.anonymized_at` marca a troca.
 
+- Planilha (D-070): não tem tabela própria; as abas são geradas de `external_actions`, `daily_credit_usages` e `credit_balance_snapshots`.
+
 ## Tabelas
 
 ### Cadastro e configuração
