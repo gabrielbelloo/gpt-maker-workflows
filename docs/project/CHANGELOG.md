@@ -2,7 +2,7 @@
 
 ## 2026-12-29 — Canal de alertas e retomada após parada
 - Alertas passam a usar o canal Z_API `teste` (D-068): configuração do sandbox na versão 3 (`db/seeds/0003_sandbox_alert_channel.sql`).
-- Postgres e n8n religados (parados desde 2026-12-23).
+- Postgres e n8n religados (parados desde 2026-12-23) e com reinício automático (D-069).
 - Correção na coleta de créditos: depois de uma parada longa, os agentes eram tratados como apagados e não eram lidos. Testes: 6/6 de banco, 116/116 unitários. Ainda não republicada no n8n.
 
 ## 2026-12-22 — Automação 14: consumo de créditos (D-067)
