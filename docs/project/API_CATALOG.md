@@ -41,7 +41,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 | Mensagens do atendimento | `GET /v2/interaction/{interactionId}/messages` | doc | 4 |
 | Canais | `GET /v2/workspace/{workspaceId}/channels`, `GET /v2/channel/{channelId}/config` | doc | Cadastro, tipo de canal |
 | Criar canal | `POST /v2/workspace/{workspaceId}/create-channel` (`name`, `type`, `agentId` opcional) | doc | Canal `GPTM \| ALERTAS` (com autorização) |
-| Iniciar conversa | `POST /v2/channel/{channelId}/start-conversation` (`phone`, `message`) — "só para canais do tipo WhatsApp não oficial" | doc | Alertas internos |
+| Iniciar conversa | `POST /v2/channel/{channelId}/start-conversation` (`phone`, `message`) — "só para canais do tipo WhatsApp não oficial". Canal `Z_API` aceito: 200, `{success: true, messageId}` (teste, 2026-12-29) | doc + teste | Alertas internos |
 
 Tipos de canal (enum): `Z_API`, `WHATSAPP`, `INSTAGRAM`, `CLOUD_API`, `TELEGRAM`, `WIDGET`, `MESSENGER`, `MERCADO_LIVRE`, `TWILIO_SMS` (doc).
 Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUDE_5_5_OPUS`, família GPT, DeepSeek, Sabiá; **sem Gemini** (doc).

@@ -1,0 +1,84 @@
+{
+  "id": "gptmTestAleRea01",
+  "name": "GPTM | CORE | TESTES | ALERTA REAL",
+  "nodes": [
+    {
+      "id": "5f9a0000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "5f9a0000-0000-4000-8000-000000000002",
+      "name": "Pedido de alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Pede UM alerta real ao telefone do modo sombra. dedup_key com o dia: repetir no mesmo dia nao envia de novo.\nconst day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());\nreturn [{ json: { workspace_id: '3FD62463B3B6203B7502DAA342B74000', source: 'core:teste-real', dedup_key: day,\n  text: 'Teste de alerta do projeto GPTM. Se você recebeu esta mensagem, o canal de alertas está funcionando.' } }];\n"
+      }
+    },
+    {
+      "id": "5f9a0000-0000-4000-8000-000000000003",
+      "name": "Pedir alerta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-alerta.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Pedido de alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido de alerta": {
+      "main": [
+        [
+          {
+            "node": "Pedir alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
