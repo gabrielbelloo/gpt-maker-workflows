@@ -2,7 +2,7 @@
 
 ## 2026-12-29 — Canal de alertas e retomada após parada
 - Alertas passam a usar o canal Z_API `teste` (D-068): configuração do sandbox na versão 3 (`db/seeds/0003_sandbox_alert_channel.sql`).
-- Analista restaurado, com autorização: `PUT` de configurações (modelo e lembrete) e `PUT` do canal do widget (sem agente); conferido por GET.
+- Analista restaurado, com autorização: `PUT` de configurações (modelo e lembrete) e `PUT` do canal do widget (sem agente) e `PUT` do agente (comportamento); agente e configurações iguais ao retrato de 22/12, conferido por GET.
 - Postgres e n8n religados (parados desde 2026-12-23) e com reinício automático (D-069).
 - Correção na coleta de créditos: depois de uma parada longa, os agentes eram tratados como apagados e não eram lidos. Testes: 6/6 de banco, 116/116 unitários. Com autorização, republicada; versão ativa conferida.
 - Primeira anomalia real: 28/12, 154 créditos. O alerta foi recusado e registrado como falha (`no_recipients`), como previsto sem telefone definido. Detalhe: na mensagem da falha, a data aparece mascarada como `[telefone]`.
