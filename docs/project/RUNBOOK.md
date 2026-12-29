@@ -159,6 +159,13 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - Conferência: fora do caminho do webhook tudo deve responder 404.
 - O endereço novo pode levar alguns minutos para entrar no DNS, mesmo com o túnel conectado (4 min em 2026-12-22): esperar, sem recriar o contêiner. Se o log não mostrar endereço novo após uma queda do Docker, recriar só o `cloudflared` (`up -d --no-deps --force-recreate cloudflared`).
 
+## Planilha (2.6b) — falta a credencial do Google
+1. Usuário: no Google Cloud, ativar Google Sheets API e Google Drive API; no n8n, criar a credencial **Google Sheets OAuth2 API** e entrar com a conta Google.
+2. Pôr o id e o nome da credencial nos 3 nodes HTTP de `workflows/core/templates/gptm-core-saida-sheets.json` (hoje um marcador: `gptmGoogleSheets`) e rodar o build.
+3. Criar a planilha e gravar o id em `sheets.spreadsheet_id`, numa versão nova da configuração do cliente (só no banco local).
+4. Teste real: criar a aba, repetir sem mudança, aprovar, adulterar uma linha, texto começando com `=`.
+5. Com autorização: republicar `GPTM | CORE | ERROS | TRATAMENTO` (passa a ler a classe das falhas de planilha) e ativar `APROVACAO | LEITURA` e `CREDITOS | RELATORIO`.
+
 ## Retenção de dados (2.7, testado em 2026-12-21)
 - Prévia sem efeito, todos os clientes (só conta):
 ```powershell

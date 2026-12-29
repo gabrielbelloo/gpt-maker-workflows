@@ -9,8 +9,8 @@ const TRANSIENT = /\b(timeout|timed out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AG
 const WORKSPACE_TAG = /\bws=([A-Za-z0-9]{1,64})\b/;
 
 function classify(message) {
-  // Erros do cliente GPT Maker trazem a classe explícita: "GPTMAKER_API <classe> <código> ...".
-  const tagged = /^GPTMAKER_API (transient|permanent)\b/.exec(message || '');
+  // Erros do cliente GPT Maker e da planilha trazem a classe explícita: "GPTMAKER_API <classe> <código> ...".
+  const tagged = /^(?:GPTMAKER_API|SHEETS) (transient|permanent)\b/.exec(message || '');
   if (tagged) return tagged[1];
   return TRANSIENT.test(message || '') ? 'transient' : 'permanent';
 }

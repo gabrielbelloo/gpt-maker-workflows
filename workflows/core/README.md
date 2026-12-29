@@ -123,7 +123,7 @@ Pedido de alerta interno → ações em `external_actions` (D-056). Não envia n
 | Provedor | Só `alerts.provider = 'gptmaker'` (canal WhatsApp não oficial, `start-conversation`). WAHA fica para quando for preciso |
 
 ## GPTM | CORE | ACAO | EXECUTOR (`gptmCoreAcaExe01`)
-Executa ações aprovadas **uma única vez** (D-047, D-056). **Não ativado** (exige autorização).
+Executa ações aprovadas **uma única vez** (D-047, D-056). Ativo no n8n local desde 2026-12-29 (autorizado).
 
 | Item | Descrição |
 |---|---|
@@ -135,7 +135,35 @@ Executa ações aprovadas **uma única vez** (D-047, D-056). **Não ativado** (e
 | Falhas | `failed` e `uncertain` vão para `processing_failures` pelo tratamento de erros, com o cliente e mascarados |
 | Dados de execução | Não guarda execuções; tempo-limite 600 s |
 
-Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha (`APROVACAO | LEITURA`) chega no 2.6b, com a credencial Google.
+Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha é o `APROVACAO | LEITURA`, abaixo.
+
+## GPTM | CORE | SAIDA | SHEETS (`gptmCoreSaiShe01`)
+Lê ou grava uma aba da planilha do cliente (D-070). Subworkflow de um item por execução; embutido em quem usa. **Não testado com o Google real** (falta a credencial).
+
+| Item | Descrição |
+|---|---|
+| Entradas | `workspace_id`, `tab` (`approvals` ou `credits`), `mode` (`read`/`write`), `rows` (até 500, com a coluna-chave), `delete_keys`, `delete_duplicates`, `insert_only` (colunas que não mudam depois de criadas) |
+| Planilha | Sempre `sheets.spreadsheet_id` da configuração do cliente; quem chama não escolhe. O id não sai no resultado |
+| Abas e colunas | `SHEET_TABS` em `src/sheets.js`. A aba é criada na primeira gravação, com cabeçalho, lista de opções e aviso ao editar coluna do sistema. É achada pelo `sheetId` fixo ou pelo título; a coluna, pelo cabeçalho (pode mudar de lugar) |
+| Idempotência | Toda gravação relê a aba e envia só a diferença, num único `spreadsheets.batchUpdate` (tudo ou nada, documentado). Repetir não duplica; resposta perdida se resolve na próxima leitura |
+| Colunas de pessoa | `Decisão`, `Responsável` e `Observação` nunca são preenchidas pelo sistema (só a decisão pode ser limpa) |
+| Efeitos externos | `GET` e `POST` em `https://sheets.googleapis.com`, sem retry automático, tempo-limite 30 s |
+| Saída | `{ok, created_tab, appended, updated, deleted, rows}` ou `{ok: false, error_class, error_code, error}` |
+
+## GPTM | CORE | APROVACAO | LEITURA (`gptmCoreAprLei01`)
+Mantém a aba "Aprovações" igual ao banco e aplica as decisões das pessoas (D-009, D-070). **Não ativado** (exige autorização).
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada 5 minutos e "Entrada de teste" (`only_workspace`) |
+| Fila | `approval-queue.sql`: ações que exigem aprovação, em aberto ou encerradas há até 30 dias; depois a linha sai da planilha |
+| Decisão válida | `Decisão` = `APROVAR` ou `REJEITAR`, `Responsável` preenchido, e a linha inteira (código, tipo, destino, conteúdo, datas) igual à do banco. Quem aprova vê a mensagem inteira; o envio usa sempre o pedido do banco |
+| Linha alterada ou repetida | Não decide nada: é restaurada, a decisão é limpa e o `Aviso` pede nova decisão |
+| Uma vez só | `action-decide.sql` só muda ação pendente e no prazo; leitura repetida não decide de novo |
+| Falhas | Google fora do ar, credencial vencida, cabeçalho estragado ou cliente com pedido e sem planilha → `processing_failures`, a mesma falha no máximo uma vez por hora |
+| Dados pessoais | A aba mostra nome do contato, 4 últimos dígitos e o texto da mensagem |
+
+Teste sem Google: `GPTM | CORE | TESTES | PLANILHA` (`gptmTestPlanil01`) roda o workflow versionado com os nodes HTTP trocados pelo `GOOGLE FALSO` no build (`@@include-google-falso:…@@`); `tests/workflows/sheets.test.mjs`; `tests/db/test_sheets.py`.
 
 ## GPTM | CORE | MANUTENCAO | RETENCAO (`gptmCoreRetenc01`)
 Retenção de dados pessoais de 12 meses (D-010, D-059). **Ativo desde 2026-12-22** (autorizado pelo usuário); apaga dados.

@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": "6a2a0000-0000-4000-8000-000000000001",
-      "name": "Segunda as 08h30",
+      "name": "Todo dia as 08h30",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -15,11 +15,8 @@
         "rule": {
           "interval": [
             {
-              "field": "weeks",
-              "weeksInterval": 1,
-              "triggerAtDay": [
-                1
-              ],
+              "field": "days",
+              "daysInterval": 1,
               "triggerAtHour": 8,
               "triggerAtMinute": 30
             }
@@ -91,10 +88,122 @@
         "mode": "runOnceForAllItems",
         "jsCode": "@@include:estrategico/src/credits.js@@\n// --- n8n ---\nreturn $input.all().map((i) => ({ json: weeklyReport(i.json, Date.now()) }));\n"
       }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000006",
+      "name": "Linha da semana",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:estrategico/src/credits.js@@\n@@include:estrategico/src/credits-sheet.js@@\n// --- n8n ---\nreturn $input.all().map((i) => ({ json: creditSheetWrite(i.json) }));\n"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000007",
+      "name": "Gravar na planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000008",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/sheets.js@@\n// --- n8n ---\nconst asked = $('Linha da semana').all().map((i) => i.json), got = $input.all().map((i) => i.json);\nconst events = asked.map((a, i) => [a, got[i]]).filter(([, r]) => !r || r.ok !== true).map(([a, r]) => sheetFailure('GPTM | ESTRATEGICO | CREDITOS | RELATORIO', r, Date.now(), a));\nreturn [{ json: { reports: $('Montar relatorio').all().map((i) => i.json), added: got.reduce((t, r) => t + (Number(r.appended) || 0), 0), updated: got.reduce((t, r) => t + (Number(r.updated) || 0), 0), failure_events: events } }];\n"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000009",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000010",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.first().json.failure_events.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000011",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6a2a0000-0000-4000-8000-000000000012",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
     }
   ],
   "connections": {
-    "Segunda as 08h30": {
+    "Todo dia as 08h30": {
       "main": [
         [
           {
@@ -132,6 +241,90 @@
         [
           {
             "node": "Montar relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar relatorio": {
+      "main": [
+        [
+          {
+            "node": "Linha da semana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Linha da semana": {
+      "main": [
+        [
+          {
+            "node": "Gravar na planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar na planilha": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
             "type": "main",
             "index": 0
           }

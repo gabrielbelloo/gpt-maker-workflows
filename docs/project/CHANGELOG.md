@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 — Planilha: aprovações e relatório semanal (2.6b, D-070)
+- Novos, não ativados: `GPTM | CORE | SAIDA | SHEETS` e `GPTM | CORE | APROVACAO | LEITURA`. `CREDITOS | RELATORIO` passa a gravar uma linha por semana e a verificar todo dia às 08h30.
+- `build.py`: `@@include-google-falso:…@@` roda nos testes o workflow versionado sem rede. `error-handler.js` lê a classe das falhas `SHEETS` (a versão ativa do tratamento de erros ainda é a anterior).
+- Testes: 129/129 unitários, 7/7 e 10/10 de banco, 8/8 (execução 2458) e 8/8 (execução 2490) no n8n. Nada foi testado com o Google real.
+
 ## 2026-12-29 — Canal de alertas e retomada após parada
 - Alertas passam a usar o canal Z_API `teste` (D-068): configuração do sandbox na versão 3 (`db/seeds/0003_sandbox_alert_channel.sql`).
 - Analista restaurado, com autorização: `PUT` de configurações (modelo e lembrete) e `PUT` do canal do widget (sem agente) e `PUT` do agente (comportamento); agente e configurações iguais ao retrato de 22/12, conferido por GET.
