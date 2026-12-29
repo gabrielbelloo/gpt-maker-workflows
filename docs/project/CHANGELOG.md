@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 — Canal de alertas e retomada após parada
+- Alertas passam a usar o canal Z_API `teste` (D-068): configuração do sandbox na versão 3 (`db/seeds/0003_sandbox_alert_channel.sql`).
+- Postgres e n8n religados (parados desde 2026-12-23).
+- Correção na coleta de créditos: depois de uma parada longa, os agentes eram tratados como apagados e não eram lidos. Testes: 6/6 de banco, 116/116 unitários. Ainda não republicada no n8n.
+
 ## 2026-12-22 — Automação 14: consumo de créditos (D-067)
 - Migração `0009` (`credit_balance_snapshots`, `daily_credit_usages`); módulo `workflows/estrategico/` com `CREDITOS | COLETA` e `CREDITOS | RELATORIO`, não ativados.
 - Com autorização: `CREDITOS | COLETA` ativada (versão ativa conferida no n8n). `RELATORIO` segue inativo.

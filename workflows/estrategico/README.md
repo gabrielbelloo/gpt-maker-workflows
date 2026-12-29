@@ -9,7 +9,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Item | Descrição |
 |---|---|
 | Gatilho | Todo dia às 08h00 (Brasília) e "Entrada de teste" (`only_workspace` limita a um cliente) |
-| Leituras | Cliente CORE, só `GET`: saldo do workspace e consumo por agente e mês. Primeira coleta de cada agente: `rules.history_import_days` (90); depois, desde 5 dias antes da última coleta. Agente que a sincronização não vê há 3 dias não é lido |
+| Leituras | Cliente CORE, só `GET`: saldo do workspace e consumo por agente e mês. Primeira coleta de cada agente: `rules.history_import_days` (90); depois, desde 5 dias antes da última coleta. Agente 3 dias atrás do mais recente do cliente (apagado no GPT Maker) não é lido |
 | Gravação | `credit_balance_snapshots` (uma linha por coleta) e `daily_credit_usages` (atualiza o mesmo dia/modelo). Se um mês de um agente falhar, nada desse agente é gravado: a próxima coleta relê o período |
 | Anomalia | Consumo do dia > `anomaly_factor` (2) × mediana dos `median_window_days` (14) dias anteriores, no total e por agente. Só dias fechados; os 3 últimos são reavaliados a cada coleta |
 | Contra alerta sem sentido | `min_daily_credits` (50) e `min_history_days` (7): padrões técnicos, configuráveis em `rules.credits` |

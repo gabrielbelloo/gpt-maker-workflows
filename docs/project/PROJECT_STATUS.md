@@ -1,6 +1,6 @@
 # Status do projeto
 
-Última atualização: 2026-12-22
+Última atualização: 2026-12-29
 
 ## Fase atual
 **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Em desenvolvimento**, falta só o 2.6b (bloqueado).
@@ -46,24 +46,25 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.4 Ingestão e normalização de webhooks | Concluído com fixtures fictícias — `INGESTAO \| WEBHOOK` publicado e `INGESTAO \| NORMALIZACAO` ativo (autorizado); contrato real confirmado no 2.8 | tests/reports/2026-12-19-core-webhook-ingest.md |
 | 2.5 Agente analista (fila, EXECUTOR, CHAMADA, prompts) | Concluído — cliente CORE com a conversa do analista publicado no n8n local (autorizado em 2026-12-19); analista real 5/5; EXECUTOR não ativado (sem tarefa de negócio até a Fase 3) | tests/reports/2026-12-19-core-analyst.md |
 | 2.6a Ações externas (alerta, executor, decisões) | Concluído — testes sem HTTP; nada publicado nem ativado; a escrita por ação no cliente CORE ainda não está publicada | tests/reports/2026-12-21-core-actions.md |
-| 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; canal `GPTM \| ALERTAS` conectado; telefone de sombra | IMPLEMENTATION_PLAN |
+| 2.6b Google Sheets (saída e aprovações) + alerta real | Bloqueado — depende de: credencial Google no n8n e planilha; telefone de sombra. Canal resolvido: alertas pelo Z_API `teste`, já conectado (D-068) | IMPLEMENTATION_PLAN |
 | 2.7 Retenção de dados; importação dos 90 dias | Concluído — `MANUTENCAO \| RETENCAO` **ativo desde 2026-12-22** (autorizado), de hora em hora no minuto 17; contatos sem atividade há 12 meses anonimizados (D-061) e telefone no `chat_id` trocado por código (D-064); importação coberta pela 1ª sincronização (D-048), teste com token real pendente | tests/reports/2026-12-21-core-retention.md |
 | 2.8 Amostras reais de webhooks | Concluído — 52 amostras reais dos 6 eventos, contrato confirmado; correções da D-065 publicadas e confirmadas com eventos reais; captura desfeita e túnel parado (D-063). `INGESTAO \| WEBHOOK` e `NORMALIZACAO` seguem ativos, sem agente configurado. Limites: um canal, sem documento nem vídeo, menos de 5 amostras em 5 eventos | tests/reports/2026-12-22-webhook-real-samples.md |
 
 ## Automações
 | Automação | Estado | Evidência |
 |---|---|---|
-| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; 1º disparo agendado para 2026-12-23, a conferir. `RELATORIO` não ativado. Falta: alerta real e planilha (2.6b) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
+| 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12); correção da leitura após parada longa pronta, a republicar (exige autorização). `RELATORIO` não ativado. Falta: alerta real e planilha (2.6b) e 2 semanas em modo sombra | tests/reports/2026-12-22-a14-credits.md |
 
 As outras 12: **Não iniciado**.
 
 ## Pendências do usuário
-- Conectar o número dedicado ao canal `GPTM | ALERTAS` (QR code no painel do GPT Maker).
 - Fornecer depois o token do workspace real (piloto).
 - Informar plataformas de anúncio (automação 8).
-- Número de WhatsApp dedicado para `GPTM | ALERTAS`; conta Google para Sheets; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
+- Telefone que recebe os alertas em modo sombra; credencial Google Sheets no n8n; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
 ## Achados que merecem atenção
+- **2026-12-29:** os contêineres da stack têm política de reinício `no`: quando o Docker para, nada volta sozinho. Sincronização, retenção e coleta ficaram paradas de 23 a 29/12.
+- **2026-12-29:** o agente analista foi alterado fora deste projeto: modelo `DEEPSEEK_CHAT` (era `GPT_6_LUNA`, D-053) e lembrete ligado; o widget do site voltou a ficar ligado a ele (desfaz a D-032). Consumo no agente desde 23/12: 224 créditos (23/12), 154 (28/12) e uma bateria com cerca de 40 modelos em 29/12. Confirmar com o usuário antes de usar o analista.
 - O `POSTGRES_USER` do `.env` da stack não corresponde ao superusuário real do cluster (volume criado com outro usuário); a credencial `Postgres account` do n8n do usuário pode estar com o usuário antigo.
 - O histórico do repositório `n8n-waha-local` (privado) contém as senhas antigas de Redis/Postgres em texto (commit `5d7021d`). Recomenda-se trocá-las.
 - O workflow `Agente de IA de Agendamento` está **ativo** no n8n e ligado ao WAHA (sessão hoje desconectada).
@@ -73,4 +74,4 @@ As outras 12: **Não iniciado**.
 ## Próximo passo
 Automação 14: conferir a 1ª coleta agendada (2026-12-23, 08h00; RUNBOOK); confirmar o piso de 50 créditos e os 7 dias de histórico (D-067).
 
-2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n + planilha; conectar o canal `GPTM | ALERTAS` por QR code; informar o telefone que recebe alertas em modo sombra. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
+2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela); telefone que recebe alertas em modo sombra. Aguardando autorização: publicar a versão do cliente CORE com escritas por ação e o `SAIDA | ALERTA`; ativar os executores de ação e do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
