@@ -63,7 +63,7 @@ As outras 12: **Não iniciado**.
 - Telefone que recebe os alertas em modo sombra; credencial Google Sheets no n8n; domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
 ## Achados que merecem atenção
-- **2026-12-29:** os contêineres da stack têm política de reinício `no`: quando o Docker para, nada volta sozinho. Sincronização, retenção e coleta ficaram paradas de 23 a 29/12.
+- **2026-12-29:** sincronização, retenção e coleta ficaram paradas de 23 a 29/12 porque o Docker parou. `n8n` e `postgres` agora voltam junto com o Docker (D-069; branch local `chore/gptm-restart-policy` da stack, não enviada). Falta o usuário ligar o início automático do Docker Desktop.
 - **2026-12-29:** o agente analista foi alterado fora deste projeto: modelo `DEEPSEEK_CHAT` (era `GPT_6_LUNA`, D-053) e lembrete ligado; o widget do site voltou a ficar ligado a ele (desfaz a D-032). Consumo no agente desde 23/12: 224 créditos (23/12), 154 (28/12) e uma bateria com cerca de 40 modelos em 29/12. Confirmar com o usuário antes de usar o analista.
 - O `POSTGRES_USER` do `.env` da stack não corresponde ao superusuário real do cluster (volume criado com outro usuário); a credencial `Postgres account` do n8n do usuário pode estar com o usuário antigo.
 - O histórico do repositório `n8n-waha-local` (privado) contém as senhas antigas de Redis/Postgres em texto (commit `5d7021d`). Recomenda-se trocá-las.
