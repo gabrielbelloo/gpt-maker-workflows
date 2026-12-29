@@ -64,7 +64,7 @@ As outras 12: **Não iniciado**.
 
 ## Achados que merecem atenção
 - **2026-12-29:** sincronização, retenção e coleta ficaram paradas de 23 a 29/12 porque o Docker parou. `n8n` e `postgres` agora voltam junto com o Docker (D-069; branch local `chore/gptm-restart-policy` da stack, não enviada). Falta o usuário ligar o início automático do Docker Desktop.
-- **2026-12-29:** o agente analista foi alterado fora deste projeto: modelo `DEEPSEEK_CHAT` (era `GPT_6_LUNA`, D-053) e lembrete ligado; o widget do site voltou a ficar ligado a ele (desfaz a D-032). Consumo no agente desde 23/12: 224 créditos (23/12), 154 (28/12) e uma bateria com cerca de 40 modelos em 29/12. Confirmar com o usuário antes de usar o analista.
+- **2026-12-29:** o agente analista foi alterado fora deste projeto. Desfeito em 2026-12-29 com autorização: modelo de volta a `GPT_6_LUNA`, lembrete desligado e widget do site sem agente. **Pendente:** o comportamento ganhou uma frase sobre lembrete a cada 10 segundos; restaurar o texto exige autorização. Consumo no agente desde 23/12: 224 créditos (23/12), 154 (28/12) e uma bateria com cerca de 40 modelos em 29/12. O usuário informou que as mudanças não foram de propósito; origem desconhecida.
 - O `POSTGRES_USER` do `.env` da stack não corresponde ao superusuário real do cluster (volume criado com outro usuário); a credencial `Postgres account` do n8n do usuário pode estar com o usuário antigo.
 - O histórico do repositório `n8n-waha-local` (privado) contém as senhas antigas de Redis/Postgres em texto (commit `5d7021d`). Recomenda-se trocá-las.
 - O workflow `Agente de IA de Agendamento` está **ativo** no n8n e ligado ao WAHA (sessão hoje desconectada).
