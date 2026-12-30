@@ -56,8 +56,9 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12). Correção da leitura após parada longa republicada em 2026-12-29 (autorizado) e confirmada com dados reais. Disparo agendado conferido em 2026-12-30, 08h00: saldo gravado e 2 alertas de anomalia enviados (ações 21 e 22, uma tentativa cada). `RELATORIO` **ativo desde 2026-12-30** (autorizado), todo dia às 08h30. Falta: 2 semanas em modo sombra (até 2027-01-13) e aprovação do usuário | tests/reports/2026-12-22-a14-credits.md |
 | 15 — Identidade única do cliente | **Em testes** — vínculo por telefone ou e-mail idêntico, dúvidas e reversão pela planilha; testado no banco local e no n8n com Google falso. **Ativa desde 2026-12-30** (autorizado), a cada 15 minutos; 1ª execução agendada sem falha (16:47 UTC). Falta: aba no Google real (surge com o primeiro par), casos reais do workspace do piloto (~50 rotulados) e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-identity.md |
 | 1 — Radar de intenção de compra | **Em desenvolvimento** — nota, etapa, sinais, alerta e aba "Oportunidades" prontos e testados com dados e produtos fictícios. Analista real (autorizado, 2026-12-30): com as instruções v2, 20 de 22 conversas fictícias, etapa e nota certas em todas. **Não ativado.** Falta: lista real de produtos, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-radar.md |
+| 16 — CRM que se atualiza sozinho | **Em desenvolvimento** — registro comercial por oportunidade, histórico, sugestões e aba "CRM" prontos e testados com dados fictícios. Depende do radar (1). **Não ativado.** Falta: teste com o analista real (preparado, exige autorização), adaptador do HubSpot (espera a conta), casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-crm.md |
 
-As outras 10: **Não iniciado**.
+As outras 9: **Não iniciado**.
 
 ## Pendências do usuário
 - Fornecer depois o token do workspace real (piloto).
@@ -75,6 +76,8 @@ As outras 10: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
+Automação 16, com autorização: rodar `GPTM \| VENDEDOR \| TESTES \| CRM REAL` (14 conversas fictícias no analista do sandbox, 14 a 28 créditos). A ativação do CRM vem depois da do radar.
+
 Automação 1 (radar), com autorização: com a lista de produtos e o workspace do piloto, ativar `ANALISTA \| EXECUTOR` e `RADAR DE INTENCAO \| ANALISE` e republicar os quatro workflows que mudaram no repositório (`MANUTENCAO \| RETENCAO`, `APROVACAO \| LEITURA`, `CREDITOS \| RELATORIO`, `IDENTIDADE \| VINCULO`). O radar precisa de um agente `analyzed` e da lista real de produtos para ter efeito. Conferir o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
 
 2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela). Aguardando autorização: ativar o executor do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).

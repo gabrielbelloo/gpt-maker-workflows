@@ -46,6 +46,15 @@ const SHEET_TABS = {
       human('resultado', 'Resultado', 110, ['GANHA', 'PERDIDA', 'ABERTA']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
       sys('aviso', 'Aviso', 300)],
   },
+  crm: {
+    sheet_id: 1000102, title: 'CRM', key: 'field_id',
+    mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('field_id', 'ID', 100), sys('aberta_em', 'Oportunidade de', 130), sys('cliente', 'Cliente', 260), sys('campo', 'Campo', 150), sys('valor', 'Valor', 260),
+      sys('origem', 'Origem', 200), sys('trecho', 'Trecho do cliente', 300), sys('dito_em', 'Dito em', 130), sys('sugestao', 'Sugestão da IA', 260),
+      sys('confianca', 'Confiança da sugestão', 110), sys('trecho_sugestao', 'Trecho da sugestão', 300),
+      human('decisao', 'Decisão', 120, ['ACEITAR', 'RECUSAR', 'CORRIGIR', 'APAGAR']), human('valor_correto', 'Valor correto', 220), human('responsavel', 'Responsável', 130),
+      human('observacao', 'Observação', 220), sys('aviso', 'Aviso', 300)],
+  },
 };
 const SHEET_LIMITS = { rows: 500, cell: 49000, grid: 1000 };
 const SPREADSHEET_ID = /^[A-Za-z0-9_-]{20,100}$/;

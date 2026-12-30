@@ -9,7 +9,7 @@ Regras comuns (todas as tarefas):
 - Resposta só em JSON, com `confidence` (0–1) e `evidence` (lista de `{message_id, quote}`).
 - `message_id` é o identificador curto da mensagem na transcrição (`m1`, `m2`…); `quote` é trecho **literal** da mensagem.
 - Evidência inexistente invalida a resposta (no nível raiz) ou descarta o item (em listas).
-- `x-context` no schema: campos de `config.rules.<tarefa>` que vão no prompt, em DADOS DO CLIENTE (até 8.000 caracteres). O que não estiver ali não chega ao modelo.
+- `x-context` no schema: campos de `config.rules.<tarefa>` que vão no prompt, em DADOS DO CLIENTE (até 8.000 caracteres). O que não estiver ali não chega ao modelo. `record` é reservado: o registro comercial atual da oportunidade, lido do banco.
 - `x-evidence-role` no schema: só mensagens desse papel valem como evidência; as outras são ignoradas.
 - Cada mensagem da transcrição leva `date` (dia no fuso do Brasil).
 - Versão nova = arquivo novo; nunca editar uma versão já usada em produção (`analyst_runs.prompt_version` aponta para ela).
@@ -19,4 +19,5 @@ O `build.py` junta todos os prompts no registro embutido nos workflows (`@@promp
 | Tarefa | Uso |
 |---|---|
 | `intent` | Automação 1: nota, etapa e sinais de intenção de compra. Usar a v2 |
+| `crm_extract` | Automação 16: produto, necessidade, orçamento, prazo, objeções e compromissos. v1, ainda não medida com o analista real |
 | `teste_infra` | Só testes da infraestrutura do analista (não é automação de negócio; nunca configurada para clientes) |

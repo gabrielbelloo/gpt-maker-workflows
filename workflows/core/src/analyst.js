@@ -82,14 +82,15 @@ function buildTranscript(messages) {
   return { items, idMap, texts, roles, dropped, hasUserText: items.some((it) => it.role === 'user' && it.text.trim() !== '') };
 }
 
-// Bloco com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos).
+// Bloco com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos). "record" é o
+// registro comercial atual da oportunidade, que vem do banco e não da configuração.
 // Os outros campos da regra (nota de corte, por exemplo) não vão ao modelo. Nulo: grande demais.
-function contextBlock(schema, rules) {
+function contextBlock(schema, rules, record) {
   const keys = Array.isArray(schema['x-context']) ? schema['x-context'] : [];
   if (!keys.length) return '';
-  let r = rules;
-  if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
-  const text = JSON.stringify(Object.fromEntries(keys.map((k) => [k, own(r, k) ? r[k] : null])));
+  const json = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return null; } };
+  const r = json(rules);
+  const text = JSON.stringify(Object.fromEntries(keys.map((k) => [k, k === 'record' ? json(record) || {} : own(r, k) ? r[k] : null])));
   return text.length > MAX_CONTEXT_CHARS ? null : `DADOS DO CLIENTE (JSON):\n${text}\n\n`;
 }
 
@@ -119,7 +120,7 @@ function prepareCall(job, prompts, now = Date.now(), random = defaultRandom) {
   if (typeof messages === 'string') { try { messages = JSON.parse(messages); } catch (e) { messages = []; } }
   const tr = buildTranscript(messages);
   if (!tr.hasUserText) return stop('skipped', 'sem mensagem de cliente com texto');
-  const context = contextBlock(entry.schema, job.task_rules);
+  const context = contextBlock(entry.schema, job.task_rules, job.record);
   if (context === null) return stop('failed', `config: rules.${base.task} passa de ${MAX_CONTEXT_CHARS} caracteres`);
   const contextId = newContextId(now, random);
   const prompt = `TAREFA:\n${entry.instruction.trim()}\n\n${context}CONVERSA (JSON):\n${JSON.stringify(tr.items)}`;

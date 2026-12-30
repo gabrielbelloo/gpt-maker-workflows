@@ -5,7 +5,7 @@
 
 const RETENTION_LIMITS = { months: 12, batch: 10000, max_rounds: 10, report_hour_utc: 3 };
 const RETENTION_TABLES = ['messages', 'interactions', 'inbound_events', 'interaction_events', 'analyst_runs', 'external_actions', 'processing_failures',
-  'contacts', 'chats', 'opportunity_signals'];
+  'contacts', 'chats', 'opportunity_signals', 'commercial_fields', 'commercial_field_changes', 'commercial_suggestions'];
 const OPEN_KEYS = ['inbound_events_open', 'external_actions_open'];
 
 // input: item que disparou o workflow. Agendado: tudo, de verdade. Entrada de teste: only_workspace, dry_run e,

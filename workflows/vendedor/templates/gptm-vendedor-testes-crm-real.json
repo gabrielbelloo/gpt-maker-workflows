@@ -1,0 +1,110 @@
+{
+  "id": "gptmTestCrmRea01",
+  "name": "GPTM | VENDEDOR | TESTES | CRM REAL",
+  "nodes": [
+    {
+      "id": "16300000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "16300000-0000-4000-8000-000000000002",
+      "name": "Casos ficticios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/crm.js@@\n@@include:vendedor/src/testes-radar-casos.js@@\n@@include:vendedor/src/testes-crm-casos.js@@\n// --- n8n ---\nreturn radarCaseJobs({ job_type: 'crm_extract', workspace_id: '3FD62463B3B6203B7502DAA342B74000', prompt_version: 'v1', model: 'GPT_6_LUNA', analysis_workspace_id: '3FD62463B3B6203B7502DAA342B74000', analyst_agent_id: '3FD7854EF6F140CDD83C36C26FA740BB' }, Date.now(), CRM_CASES).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "16300000-0000-4000-8000-000000000003",
+      "name": "Analisar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-analista-chamada.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16300000-0000-4000-8000-000000000004",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/crm.js@@\n@@include:vendedor/src/testes-radar-casos.js@@\n@@include:vendedor/src/testes-crm-casos.js@@\n// --- n8n ---\nconst got = $input.all().map((i) => i.json), jobs = $('Casos ficticios').all().map((i) => i.json);\nconst cases = CRM_CASES.map((c, k) => scoreCrmCase(c, jobs[k], got.find((r) => Number(r.job_id) === k + 1)));\nconst checks = cases.reduce((t, c) => t + c.checks, 0), failed = cases.reduce((t, c) => t + c.failed.length, 0), runs = got.flatMap((r) => r.runs || []);\nreturn [{ json: { cases: cases.length, cases_ok: cases.filter((c) => !c.failed.length).length, checks, checks_ok: checks - failed, calls: runs.length, invalid_calls: runs.filter((r) => !r.valid).length,\n  dropped_items: runs.reduce((t, r) => t + r.dropped_items, 0), max_latency_ms: Math.max(0, ...runs.map((r) => r.latency_ms)), details: cases, outputs: got.map((r) => ({ job_id: r.job_id, output: r.output, error: r.error })) } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Casos ficticios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Casos ficticios": {
+      "main": [
+        [
+          {
+            "node": "Analisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

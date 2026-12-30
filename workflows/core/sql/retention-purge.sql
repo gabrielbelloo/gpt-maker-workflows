@@ -77,15 +77,40 @@ m AS (
             WHERE s.purged_at IS NULL AND s.created_at < p.cutoff AND (p.ws IS NULL OR s.workspace_id = p.ws)
             LIMIT (SELECT lim FROM p) FOR UPDATE OF s SKIP LOCKED)
     RETURNING 1
+), cf AS (
+    -- Registro comercial (D-074): some o conteúdo; o campo expurgado volta a aceitar valor novo da IA.
+    UPDATE commercial_fields t SET value = NULL, evidence_quote = NULL, purged_at = now()
+     WHERE (t.workspace_id, t.opportunity_id, t.field) IN (
+           SELECT z.workspace_id, z.opportunity_id, z.field FROM commercial_fields z, p
+            WHERE z.purged_at IS NULL AND z.updated_at < p.cutoff AND (p.ws IS NULL OR z.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF z SKIP LOCKED)
+    RETURNING 1
+), cc AS (
+    UPDATE commercial_field_changes t SET value_before = NULL, value_after = NULL, purged_at = now()
+     WHERE (t.workspace_id, t.id) IN (
+           SELECT z.workspace_id, z.id FROM commercial_field_changes z, p
+            WHERE z.purged_at IS NULL AND z.changed_at < p.cutoff AND (p.ws IS NULL OR z.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF z SKIP LOCKED)
+    RETURNING 1
+), cs AS (
+    UPDATE commercial_suggestions t SET value = NULL, evidence_quote = NULL,
+           status = CASE WHEN t.status = 'pending' THEN 'superseded' ELSE t.status END, decided_by = COALESCE(t.decided_by, 'retention'), decided_at = COALESCE(t.decided_at, now()), purged_at = now()
+     WHERE (t.workspace_id, t.id) IN (
+           SELECT z.workspace_id, z.id FROM commercial_suggestions z, p
+            WHERE z.purged_at IS NULL AND z.created_at < p.cutoff AND (p.ws IS NULL OR z.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF z SKIP LOCKED)
+    RETURNING 1
 )
 SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM e) AS inbound_events,
        (SELECT count(*) FROM x) AS interaction_events, (SELECT count(*) FROM r) AS analyst_runs,
        (SELECT count(*) FROM a) AS external_actions, (SELECT count(*) FROM f) AS processing_failures,
        GREATEST((SELECT count(*) FROM m), (SELECT count(*) FROM i), (SELECT count(*) FROM e), (SELECT count(*) FROM x),
-                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co), (SELECT count(*) FROM sg)) >= (SELECT lim FROM p) AS more,
+                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co), (SELECT count(*) FROM sg),
+                (SELECT count(*) FROM cf), (SELECT count(*) FROM cc), (SELECT count(*) FROM cs)) >= (SELECT lim FROM p) AS more,
        -- Itens ainda abertos além do prazo (não são expurgados; o workflow avisa uma vez por dia).
        (SELECT count(*) FROM inbound_events o, p WHERE o.purged_at IS NULL AND o.received_at < p.cutoff
            AND o.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS inbound_events_open,
        (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
            AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open,
-       (SELECT count(*) FROM co) AS contacts, (SELECT count(*) FROM sg) AS opportunity_signals;
+       (SELECT count(*) FROM co) AS contacts, (SELECT count(*) FROM sg) AS opportunity_signals,
+       (SELECT count(*) FROM cf) AS commercial_fields, (SELECT count(*) FROM cc) AS commercial_field_changes, (SELECT count(*) FROM cs) AS commercial_suggestions;

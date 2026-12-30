@@ -168,6 +168,8 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - `GPTM | VENDEDOR | IDENTIDADE | VINCULO` (a cada 15 minutos) ativo desde 2026-12-30 (autorizado); escreve na aba "Identidade". Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmVenIdeVin01`.
 - Antes de ativar o `ANALISTA | EXECUTOR`: conferir que `GET /v2/agent/{agentId}/idle-actions` do analista tem `actions` vazio (cada ação disparada gasta 1 crédito a mais por análise).
 - `GPTM | VENDEDOR | RADAR DE INTENCAO | ANALISE` (a cada 5 minutos) **não ativado**. Precisa de: `ANALISTA | EXECUTOR` ativo, `analysis.tasks.intent` = `{"trigger": "conversation_idle", "prompt_version": "v2"}` na configuração, produtos em `rules.intent.products` e um agente com `role = 'analyzed'`.
+- `GPTM | VENDEDOR | CRM AUTOMATICO | EXTRACAO` (a cada 5 minutos) **não ativado**. Precisa do radar funcionando e de `analysis.tasks.crm_extract` = `{"trigger": "opportunity_open", "prompt_version": "v1"}` na configuração; os produtos vêm de `rules.intent.products`.
+- Testes do n8n com clientes fictícios: rodar um por vez e sem suítes de banco ao mesmo tempo (`SQLITE_BUSY` em 2026-12-30). A leitura agendada das aprovações pode registrar `tenant_not_active` de um cliente fictício apagado no meio: marcar como resolvida.
 - Conferir falhas: `SELECT created_at, workflow, error_message FROM processing_failures WHERE error_message LIKE 'SHEETS%' ORDER BY id DESC LIMIT 10;`
 - Falha `google_auth` no registro de falhas: abrir a credencial e entrar de novo.
 
