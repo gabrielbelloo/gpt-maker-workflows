@@ -151,7 +151,7 @@ Lê ou grava uma aba da planilha do cliente (D-070). Subworkflow de um item por 
 | Saída | `{ok, created_tab, appended, updated, deleted, rows}` ou `{ok: false, error_class, error_code, error}` |
 
 ## GPTM | CORE | APROVACAO | LEITURA (`gptmCoreAprLei01`)
-Mantém a aba "Aprovações" igual ao banco e aplica as decisões das pessoas (D-009, D-070). **Não ativado** (exige autorização).
+Mantém a aba "Aprovações" igual ao banco e aplica as decisões das pessoas (D-009, D-070). Ativo no n8n local desde 2026-12-30 (autorizado).
 
 | Item | Descrição |
 |---|---|
