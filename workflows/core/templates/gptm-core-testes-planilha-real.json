@@ -1,0 +1,822 @@
+{
+  "id": "gptmTestPlanRea1",
+  "name": "GPTM | CORE | TESTES | PLANILHA REAL",
+  "nodes": [
+    {
+      "id": "c9f00000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM external_actions WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM chats WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM contacts WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM tenants WHERE workspace_id = 'WSPLANREAL';\nINSERT INTO tenants (workspace_id, name) VALUES ('WSPLANREAL', 'Teste planilha real (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by)\n SELECT 'WSPLANREAL', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}}'::jsonb || jsonb_build_object('sheets', config->'sheets'), 'teste' FROM tenant_configs WHERE workspace_id = '3FD62463B3B6203B7502DAA342B74000' AND active;\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSPLANREAL', 'CT1', 'Contato Ficticio', '5511900000001');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSPLANREAL', 'CHAT-REAL', 'CT1', 'Z_API');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:formula', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"=SOMA(1;1)\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"=SOMA(1;1)\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:mais', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"+5 opções\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"+5 opções\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:aspa', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"''entre aspas''\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"''entre aspas''\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:numero', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"00123\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"00123\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:data', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"01/02/2026\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"01/02/2026\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:linhas', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Olá 😀\\nsegunda linha  \\n\\nfim  \"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Olá 😀\\nsegunda linha  \\n\\nfim  \"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:espaco', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"  começa com espaço\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"  começa com espaço\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:rejeitar', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Mensagem a rejeitar\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Mensagem a rejeitar\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, summary, requires_approval, status, expires_at) VALUES ('WSPLANREAL', 'send_message', 'core:teste', 'msg:adulterar', '{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Mensagem a adulterar\"}}', encode(sha256(convert_to('{\"method\": \"POST\", \"path\": \"/v2/chat/CHAT-REAL/send-message\", \"body\": {\"message\": \"Mensagem a adulterar\"}}'::jsonb::text, 'UTF8')), 'hex'), 'x', true, 'pending_approval', now() + interval '1 day');\nSELECT config->'sheets'->>'spreadsheet_id' AS id FROM tenant_configs WHERE workspace_id = 'WSPLANREAL';",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000003",
+      "name": "Escopo 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSPLANREAL' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000004",
+      "name": "Leitura 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000005",
+      "name": "Escopo 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSPLANREAL' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000006",
+      "name": "Leitura 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000007",
+      "name": "Pedido como formula",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const id = $('Preparar cenario').first().json.id;\nreturn [{ json: { request: { path: `/v4/spreadsheets/${id}/values:batchGet`, query: { ranges: \"'Aprovações'\", majorDimension: 'ROWS', valueRenderOption: 'FORMULA' } } } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000008",
+      "name": "Ler como formula",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com{{ $json.request.path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.request.query) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6rm9XhWqLDBIzOPv",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000009",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Edita as células como uma pessoa digitaria (USER_ENTERED).\nconst id = $('Preparar cenario').first().json.id;\nconst rows = $input.first().json.body.valueRanges[0].values, h = rows[0];\nconst at = (t) => rows.findIndex((r) => r[h.indexOf('Conteúdo')] === t);\nconst a1 = (row, col) => `'Aprovações'!${String.fromCharCode(65 + h.indexOf(col))}${row + 1}`;\nconst data = [];\nconst put = (row, col, v) => { if (row < 1) throw new Error(`linha não encontrada para ${col}`); data.push({ range: a1(row, col), values: [[v]] }); };\nfor (const [text, decision] of [['=SOMA(1;1)', 'APROVAR'], ['Mensagem a rejeitar', 'REJEITAR'], ['Mensagem a adulterar', 'APROVAR']]) { put(at(text), 'Decisão', decision); put(at(text), 'Responsável', 'Pessoa Teste'); }\nput(at('Mensagem a adulterar'), 'Conteúdo', 'Texto trocado na planilha');\nreturn [{ json: { request: { path: `/v4/spreadsheets/${id}/values:batchUpdate`, body: { valueInputOption: 'USER_ENTERED', data } } } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000010",
+      "name": "Gravar edicao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com{{ $json.request.path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request.body) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6rm9XhWqLDBIzOPv",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000011",
+      "name": "Escopo 3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSPLANREAL' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000012",
+      "name": "Leitura 3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000013",
+      "name": "Escopo 4",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSPLANREAL' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000014",
+      "name": "Leitura 4",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000015",
+      "name": "Estado das acoes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT jsonb_object_agg(idempotency_key, jsonb_build_object('status', status, 'by', approved_by, 'attempts', attempts)) AS actions FROM external_actions WHERE workspace_id = 'WSPLANREAL';",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000016",
+      "name": "Pedido do fim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const id = $('Preparar cenario').first().json.id;\nreturn [{ json: { request: { path: `/v4/spreadsheets/${id}/values:batchGet`, query: { ranges: \"'Aprovações'\", majorDimension: 'ROWS', valueRenderOption: 'UNFORMATTED_VALUE' } } } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000017",
+      "name": "Ler no fim",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com{{ $json.request.path }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={{ JSON.stringify($json.request.query) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6rm9XhWqLDBIzOPv",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000018",
+      "name": "Encerrar acoes de teste",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3740,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM external_actions WHERE workspace_id = 'WSPLANREAL';\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000019",
+      "name": "Escopo 5",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSPLANREAL' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000020",
+      "name": "Leitura 5",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4180,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000021",
+      "name": "Escopo relatorio 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000022",
+      "name": "Relatorio 1",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4620,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000023",
+      "name": "Escopo relatorio 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: '3FD62463B3B6203B7502DAA342B74000' } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000024",
+      "name": "Relatorio 2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5060,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:estrategico/gptm-estrategico-creditos-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000025",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const TEXTS = {\"formula\": \"=SOMA(1;1)\", \"mais\": \"+5 opções\", \"aspa\": \"'entre aspas'\", \"numero\": \"00123\", \"data\": \"01/02/2026\", \"linhas\": \"Olá 😀\\nsegunda linha  \\n\\nfim  \", \"espaco\": \"  começa com espaço\", \"rejeitar\": \"Mensagem a rejeitar\", \"adulterar\": \"Mensagem a adulterar\"};\nconst one = (n) => $(n).first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst l1 = one('Leitura 1'), l2 = one('Leitura 2'), l3 = one('Leitura 3'), l4 = one('Leitura 4'), l5 = one('Leitura 5'), r1 = one('Relatorio 1'), r2 = one('Relatorio 2');\nconst a = j(one('Estado das acoes').actions), before = one('Ler como formula').body.valueRanges[0].values, end = one('Ler no fim').body.valueRanges[0].values;\nconst col = (t) => end[0].indexOf(t), row = (t) => end.find((r) => r[col('Conteúdo')] === t) || [];\nconst lost = Object.entries(TEXTS).filter(([, t]) => !before.some((r) => String(r[before[0].indexOf('Conteúdo')] ?? '').trimEnd() === t.trimEnd())).map(([k]) => k);\nconst checks = [\n  ['primeira leitura escreve as 9 pendentes', l1.failures === 0 && l1.rows_added === 9, l1],\n  ['segunda leitura nao muda nada (texto volta igual do Google)', l2.failures === 0 && l2.rows_added === 0 && l2.rows_updated === 0 && l2.rows_deleted === 0, l2],\n  ['texto com cara de formula, numero ou data continua texto', lost.length === 0, lost],\n  ['decisoes digitadas na planilha: aprova e rejeita', l3.decisions_applied === 2 && a['msg:formula'].by === 'Pessoa Teste' && a['msg:rejeitar'].status === 'rejected', { l3, a }],\n  ['linha adulterada: recusada, restaurada e com aviso', l3.refused === 1 && a['msg:adulterar'].status === 'pending_approval' && !row('Mensagem a adulterar')[col('Decisão')] && /^A linha foi alterada/.test(row('Mensagem a adulterar')[col('Aviso')] || ''), row('Mensagem a adulterar')],\n  ['leitura repetida nao decide de novo', l4.decisions_read === 0 && l4.rows_added === 0 && l4.failures === 0, l4],\n  ['aprovada: no maximo uma tentativa', a['msg:formula'].attempts <= 1, a['msg:formula']],\n  ['linhas de teste saem da planilha', l5.failures === 0 && l5.rows_deleted === 9, l5],\n  ['relatorio real: no maximo uma linha nova, e repetir nao duplica', r1.failures === 0 && r1.added <= 1 && r2.failures === 0 && r2.added === 0 && r2.updated === 0, { a1: r1.added, u1: r1.updated, f1: r1.failures, a2: r2.added, u2: r2.updated, f2: r2.failures }],\n];\nconst failed = checks.filter((x) => !x[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000026",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        5500,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM external_actions WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM chats WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM contacts WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSPLANREAL';\nDELETE FROM tenants WHERE workspace_id = 'WSPLANREAL';\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9f00000-0000-4000-8000-000000000027",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5720,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 1": {
+      "main": [
+        [
+          {
+            "node": "Leitura 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura 1": {
+      "main": [
+        [
+          {
+            "node": "Escopo 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 2": {
+      "main": [
+        [
+          {
+            "node": "Leitura 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura 2": {
+      "main": [
+        [
+          {
+            "node": "Pedido como formula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido como formula": {
+      "main": [
+        [
+          {
+            "node": "Ler como formula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler como formula": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Gravar edicao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar edicao": {
+      "main": [
+        [
+          {
+            "node": "Escopo 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 3": {
+      "main": [
+        [
+          {
+            "node": "Leitura 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura 3": {
+      "main": [
+        [
+          {
+            "node": "Escopo 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 4": {
+      "main": [
+        [
+          {
+            "node": "Leitura 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura 4": {
+      "main": [
+        [
+          {
+            "node": "Estado das acoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado das acoes": {
+      "main": [
+        [
+          {
+            "node": "Pedido do fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido do fim": {
+      "main": [
+        [
+          {
+            "node": "Ler no fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler no fim": {
+      "main": [
+        [
+          {
+            "node": "Encerrar acoes de teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encerrar acoes de teste": {
+      "main": [
+        [
+          {
+            "node": "Escopo 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo 5": {
+      "main": [
+        [
+          {
+            "node": "Leitura 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leitura 5": {
+      "main": [
+        [
+          {
+            "node": "Escopo relatorio 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo relatorio 1": {
+      "main": [
+        [
+          {
+            "node": "Relatorio 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio 1": {
+      "main": [
+        [
+          {
+            "node": "Escopo relatorio 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo relatorio 2": {
+      "main": [
+        [
+          {
+            "node": "Relatorio 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio 2": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

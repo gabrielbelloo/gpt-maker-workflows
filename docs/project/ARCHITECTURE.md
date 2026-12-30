@@ -56,8 +56,8 @@ Nomes no padrão `GPTM | MODULO | AUTOMACAO | FUNCAO`.
 | `GPTM \| CORE \| GPTMAKER \| CLIENTE` | Subworkflow | Chamada HTTP com timeout, envelope `{data}`/lista/`{pages}`, paginação, backoff só em leitura, classificação de erro |
 | `GPTM \| CORE \| ANALISTA \| EXECUTOR` ✅ (2.5) | A cada minuto | Agenda as tarefas configuradas (espera de ociosidade), pega jobs vencidos (`SKIP LOCKED`, lote 3), chama a CHAMADA, grava resultado e `analyst_runs` |
 | `GPTM \| CORE \| ANALISTA \| CHAMADA` ✅ (2.5) | Subworkflow embutido no EXECUTOR | Monta prompt (tarefa versionada + transcrição JSON com IDs curtos), `contextId` `gptm-analyst-` + 20 hex, valida `success`, mensagem, JSON, schema, evidência literal; uma nova tentativa se inválido |
-| `GPTM \| CORE \| SAIDA \| SHEETS` (2.6b, testado com Google falso) | Subworkflow embutido | Lê e grava as abas do cliente por coluna-chave: relê e envia só a diferença, num pedido atômico (D-070) |
-| `GPTM \| CORE \| APROVACAO \| LEITURA` (2.6b, testado com Google falso) | A cada 5 min | Mantém a aba "Aprovações" igual ao banco; decisão só vale com a linha intacta → `action-decide.sql` (D-070) |
+| `GPTM \| CORE \| SAIDA \| SHEETS` ✅ (2.6b) | Subworkflow embutido | Lê e grava as abas do cliente por coluna-chave: relê e envia só a diferença, num pedido atômico (D-070) |
+| `GPTM \| CORE \| APROVACAO \| LEITURA` ✅ (2.6b) | A cada 5 min | Mantém a aba "Aprovações" igual ao banco; decisão só vale com a linha intacta → `action-decide.sql` (D-070) |
 | `GPTM \| CORE \| ACAO \| EXECUTOR` ✅ | A cada minuto | Executa ações aprovadas uma vez pelo cliente CORE (só `action_id`); incerto → `uncertain`, nunca repete (D-056) |
 | `GPTM \| CORE \| SAIDA \| ALERTA` ✅ | Subworkflow | Grava alertas como ações aprovadas pela política, deduplicadas e com limite por hora; em modo sombra só aos `shadow_recipients` (D-056). WAHA: alternativa futura |
 | `GPTM \| CORE \| ERROS \| TRATAMENTO` | Error Workflow do n8n | Registra `processing_failures` (transitório × permanente), alerta falhas permanentes |

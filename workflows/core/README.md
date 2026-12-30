@@ -138,7 +138,7 @@ Executa ações aprovadas **uma única vez** (D-047, D-056). Ativo no n8n local 
 Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha é o `APROVACAO | LEITURA`, abaixo.
 
 ## GPTM | CORE | SAIDA | SHEETS (`gptmCoreSaiShe01`)
-Lê ou grava uma aba da planilha do cliente (D-070). Subworkflow de um item por execução; embutido em quem usa. **Não testado com o Google real** (falta a credencial).
+Lê ou grava uma aba da planilha do cliente (D-070). Subworkflow de um item por execução; embutido em quem usa. Testado com o Google real em 2026-12-30.
 
 | Item | Descrição |
 |---|---|
@@ -163,7 +163,10 @@ Mantém a aba "Aprovações" igual ao banco e aplica as decisões das pessoas (D
 | Falhas | Google fora do ar, credencial vencida, cabeçalho estragado ou cliente com pedido e sem planilha → `processing_failures`, a mesma falha no máximo uma vez por hora |
 | Dados pessoais | A aba mostra nome do contato, 4 últimos dígitos e o texto da mensagem |
 
-Teste sem Google: `GPTM | CORE | TESTES | PLANILHA` (`gptmTestPlanil01`) roda o workflow versionado com os nodes HTTP trocados pelo `GOOGLE FALSO` no build (`@@include-google-falso:…@@`); `tests/workflows/sheets.test.mjs`; `tests/db/test_sheets.py`.
+Teste sem Google: `GPTM | CORE | TESTES | PLANILHA` (`gptmTestPlanil01`) roda o workflow versionado com os nodes HTTP trocados pelo `GOOGLE FALSO` no build (`@@include-google-falso:…@@`); `tests/workflows/sheets.test.mjs`; `tests/db/test_sheets.py`. Com o Google real: `GPTM | CORE | TESTES | PLANILHA REAL` (`gptmTestPlanRea1`), que escreve linhas fictícias na planilha do sandbox e as remove no fim; também grava a linha real da semana em "Créditos".
+
+## GPTM | CORE | PLANILHA | CRIAR (`gptmCorePlaCri01`)
+Manual, uma vez por cliente: cria a planilha vazia do cliente ativo mais antigo sem `sheets.spreadsheet_id`, na conta Google da credencial. Sem retry (repetir criaria outra). Não grava a configuração: o id entra numa versão nova de `tenant_configs`.
 
 ## GPTM | CORE | MANUTENCAO | RETENCAO (`gptmCoreRetenc01`)
 Retenção de dados pessoais de 12 meses (D-010, D-059). **Ativo desde 2026-12-22** (autorizado pelo usuário); apaga dados.

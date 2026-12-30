@@ -1,6 +1,6 @@
 # Planilha: aprovações e relatório semanal (2.6b)
 
-Data: 2026-12-29. Tipo: mock (Google falso) e integração local, com dados fictícios. **Nenhuma chamada ao Google real**: a credencial ainda não existe.
+Data: 2026-12-29 (Google falso) e 2026-12-30 (Google real, última seção). A primeira parte é mock e integração local, com dados fictícios e sem chamada ao Google.
 
 | Critério (IMPLEMENTATION_PLAN, 2.6b) | Resultado |
 |---|---|
@@ -21,7 +21,17 @@ Os testes também foram conferidos com 5 defeitos colocados de propósito (sem c
 
 Dados de teste removidos do banco ao fim de cada cenário.
 
-## Só o teste real confirma
-- Login OAuth e renovação do acesso pelo node HTTP.
-- Texto começando com `=` enviado como `stringValue` continua texto. Se virasse fórmula, a linha não conferiria e a aprovação seria recusada.
-- Criação da aba, lista de opções e aviso de proteção como a pessoa os vê.
+## Google real — 2026-12-30
+
+`gptmTestPlanRea1`, execução 3982: 9/9. Cliente e pedidos fictícios na planilha do sandbox; a decisão foi escrita pela API como texto digitado (`USER_ENTERED`), não por uma pessoa na tela.
+
+| Critério | Resultado |
+|---|---|
+| Criar a aba e escrever 9 pedidos | Passou |
+| Reler sem mudança: nenhuma célula diferente | Passou, com textos começando com `=`, `+`, aspa e espaço, número com zeros, data, emoji e quebras de linha |
+| Aprovar e rejeitar digitando | Passou, uma vez só |
+| Linha adulterada | Recusada, restaurada, decisão limpa e aviso |
+| Linhas de teste removidas da planilha e do banco | Passou |
+| Relatório real de créditos, duas vezes | Uma linha: semana de 21 a 27/12, 234 créditos; a repetição não mudou nada |
+
+Ainda não verificado: renovação do acesso depois de 1 hora (o teste rodou logo após o login), aparência das abas na tela e uma decisão feita por uma pessoa pela lista.
