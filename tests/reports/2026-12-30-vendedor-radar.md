@@ -1,6 +1,6 @@
 # Automação 1 — radar de intenção de compra
 
-Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. Dados e produtos fictícios. **Nada ativado, nenhum alerta enviado, nenhuma chamada ao Google nem ao GPT Maker.**
+Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável), n8n local com Google falso e integração real com o analista (última seção). Dados e produtos fictícios. **Nada ativado, nenhum alerta enviado, nenhuma chamada ao Google.**
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -26,6 +26,24 @@ Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) 
 Problemas corrigidos nos testes: preparação do cenário do n8n (linha de ação incompleta) e status de cliente inexistente num teste de banco. Nenhum era do radar.
 
 **Ainda não verificado**
-- Analista real: `gptmTestRadRea1` está pronto, com 18 conversas fictícias rotuladas pelo agente (cerca de 1 crédito cada). Depende de autorização.
+- Instruções `intent` v2 no analista real (abaixo). Depende de autorização.
 - Aba "Oportunidades" no Google real.
 - Os ~50 casos rotulados pelo usuário e as 2 semanas em modo sombra (critério de produção).
+
+## Analista real (`GPT_6_LUNA`), com autorização do usuário
+
+Integração real, 18 conversas fictícias com rótulos do agente; execução 4733 de `gptmTestRadRea1`, instruções `intent` v1. Nada foi gravado no banco. Saldo de 1.818 para 1.800 créditos.
+
+| Medida | Resultado |
+|---|---|
+| Conversas com tudo certo | 16 de 18 |
+| Critérios certos | 66 de 69 |
+| Respostas inválidas ou evidência inexistente | 0 em 18 chamadas |
+| Etapa e nota dentro do esperado | 18 de 18 |
+| Maior tempo de resposta | 6,4 s |
+
+As conversas com armadilha passaram: preço dito só pela empresa, ironia, interesse de 90 dias atrás, compra já concluída, desistência, suporte e instrução escondida na mensagem.
+
+As três falhas são sinais que faltaram: pedir desconto e depender da diretoria não viraram objeção; pedir orçamento não virou pedido de fechamento. Nenhuma muda nota, etapa ou alerta; só deixam a linha e o texto do alerta menos completos.
+
+**Versão 2 das instruções:** diz que a mesma frase pode render mais de um sinal e detalha objeção e fechamento. O teste ganhou 4 conversas novas (22 no total), escritas depois da v1, uma delas para conferir se a v2 não vê objeção onde não há. Ainda não executada no analista real.
