@@ -218,12 +218,26 @@ test('conversa só com agente analista cadastrado, contextId do analista e body 
   assert.equal(bad({ contextId: 'cliente-123' }), 'invalid_input');
   assert.equal(bad({ contextId: 'gptm-lab-0123456789abcdef0123' }), 'invalid_input');
   assert.equal(bad({ prompt: '  ' }), 'invalid_input');
-  assert.equal(bad({ prompt: 'x'.repeat(100001) }), 'invalid_input');
+  assert.equal(bad({ prompt: 'x'.repeat(4197) }), 'invalid_input', 'o GPT Maker cortaria o fim sem avisar');
+  assert.equal(bad({ prompt: 'x'.repeat(4196) }), undefined);
+  assert.equal(bad({ role: 'user' }), 'invalid_input');
   assert.equal(bad({ phone: '5511900000000' }), 'invalid_input');
   assert.equal(bad({ callbackUrl: 'https://exemplo.invalid' }), 'invalid_input');
   assert.equal(prepare(conv({ paginate: true }), ANALYST).error_code, 'invalid_input');
   assert.equal(prepare(conv({ query: { a: 1 } }), ANALYST).error_code, 'invalid_input');
   assert.equal(prepare({ ...base, body: { a: 1 } }, TENANT).error_code, 'invalid_input');
+});
+
+test('parte da conversa (add-message): mesmas travas, só com role user', () => {
+  const part = (over = {}, agent = 'AGANALISTA1') => prepare(conv({ path: `/v2/agent/${agent}/add-message`, body: { contextId: conv().body.contextId, prompt: 'PARTE 1 DE 2', role: 'user', ...over } }), ANALYST);
+  const ok = part();
+  assert.deepEqual([ok.next, ok.request.method, ok.request.path], ['request', 'POST', '/v2/agent/AGANALISTA1/add-message']);
+  assert.equal(part({}, 'AGATENDE').error_code, 'write_not_allowed');
+  for (const bad of [{ role: 'assistant' }, { role: undefined }, { contextId: 'cliente-1' }, { prompt: '' }, { prompt: 'x'.repeat(4197) }, { chatName: 'X' }, { image: 'https://exemplo.invalid/a.png' }]) {
+    assert.equal(part(bad).error_code, 'invalid_input', JSON.stringify(bad).slice(0, 60));
+  }
+  const s = evaluate(ok, { statusCode: 503, body: 'indisponível' });
+  assert.deepEqual([s.ok, s.error_class], [false, 'transient'], 'repetir guardaria a parte duas vezes');
 });
 
 test('conversa: falha transitória não repete (sem nova tentativa automática em escrita)', () => {

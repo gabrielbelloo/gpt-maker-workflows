@@ -32,7 +32,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 | Criar agente | `POST /v2/workspace/{workspaceId}/agents` (name, behavior, communicationType, type, job*) | doc | PoC analista (autorizada) |
 | Webhooks agente | `GET`/`PUT /v2/agent/{agentId}/webhooks` (uma URL por evento) | doc | Ingestão (PUT com autorização) |
 | Conversa | `POST /v2/agent/{agentId}/conversation` (`contextId`, `prompt`, opcional `callbackUrl`, `chatName`, `phone`…) → `message`, `images`, `audios`, `documents` | doc | Analistas IA, 10 |
-| Adicionar contexto | `POST /v2/agent/{agentId}/add-message` (`role` user/assistant) | doc | Não previsto |
+| Adicionar contexto | `POST /v2/agent/{agentId}/add-message` (`contextId`, `prompt`, `role` user/assistant) → `{"success": true}` | **teste** (2026-12-30) | Analistas IA: conversa em partes (D-077) |
 | Intenções | `GET /v2/agent/{agentId}/intentions` | doc | 24 |
 | Treinamentos | `GET /v2/agent/{agentId}/trainings`; `POST` (criar) | doc | 9, 24 (POST com aprovação) |
 | Chats | `GET /v2/workspace/{workspaceId}/chats?agentId&page&pageSize&query` | doc | Histórico, 2, 4, 7, 21 |
@@ -108,7 +108,8 @@ Crédito avulso: R$ 0,04–0,06 conforme o plano. Custo de mídia: não document
 
 ## Limitações confirmadas por teste (2026-12-17/18)
 - **`contextId` com mais de 52 caracteres falha** na conversa: HTTP **200** com `{"success": false, "error": "Transaction silently rolled back because it has been marked as rollback-only"}`. Até 52 funciona. Usar IDs curtos (ex.: `gptm-analyst-` + 20 hex = 33).
-- **`prompt` da conversa é cortado em 4.196 caracteres, sem aviso** (confirmado por teste, 2026-12-30; não documentado): a chamada responde 200 e `success`, mas o fim do texto some. Pedido de 4.186 caracteres guardado inteiro; seis pedidos de 4.207 a 4.381 guardados com exatamente 4.196 (`GET /v2/chat/{id}/messages`). O modelo também recebe o texto cortado: nos cinco em que faltou conteúdo, a resposta diz que a conversa não mostra o final. A contagem é em caracteres, não em bytes. `POST /v2/agent/{agentId}/add-message` (guardar texto no contexto) é a alternativa a testar: a documentação não diz se gera resposta, se gasta crédito nem se tem o mesmo limite.
+- **`prompt` da conversa é cortado em 4.196 caracteres, sem aviso** (confirmado por teste, 2026-12-30; não documentado): a chamada responde 200 e `success`, mas o fim do texto some. Pedido de 4.186 caracteres guardado inteiro; seis pedidos de 4.207 a 4.381 guardados com exatamente 4.196 (`GET /v2/chat/{id}/messages`). O modelo também recebe o texto cortado: nos cinco em que faltou conteúdo, a resposta diz que a conversa não mostra o final. A contagem é em caracteres, não em bytes. O mesmo corte vale para `add-message`.
+- **`POST /v2/agent/{agentId}/add-message` guarda texto no contexto sem gerar resposta e sem gastar crédito** (confirmado por teste, 2026-12-30: 20 chamadas, 0 crédito, cerca de 0,2 s). A conversa seguinte com o mesmo `contextId` enxerga tudo: 12 partes de cerca de 3.800 caracteres, um código em cada uma, 12 de 12 lembrados. Acima de 12 partes não foi testado. Não é idempotente: repetir guarda de novo.
 - **HTTP 200 não significa sucesso**: o cliente precisa checar `success` e `message` não vazio.
 - **Modelos que devolvem `message` vazio** (`success` verdadeiro, 0 crédito cobrado) em 100% das chamadas: `GPT_5_MINI`, `SABIA_3_1`, `QWEN_2_5_MAX` (36/36). Tratar como indisponíveis via API.
 - **Custo cobrado = tabela de `billing.md`** em todos os modelos que responderam (saldo conferido antes e depois de cada modelo).

@@ -55,7 +55,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{ json: $input.first().json.client_input }];\n"
+        "jsCode": "// Partes da conversa primeiro, na ordem; o pedido de análise por último (o node seguinte chama um por vez).\nconst s = $input.first().json;\nreturn s.client_parts.concat([s.client_input]).map((json) => ({ json }));\n"
       }
     },
     {
@@ -91,7 +91,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido').first().json;\nlet r = $input.first().json;\n// Item de erro do subworkflow (onError): trata como falha transitória; a fila tenta de novo mais tarde.\nif (r.ok === undefined) r = { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: String((r.error && r.error.message) || r.error || 'sem resultado') };\nreturn [{ json: evaluateCall(st, r, PROMPTS) }];\n"
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido').first().json;\nreturn [{ json: evaluateCall(st, $input.all().map((i) => i.json), PROMPTS) }];\n"
       }
     },
     {
@@ -134,7 +134,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{ json: $input.first().json.client_input }];\n"
+        "jsCode": "// Partes da conversa primeiro, na ordem; o pedido de análise por último (o node seguinte chama um por vez).\nconst s = $input.first().json;\nreturn s.client_parts.concat([s.client_input]).map((json) => ({ json }));\n"
       }
     },
     {
@@ -170,7 +170,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido (2a tentativa)').first().json;\nlet r = $input.first().json;\n// Item de erro do subworkflow (onError): trata como falha transitória; a fila tenta de novo mais tarde.\nif (r.ok === undefined) r = { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: String((r.error && r.error.message) || r.error || 'sem resultado') };\nreturn [{ json: evaluateCall(st, r, PROMPTS) }];\n"
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/analyst.js@@\nconst PROMPTS = @@prompts@@;\n// --- n8n ---\nconst st = $('Montar pedido (2a tentativa)').first().json;\nreturn [{ json: evaluateCall(st, $input.all().map((i) => i.json), PROMPTS) }];\n"
       }
     },
     {

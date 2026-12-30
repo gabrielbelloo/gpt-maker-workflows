@@ -1,0 +1,233 @@
+{
+  "id": "gptmTestPartes01",
+  "name": "GPTM | CORE | TESTES | PARTES",
+  "nodes": [
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000000",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000001",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM tenant_configs WHERE workspace_id IN ('WSPARTESTESTE', 'WSPARTESFALHA');\nDELETE FROM tenants WHERE workspace_id IN ('WSPARTESTESTE', 'WSPARTESFALHA');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSPARTESTESTE', 'Partes (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSPARTESTESTE', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"cliente_falso\": {\"calls\": [], \"chats\": {}, \"analyst\": {\"reply\": \"{\\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"m1\\\", \\\"quote\\\": \\\"primeira pergunta\\\"}, {\\\"message_id\\\": \\\"m60\\\", \\\"quote\\\": \\\"ultima resposta\\\"}], \\\"questions\\\": []}\"}}}'::jsonb, 'teste');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSPARTESFALHA', 'Partes (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSPARTESFALHA', 1, true, '{\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"sheets\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"cliente_falso\": {\"calls\": [], \"chats\": {}, \"analyst\": {\"reply\": \"{\\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"m1\\\", \\\"quote\\\": \\\"primeira pergunta\\\"}, {\\\"message_id\\\": \\\"m60\\\", \\\"quote\\\": \\\"ultima resposta\\\"}], \\\"questions\\\": []}\", \"fail_on\": \"PARTE 2 DE\"}}}'::jsonb, 'teste');\nSELECT 'pronto' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000002",
+      "name": "Atendimentos longos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const base = { job_type: 'teste_infra', prompt_version: 'v1', model: 'FALSO', analyst_agent_id: 'AGFALSO', task_enabled: true, analysis_allowed: true, task_rules: null, record: null };\nconst t0 = Date.now() - 86400000;\nconst long = Array.from({ length: 60 }, (_, k) => ({ id: `REAL-${k + 1}`, role: k % 2 ? 'assistant' : 'user', type: 'TEXT', sent_at: new Date(t0 + k * 60000).toISOString(),\n  text: k === 0 ? 'primeira pergunta (ficticia)' : k === 59 ? 'ultima resposta (ficticia)' : `mensagem ficticia ${k + 1} `.padEnd(300, 'x') }));\nconst job = (id, ws, messages) => ({ json: { ...base, job_id: id, workspace_id: ws, analysis_workspace_id: ws, messages } });\nreturn [job(1, 'WSPARTESTESTE', long), job(2, 'WSPARTESFALHA', long)];\n"
+      }
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000003",
+      "name": "Analisar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-cliente-falso:core/gptm-core-analista-chamada.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000004",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT config->'cliente_falso'->'calls' FROM tenant_configs WHERE workspace_id = 'WSPARTESTESTE' AND active) AS ok_calls,\n (SELECT config->'cliente_falso'->'calls' FROM tenant_configs WHERE workspace_id = 'WSPARTESFALHA' AND active) AS bad_calls;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000005",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $('Analisar').all().map((i) => i.json), row = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst calls = j(row.ok_calls).map((c) => /^POST \\/v2\\/agent\\/AGFALSO\\/(\\S+) (\\S+) (\\d+) (.*)$/.exec(c)), bad = j(row.bad_calls).map((c) => /^POST \\/v2\\/agent\\/AGFALSO\\/(\\S+) (\\S+) (\\d+) (.*)$/.exec(c));\nconst n = calls.length - 1, parts = calls.slice(0, n), last = calls[n] || [], ev = ((r[0] || {}).output || {}).evidence || [];\nconst checks = [\n  ['partes guardadas antes, em ordem, e a tarefa por ultimo', n >= 4 && parts.every((c, k) => c[1] === 'add-message' && c[4] === `PARTE ${k + 1} DE ${n} DA CONVERSA (JSON):`) && last[1] === 'conversation' && last[4] === 'TAREFA:', calls.map((c) => c && [c[1], c[3], c[4]])],\n  ['tudo no mesmo contexto do analista', new Set(calls.map((c) => c[2])).size === 1 && /^gptm-analyst-[a-f0-9]{20}$/.test(last[2]), calls.map((c) => c[2])],\n  ['nenhum texto acima do limite', calls.concat(bad).every((c) => Number(c[3]) <= 4000), calls.map((c) => c[3])],\n  ['resposta valida, com prova da primeira e da ultima mensagem', r[0].outcome === 'done' && ev.map((e) => e.message_id).join() === 'REAL-1,REAL-60' && r[0].runs.length === 1, r[0]],\n  ['parte que falhou: resposta descartada e fica para depois', r[1].outcome === 'retry' && r[1].output === null && r[1].valid_context_id === null && r[1].runs.length === 1, r[1]],\n];\nconst failed = checks.filter((x) => !x[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000006",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM tenant_configs WHERE workspace_id IN ('WSPARTESTESTE', 'WSPARTESFALHA');\nDELETE FROM tenants WHERE workspace_id IN ('WSPARTESTESTE', 'WSPARTESFALHA');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6a7e5000-0000-4000-8000-000000000007",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Atendimentos longos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atendimentos longos": {
+      "main": [
+        [
+          {
+            "node": "Analisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

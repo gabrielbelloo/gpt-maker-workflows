@@ -4,7 +4,7 @@
 //
 // Leitura (GET) e dois tipos de escrita, sempre sem nova tentativa automática:
 // - conversa com um agente cadastrado como analista (role 'analyst') do próprio workspace,
-//   com contextId "gptm-analyst-" (D-053);
+//   com contextId "gptm-analyst-" (D-053): pedir a análise ou guardar antes uma parte do texto (D-077);
 // - ação externa gravada em external_actions (D-047, D-056): quem chama manda action_id e o
 //   claim_token da reivindicação; a consulta ao cadastro marca a ação 'sending' de forma
 //   atômica (só uma chamada vence) e devolve método, caminho e body gravados. Tipos aceitos:
@@ -16,10 +16,10 @@ const clientMask = typeof maskPersonalData === 'function' ? maskPersonalData : r
 // Ordem = saídas do node "Escolher credencial" (teste confere o modelo do workflow).
 const KNOWN_CREDENTIALS = ['sandbox'];
 const METHODS = ['GET', 'POST'];
-const ANALYST_CONVERSATION = /^\/v2\/agent\/([A-Za-z0-9]{1,64})\/conversation$/;
+const ANALYST_CONVERSATION = /^\/v2\/agent\/([A-Za-z0-9]{1,64})\/(conversation|add-message)$/;
 const ANALYST_CONTEXT = /^gptm-analyst-[a-f0-9]{20}$/;
-const CONVERSATION_KEYS = ['contextId', 'prompt', 'chatName'];
-const MAX_PROMPT_CHARS = 100000;
+const CONVERSATION_KEYS = { conversation: ['contextId', 'prompt', 'chatName'], 'add-message': ['contextId', 'prompt', 'role'] };
+const MAX_PROMPT_CHARS = 4196;       // acima disso o GPT Maker corta o fim sem avisar (D-077): melhor recusar
 const SHADOW_PREFIX = '[GPTM | MODO SOMBRA] ';
 const ALERT_PATH = /^\/v2\/channel\/([A-Za-z0-9]{1,64})\/start-conversation$/;
 const MESSAGE_PATH = /^\/v2\/chat\/[A-Za-z0-9_-]{1,128}\/send-message$/;
@@ -98,8 +98,8 @@ function prepare(input, tenantRows) {
       return fail(state, 'permanent', 'write_not_allowed', 'agente não cadastrado como analista neste workspace');
     }
     body = input.body;
-    if (!isPlainObject(body) || Object.keys(body).some((k) => !CONVERSATION_KEYS.includes(k))) {
-      return fail(state, 'permanent', 'invalid_input', `body da conversa aceita só ${CONVERSATION_KEYS.join(', ')}`);
+    if (!isPlainObject(body) || Object.keys(body).some((k) => !CONVERSATION_KEYS[m[2]].includes(k))) {
+      return fail(state, 'permanent', 'invalid_input', `body da conversa aceita só ${CONVERSATION_KEYS[m[2]].join(', ')}`);
     }
     if (typeof body.contextId !== 'string' || !ANALYST_CONTEXT.test(body.contextId)) {
       return fail(state, 'permanent', 'invalid_input', 'contextId precisa ser "gptm-analyst-" + 20 hex');
@@ -107,6 +107,7 @@ function prepare(input, tenantRows) {
     if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > MAX_PROMPT_CHARS) {
       return fail(state, 'permanent', 'invalid_input', `prompt vazio ou acima de ${MAX_PROMPT_CHARS} caracteres`);
     }
+    if (m[2] === 'add-message' && body.role !== 'user') return fail(state, 'permanent', 'invalid_input', 'parte da conversa precisa de role user');
     if (body.chatName !== undefined && (typeof body.chatName !== 'string' || body.chatName.length > 60)) {
       return fail(state, 'permanent', 'invalid_input', 'chatName inválido');
     }

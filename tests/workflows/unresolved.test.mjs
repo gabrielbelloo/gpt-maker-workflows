@@ -114,8 +114,9 @@ test('instruções: contexto, exemplo do formato e resposta validada', () => {
     record: { previous_services: [{ id: 'I0', date: '2026-12-28', subject: 'Agente parado', outcome: 'resolved' }] }, task_rules: { severe_when: ['agente parado'], outro: 'não vai' } };
   const call = A.prepareCall(base, PROMPTS, NOW);
   assert.equal(call.next, 'call');
-  assert.match(call.client_input.body.prompt, /"severe_when":\["agente parado"\],"record":\{"previous_services":\[\{"id":"I0"/);
-  assert.ok(!call.client_input.body.prompt.includes('não vai'));
+  const sent = [...call.client_parts, call.client_input].map((c) => c.body.prompt).join('\n');
+  assert.match(sent, /"severe_when":\["agente parado"\],"record":\{"previous_services":\[\{"id":"I0"/);
+  assert.ok(!sent.includes('não vai'));
   const reply = (o) => A.checkEvidence(answer({ evidence: ev('vou verificar', 'm2'), ...o }), call.id_map, call.texts);
   assert.deepEqual(A.validateSchema(answer({ evidence: ev('x', 'm1') }), PROMPTS.unresolved.v1.schema), []);
   assert.deepEqual(reply({}).output.evidence, ev('vou verificar', 'REAL2'), 'trecho da empresa também prova');
@@ -129,7 +130,7 @@ test('casos do teste real: a régua aprova o certo e reprova o errado', () => {
   vm.createContext(box);
   for (const f of ['core/src/mask.js', 'core/src/actions.js', 'core/src/sheets.js', 'core/src/approvals.js', 'core/src/decisions.js', 'atendente/src/unresolved.js', 'vendedor/src/testes-radar-casos.js', 'atendente/src/testes-nao-resolvidos-casos.js']) vm.runInContext(read(f), box);
   vm.runInContext('this.C = UNRESOLVED_CASES; this.jobs = radarCaseJobs({}, Date.now(), UNRESOLVED_CASES); this.score = scoreUnresolvedCase;', box);
-  assert.equal(new Set(box.C.map((c) => c.id)).size, 18);
+  assert.equal(new Set(box.C.map((c) => c.id)).size, 20);
   box.C.forEach((c, k) => {
     const j = box.jobs[k], e = c.expect, mine = j.messages.find((m) => m.role === 'user'), last = j.messages[j.messages.length - 1];
     const right = answer({ outcome: e.open ? 'unresolved' : 'resolved', pending: !e.open ? 'none' : last.role === 'user' || (e.severity || [])[0] !== 'low' ? 'company' : 'customer', severity: (e.severity || ['medium'])[0],
