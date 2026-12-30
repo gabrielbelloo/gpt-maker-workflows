@@ -36,12 +36,14 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 | `sync_watermarks` ✅ | `workspace_id, resource` | `last_seen_at`, `last_run_at` | Sincronização incremental |
 | `sync_locks` ✅ | `workspace_id, lock_name` | `locked_until` | Uma sincronização por cliente por vez |
 
-### Identidade (15)
+### Identidade (15) — migração `0010`
 | Tabela | Chave | Colunas principais |
 |---|---|---|
-| `persons` | `workspace_id, person_id` | `created_at` |
-| `identity_links` | `workspace_id, person_id, contact_id` | `method` (`exact_phone`/`exact_email`/`manual`), `status` (`active`/`reverted`), `created_by`, `created_at`, `reverted_at` |
-| `identity_reviews` | `workspace_id, review_id` | `contact_id`, `candidate_person_id`, `reason`, `status`, `decided_by`, `decided_at` |
+| `identity_links` ✅ | `workspace_id, contact_id` | `person_id` (o mesmo para contatos da mesma pessoa), `method` (`single`/`exact_phone`/`exact_email`/`manual`), `linked_by`, `linked_at`, `evaluated_key` |
+| `identity_reviews` ✅ | `id`; único por dupla de contatos | `contact_id`, `candidate_contact_id`, `reason` (`exact_phone`/`exact_email`/`similar_phone`/`similar_name`), `status` (`auto`/`pending`/`same`/`different`), `decided_by`, `decided_at`, `note` |
+| `identity_link_changes` ✅ | `workspace_id, id` | `contact_id`, `person_before`, `person_after`, `method`, `changed_by`, `review_id`, `changed_at` |
+
+Funções `identity_phone_key`, `identity_email_key` e `identity_name_key`: chaves de comparação. Excluir um contato exclui as linhas dele nas três tabelas.
 
 ### Comercial (1, 2, 8, 16)
 | Tabela | Chave | Colunas principais |

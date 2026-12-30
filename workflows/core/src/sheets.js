@@ -29,6 +29,14 @@ const SHEET_TABS = {
       sys('variacao', 'Variação (%)', 100), sys('fora_do_padrao', 'Dias fora do padrão', 260), sys('agentes', 'Por agente', 300), sys('modelos', 'Por modelo', 300),
       sys('saldo', 'Saldo ao gerar', 120), sys('media_dia', 'Média por dia', 110), sys('dias_restantes', 'Dias restantes', 110), sys('plano', 'Plano', 90)],
   },
+  identity: {
+    sheet_id: 1000015, title: 'Identidade', key: 'review_id',
+    mark: { key: 'criada_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('review_id', 'ID', 60), sys('criada_em', 'Criada em', 130), sys('contato', 'Contato', 260), sys('candidato', 'Pode ser a mesma pessoa que', 260),
+      sys('motivo', 'Motivo', 260), sys('situacao', 'Situação', 210),
+      human('decisao', 'Decisão', 170, ['MESMA PESSOA', 'PESSOAS DIFERENTES']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
 };
 const SHEET_LIMITS = { rows: 500, cell: 49000, grid: 1000 };
 const SPREADSHEET_ID = /^[A-Za-z0-9_-]{20,100}$/;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 — Automação 15: identidade única (Fase 4, D-072)
+- Migração `0010` (`identity_links`, `identity_reviews`, `identity_link_changes`), aplicada no banco local.
+- Módulo `workflows/vendedor/` com `IDENTIDADE | VINCULO`, não ativado; aba "Identidade" em `sheets.js`.
+- Testes: unitários 146/146, banco 11/11 e n8n 10/10 com Google falso.
+
 ## 2026-12-30 — Planilha com o Google real (2.6b, D-071)
 - Credencial do Google Sheets criada pelo usuário (app em modo pessoal). Planilha do sandbox criada pelo novo `GPTM | CORE | PLANILHA | CRIAR`; id na versão 5 da configuração, só no banco local.
 - Teste real `GPTM | CORE | TESTES | PLANILHA REAL`: 9/9 (execução 3982). Nada ativado.
