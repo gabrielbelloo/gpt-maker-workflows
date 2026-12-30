@@ -56,7 +56,7 @@ Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUD
 | `GET /v2/workspace/{id}/agents` | 200, `{data:[], count}` | Agente traz `status`, `type`, `behavior`, `job*` |
 | `GET /v2/workspace/{id}/channels` | 200, `{data:[], count}` | Traz `type`, `connected`, `agentId`, `disparaAiEnabled`, `send_permission` |
 | `GET /v2/agent/{id}/settings` | 200 | Chaves extras não documentadas: `enabledContactFields`, `resumeTransferHumanAI` |
-| `GET /v2/agent/{id}/idle-actions` | 200 | Cada `SEND_MESSAGE` disparada manda uma mensagem do agente e gasta 1 crédito, também em chat criado pela API (2026-12-30). Não aparece em `/settings` nem em `/agent/{id}` |
+| `GET /v2/agent/{id}/idle-actions` | 200 | Cada `SEND_MESSAGE` disparada manda uma mensagem do agente e gasta 1 crédito, também em chat criado pela API (2026-12-30). Não aparece em `/settings` nem em `/agent/{id}`. `PUT` com `actions: []` e `finishAction` retira as ações e mantém o encerramento (confirmado por teste, 2026-12-30) |
 | `GET /v2/agent/{id}/webhooks` | 200 | Objeto com as 8 chaves de evento; todas `null` quando não configuradas |
 | `GET /v2/agent/{id}/intentions` | 200, `{data:[], count}` | Intenção = chamada HTTP configurada (`url`, `httpMethod`, `requestBody`, `instructions`…) |
 | `GET /v2/agent/{id}/trainings` | 200, `{data:[], count}` | Tipos observados: só `TEXT` |
