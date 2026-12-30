@@ -32,6 +32,7 @@ Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável),
 Problemas encontrados nos testes:
 - A primeira versão da seleção levava 7,6 s com 5 mil conversas; reescrita por conjuntos, leva 0,26 s.
 - As primeiras regras de "não contatar" confundiam falas comuns ("me tira uma dúvida", "não me incomoda pagar") com pedido: reescritas.
+- Encontrado depois do merge, ao desenhar a automação 4: falha transitória da IA fazia a retomada ser dada como perdida, e a resposta da nova tentativa era descartada. Reproduzido por teste e corrigido (`test_recovery.py` agora 19/19; `gptmTestRecup001` 10/10 de novo).
 - Um erro de leitura da API que viesse com mensagens não era coberto por nenhum teste: caso acrescentado.
 
 **Ainda não verificado**

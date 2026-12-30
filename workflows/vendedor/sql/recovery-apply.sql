@@ -21,9 +21,10 @@ WITH r AS (
 ), u AS (
     UPDATE recovery_attempts t SET status = r.x->>'status', reason = r.x->>'reason', message = r.x->>'message', action_id = (SELECT id FROM a), updated_at = now()
       FROM r WHERE t.workspace_id = r.workspace_id AND t.id = r.id
-    RETURNING t.workspace_id, t.job_id, t.status
+    RETURNING t.workspace_id, t.job_id, t.status, r.chat_id
 ), j AS (
-    UPDATE analysis_jobs j SET consumed_at = now(), updated_at = now() FROM u WHERE j.workspace_id = u.workspace_id AND j.id = u.job_id AND j.consumed_at IS NULL
+    UPDATE analysis_jobs j SET consumed_at = now(), updated_at = now() FROM u
+     WHERE j.workspace_id = u.workspace_id AND j.job_type = 'recovery_draft' AND j.subject_type = 'chat' AND j.subject_id = u.chat_id AND j.id >= u.job_id AND j.consumed_at IS NULL
     RETURNING 1
 )
 SELECT (SELECT count(*) FROM u) AS evaluated, (SELECT count(*) FROM a) AS proposed, (SELECT count(*) FROM s) AS opted_out, (SELECT status FROM u) AS status;

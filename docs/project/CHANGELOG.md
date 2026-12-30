@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-30 — Correção na automação 2: nova tentativa da análise
+- Quando a IA falhava por instabilidade, a fila criava outra análise, mas o recuperador marcava a retomada como falha e descartava a resposta seguinte (crédito gasto à toa). Agora `recovery-jobs.sql`, `recovery-apply.sql` e `recovery-cancel.sql` seguem a análise mais nova da conversa. O workflow nunca esteve ativo: nenhum dado foi afetado.
+
 ## 2026-12-30 — Automação 2: recuperador de oportunidades (Fase 4, D-075)
 - Migração `0013` (`recovery_attempts`, `contact_opt_outs`, visão `chat_people`, `external_actions.cancel_if_customer_after` e situação `cancelled`), aplicada no banco local.
 - Tarefa `recovery_draft` v1 em `workflows/prompts/`; o analista recebe também a data de hoje.
