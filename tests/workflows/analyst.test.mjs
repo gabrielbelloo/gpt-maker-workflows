@@ -8,7 +8,8 @@ const require = createRequire(import.meta.url);
 const A = require('../../workflows/core/src/analyst.js');
 
 const read = (p) => readFileSync(new URL(`../../workflows/prompts/${p}`, import.meta.url), 'utf8');
-const PROMPTS = { teste_infra: { v1: { instruction: read('teste_infra/v1.md'), schema: JSON.parse(read('teste_infra/v1.schema.json')) } } };
+const prompt = (task) => ({ v1: { instruction: read(`${task}/v1.md`), schema: JSON.parse(read(`${task}/v1.schema.json`)) } });
+const PROMPTS = { teste_infra: prompt('teste_infra'), intent: prompt('intent') };
 
 const MESSAGES = [
   { id: 'MSG-2', role: 'assistant', type: 'TEXT', text: 'O plano anual custa R$ 100.', sent_at: '2026-12-18T10:00:05Z' },
@@ -240,4 +241,48 @@ test('falhas definitivas viram eventos do tratamento de erros, mascarados', () =
   assert.equal(ev[0].execution.id, 'analysis:job:5');
   assert.equal(ev[0].execution.error.message.includes('@exemplo.com'), false);
   assert.deepEqual(A.failureEvents(null), []);
+});
+
+const INTENT = { ...JOB, job_type: 'intent', task_rules: { hot_score: 70, products: ['Plano Anual'] } };
+const intentAnswer = (o) => JSON.stringify({ score: 60, stage: 'avaliando', confidence: 0.8, evidence: [{ message_id: 'm3', quote: 'Tem desconto à vista?' }], signals: [], ...o });
+
+test('intenção: produtos do cliente vão no pedido; a nota de corte, não', () => {
+  const p = A.prepareCall(INTENT, PROMPTS).client_input.body.prompt;
+  assert.match(p, /\n\nDADOS DO CLIENTE \(JSON\):\n\{"products":\["Plano Anual"\]\}\n\nCONVERSA \(JSON\):\n/);
+  assert.equal(p.includes('hot_score'), false);
+  assert.match(A.prepareCall({ ...INTENT, task_rules: '{"products":["X"]}' }, PROMPTS).client_input.body.prompt, /"products":\["X"\]/);
+  assert.match(A.prepareCall({ ...INTENT, task_rules: null }, PROMPTS).client_input.body.prompt, /\{"products":null\}/);
+  assert.equal(A.prepareCall(JOB, PROMPTS).client_input.body.prompt.includes('DADOS DO CLIENTE'), false); // tarefa que não pede dados
+});
+
+test('intenção: lista de produtos grande demais falha sem chamar o analista', () => {
+  const s = A.prepareCall({ ...INTENT, task_rules: { products: Array(2000).fill('produto') } }, PROMPTS);
+  assert.deepEqual([s.next, s.outcome], ['finish', 'failed']);
+  assert.match(s.error, /rules\.intent/);
+});
+
+test('transcrição com o dia de cada mensagem no fuso do Brasil', () => {
+  const { items } = A.buildTranscript([{ id: 'A', role: 'user', text: 'oi', sent_at: '2026-12-18T02:30:00Z' }, { id: 'B', role: 'user', text: 'oi', sent_at: null }]);
+  assert.deepEqual(items.map((i) => i.date), ['2026-12-17', undefined]);
+});
+
+test('intenção: o que só a empresa disse não vira evidência', () => {
+  const s = A.prepareCall(INTENT, PROMPTS);
+  const r = A.evaluateCall(s, ok(intentAnswer({
+    evidence: [{ message_id: 'm2', quote: 'O plano anual custa' }, { message_id: 'm3', quote: 'Tem desconto à vista?' }],
+    signals: [
+      { kind: 'budget', value: 'R$ 100', confidence: 0.9, evidence: [{ message_id: 'm2', quote: 'custa R$ 100' }] },
+      { kind: 'product', value: 'Plano Anual', confidence: 0.9, evidence: [{ message_id: 'm2', quote: 'plano anual' }, { message_id: 'm1', quote: 'plano anual' }] },
+    ] })), PROMPTS);
+  assert.equal(r.outcome, 'done');
+  assert.deepEqual(r.output.evidence.map((e) => e.message_id), ['MSG-3']);
+  assert.deepEqual(r.output.signals.map((x) => [x.kind, x.evidence.map((e) => e.message_id)]), [['product', ['MSG-1']]]);
+  assert.equal(r.runs[0].dropped_items, 1);
+  assert.equal(A.evaluateCall(s, ok(intentAnswer({ evidence: [{ message_id: 'm9', quote: 'nada' }] })), PROMPTS).next, 'retry_call'); // inexistente continua inválida
+});
+
+test('intenção: sem interesse (etapa nula) é resposta válida; etapa fora da lista, não', () => {
+  const s = A.prepareCall(INTENT, PROMPTS);
+  assert.equal(A.evaluateCall(s, ok(intentAnswer({ score: 0, stage: null, evidence: [] })), PROMPTS).outcome, 'done');
+  assert.equal(A.evaluateCall(s, ok(intentAnswer({ stage: 'quente' })), PROMPTS).next, 'retry_call');
 });

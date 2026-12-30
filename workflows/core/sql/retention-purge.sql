@@ -69,15 +69,23 @@ m AS (
               AND (p.ws IS NULL OR c.workspace_id = p.ws)
             LIMIT (SELECT lim FROM p) FOR UPDATE OF c SKIP LOCKED)
     RETURNING 1
+), sg AS (
+    -- Sinais de oportunidade: some o que o cliente disse; tipo, confiança e o histórico da oportunidade ficam.
+    UPDATE opportunity_signals t SET value = NULL, evidence_quote = NULL, purged_at = now()
+     WHERE (t.workspace_id, t.id) IN (
+           SELECT s.workspace_id, s.id FROM opportunity_signals s, p
+            WHERE s.purged_at IS NULL AND s.created_at < p.cutoff AND (p.ws IS NULL OR s.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF s SKIP LOCKED)
+    RETURNING 1
 )
 SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM e) AS inbound_events,
        (SELECT count(*) FROM x) AS interaction_events, (SELECT count(*) FROM r) AS analyst_runs,
        (SELECT count(*) FROM a) AS external_actions, (SELECT count(*) FROM f) AS processing_failures,
        GREATEST((SELECT count(*) FROM m), (SELECT count(*) FROM i), (SELECT count(*) FROM e), (SELECT count(*) FROM x),
-                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co)) >= (SELECT lim FROM p) AS more,
+                (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co), (SELECT count(*) FROM sg)) >= (SELECT lim FROM p) AS more,
        -- Itens ainda abertos além do prazo (não são expurgados; o workflow avisa uma vez por dia).
        (SELECT count(*) FROM inbound_events o, p WHERE o.purged_at IS NULL AND o.received_at < p.cutoff
            AND o.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS inbound_events_open,
        (SELECT count(*) FROM external_actions o, p WHERE o.purged_at IS NULL AND o.created_at < p.cutoff
            AND o.status IN ('pending_approval', 'approved', 'executing', 'sending') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS external_actions_open,
-       (SELECT count(*) FROM co) AS contacts;
+       (SELECT count(*) FROM co) AS contacts, (SELECT count(*) FROM sg) AS opportunity_signals;

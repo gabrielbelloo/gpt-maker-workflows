@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30 — Automação 1: radar de intenção de compra (Fase 4, D-073)
+- Migração `0011` (`opportunities`, `opportunity_signals`, `opportunity_changes` e `analysis_jobs.consumed_at`), aplicada no banco local.
+- Tarefa `intent` v1 em `workflows/prompts/`. O analista recebe os produtos do cliente e o dia de cada mensagem, e só aceita evidência do cliente nessa tarefa.
+- `GPTM | VENDEDOR | RADAR DE INTENCAO | ANALISE`, não ativado; aba "Oportunidades" em `sheets.js`.
+- Decisões em planilha viram código comum (`core/src/decisions.js`); a identidade passa a usá-lo, sem mudar de comportamento.
+- Retenção apaga também o valor e o trecho dos sinais. **A versão ativa ainda é a anterior** (republicar exige autorização).
+- Testes: 174/174 unitários, 16/16 de banco e 10/10 no n8n, sem chamada externa. Teste com o analista real pronto, não executado.
+
 ## 2026-12-30 — Automação 15: identidade única (Fase 4, D-072)
 - Migração `0010` (`identity_links`, `identity_reviews`, `identity_link_changes`), aplicada no banco local.
 - Módulo `workflows/vendedor/` com `IDENTIDADE | VINCULO`, não ativado; aba "Identidade" em `sheets.js`.
