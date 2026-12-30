@@ -23,4 +23,6 @@ Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) 
 
 Problemas corrigidos: chave de `identity_link_changes` sem o cliente (regra do projeto); exclusão de contato impedida pelas tabelas novas (agora leva os vínculos junto); mensagem de falha do banco que se perdia no node Postgres.
 
-Ainda não verificado: aba "Identidade" no Google real, disparo agendado, e-mail vindo da API (nenhum contato do sandbox tem e-mail) e casos reais de clientes (workspace do piloto).
+Primeiro disparo agendado (depois de ativado, com autorização): 16:47 UTC, sem falha.
+
+Ainda não verificado: aba "Identidade" no Google real, e-mail vindo da API (nenhum contato do sandbox tem e-mail) e casos reais de clientes (workspace do piloto).

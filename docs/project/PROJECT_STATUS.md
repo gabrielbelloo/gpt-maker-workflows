@@ -3,7 +3,7 @@
 Última atualização: 2026-12-30
 
 ## Fase atual
-**Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Em desenvolvimento**, todos os incrementos entregues; falta conferir a renovação do acesso ao Google (2.6b).
+**Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
 Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
@@ -46,7 +46,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 2.4 Ingestão e normalização de webhooks | Concluído com fixtures fictícias — `INGESTAO \| WEBHOOK` publicado e `INGESTAO \| NORMALIZACAO` ativo (autorizado); contrato real confirmado no 2.8 | tests/reports/2026-12-19-core-webhook-ingest.md |
 | 2.5 Agente analista (fila, EXECUTOR, CHAMADA, prompts) | Concluído — cliente CORE com a conversa do analista publicado no n8n local (autorizado em 2026-12-19); analista real 5/5; EXECUTOR não ativado (sem tarefa de negócio até a Fase 3) | tests/reports/2026-12-19-core-analyst.md |
 | 2.6a Ações externas (alerta, executor, decisões) | Concluído — testes sem HTTP; nada publicado nem ativado; a escrita por ação no cliente CORE ainda não está publicada | tests/reports/2026-12-21-core-actions.md |
-| 2.6b Google Sheets (saída e aprovações) + alerta real | Em testes — critérios atendidos: alerta real recebido em 2026-12-29 e planilha testada com o Google real em 2026-12-30 (9/9). `APROVACAO \| LEITURA` e `CREDITOS \| RELATORIO` **ativos desde 2026-12-30** (autorizado) e `ERROS \| TRATAMENTO` republicado; 1ª leitura agendada sem falha (15:54 UTC). Falta: renovação do acesso após 1 hora | tests/reports/2026-12-29-core-alert-real.md; tests/reports/2026-12-29-core-sheets.md |
+| 2.6b Google Sheets (saída e aprovações) + alerta real | Concluído — alerta real recebido em 2026-12-29 e planilha testada com o Google real em 2026-12-30 (9/9). `APROVACAO \| LEITURA` e `CREDITOS \| RELATORIO` **ativos desde 2026-12-30** (autorizado) e `ERROS \| TRATAMENTO` republicado; 1ª leitura agendada sem falha (15:54 UTC). Acesso ao Google renovado sozinho após 1 hora (16:39 UTC), sem falha | tests/reports/2026-12-29-core-alert-real.md; tests/reports/2026-12-29-core-sheets.md |
 | 2.7 Retenção de dados; importação dos 90 dias | Concluído — `MANUTENCAO \| RETENCAO` **ativo desde 2026-12-22** (autorizado), de hora em hora no minuto 17; contatos sem atividade há 12 meses anonimizados (D-061) e telefone no `chat_id` trocado por código (D-064); importação coberta pela 1ª sincronização (D-048), teste com token real pendente | tests/reports/2026-12-21-core-retention.md |
 | 2.8 Amostras reais de webhooks | Concluído — 52 amostras reais dos 6 eventos, contrato confirmado; correções da D-065 publicadas e confirmadas com eventos reais; captura desfeita e túnel parado (D-063). `INGESTAO \| WEBHOOK` e `NORMALIZACAO` seguem ativos, sem agente configurado. Limites: um canal, sem documento nem vídeo, menos de 5 amostras em 5 eventos | tests/reports/2026-12-22-webhook-real-samples.md |
 
@@ -54,7 +54,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | Automação | Estado | Evidência |
 |---|---|---|
 | 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12). Correção da leitura após parada longa republicada em 2026-12-29 (autorizado) e confirmada com dados reais. Disparo agendado conferido em 2026-12-30, 08h00: saldo gravado e 2 alertas de anomalia enviados (ações 21 e 22, uma tentativa cada). `RELATORIO` **ativo desde 2026-12-30** (autorizado), todo dia às 08h30. Falta: 2 semanas em modo sombra (até 2027-01-13) e aprovação do usuário | tests/reports/2026-12-22-a14-credits.md |
-| 15 — Identidade única do cliente | **Em testes** — vínculo por telefone ou e-mail idêntico, dúvidas e reversão pela planilha; testado no banco local e no n8n com Google falso. **Ativa desde 2026-12-30** (autorizado), a cada 15 minutos. Falta: aba no Google real (surge com o primeiro par), casos reais do workspace do piloto (~50 rotulados) e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-identity.md |
+| 15 — Identidade única do cliente | **Em testes** — vínculo por telefone ou e-mail idêntico, dúvidas e reversão pela planilha; testado no banco local e no n8n com Google falso. **Ativa desde 2026-12-30** (autorizado), a cada 15 minutos; 1ª execução agendada sem falha (16:47 UTC). Falta: aba no Google real (surge com o primeiro par), casos reais do workspace do piloto (~50 rotulados) e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-identity.md |
 
 As outras 11: **Não iniciado**.
 
@@ -73,6 +73,6 @@ As outras 11: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Automação 1 (radar de intenção): depende da lista de produtos ou serviços do usuário. Conferir a renovação do acesso ao Google e o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
+Automação 1 (radar de intenção): depende da lista de produtos ou serviços do usuário. Conferir o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
 
 2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela). Aguardando autorização: ativar o executor do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
