@@ -1,0 +1,40 @@
+# Automação 4 — Detector de problemas não resolvidos
+
+Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. Dados fictícios. **Nada ativado, nenhuma mensagem enviada, nenhuma chamada ao Google nem ao GPT Maker.** As instruções da IA ainda não foram medidas no analista real.
+
+| Critério | Teste | Resultado |
+|---|---|---|
+| Atendimento encerrado só é analisado depois que a sincronização leu a conversa até o fim | banco | Passou |
+| Atendimentos da mesma conversa: um por vez, do mais antigo para o mais novo, inclusive com nova tentativa ou falha | banco | Passou |
+| Última mensagem do cliente sem resposta; "obrigado" por último não conta | unitário, banco | Passou |
+| "Obrigado" sem solução vira caso | unitário (regra); IA real pendente | Passou na regra |
+| Encerrado com algo pendente, de qualquer dos lados | unitário, n8n | Passou |
+| Transferência sem resposta humana; resposta dada antes do horário de transferência registrado conta como resposta | unitário, banco | Passou |
+| Volta em até 7 dias com o mesmo assunto, inclusive por outro canal da mesma pessoa; mais de 7 dias ou outra pessoa não conta | unitário, banco, n8n | Passou |
+| Insatisfação só vale na voz do cliente | unitário | Passou |
+| Resolvido nunca vira caso; sem trecho que comprove, só a transferência sem resposta abre | unitário, banco | Passou |
+| Um caso por atendimento, também com quatro execuções ao mesmo tempo | banco | Passou |
+| Alerta só para grave, aberto e recente, uma vez, sem o telefone inteiro | unitário, n8n | Passou |
+| Status pela planilha com Responsável, com histórico; linha adulterada não vale | unitário, banco, n8n | Passou |
+| Repetir a execução não muda nada | banco, n8n | Passou |
+| Clientes diferentes não se misturam; cliente sem alerta nem planilha grava o caso e registra a falha | banco, n8n | Passou |
+| Resumo da última semana completa, sem repetir a linha | unitário, banco, n8n | Passou |
+| Retenção apaga assunto, justificativa e trechos depois de 12 meses e mantém o resto | banco | Passou |
+| Migração desfeita e refeita | banco | Passou |
+
+- Unitários: 212/212 no total (9 desta automação). Banco: `test_unresolved.py` 11/11. n8n: `gptmTestNaoRes01` 10/10 (execução 6623).
+- Regressão no n8n: `gptmTestAcoes001` 8/8 (6386), `gptmTestPlanil01` 8/8 (6397), `gptmTestAnalis01` 10/10 (6695), `gptmTestRetenc01` 7/7 (6438), `gptmTestIdent01` 10/10 (6443), `gptmTestRadar001` 10/10 (6477), `gptmTestCrm00001` 10/10 (6529), `gptmTestRecup001` 10/10 (6576), `gptmTestCredit01` 8/8 (6667).
+- Regressão no banco: `test_analysis.py` 9/9, `test_retention.py` 8/8, `test_core_base.py` 14/14, `test_crm.py` 13/13, `test_recovery.py` 19/19, `test_radar.py` 16/16, `test_sheets.py` 7/7.
+- Alterações propositais: 47 (29 na lógica e 18 nas consultas), todas detectadas no fim. Duas só passaram a ser depois de reforçar os testes; numa delas quem barra é a restrição do banco.
+- Volume: 30 mil atendimentos em 5 mil conversas; cada consulta leva de 0,02 a 0,23 s.
+
+## O que os testes acharam
+- A primeira versão da consulta que reúne os fatos levava 14 s com 30 mil atendimentos. Reescrita: 0,05 a 0,1 s.
+- Num atendimento real do sandbox, a pessoa respondeu 148 s antes do `transferAt`. Comparar com esse horário acusaria falta de resposta sem ser verdade.
+- As 27 mensagens de pessoas da empresa guardadas no sandbox vieram todas da API, nenhuma por webhook: por isso a análise espera a sincronização.
+- `gptmTestAnalis01` falhou na regressão porque o cenário não simulava a sincronização, que agora é exigida; cenário corrigido.
+
+## Limites
+- Os rótulos dos 18 atendimentos fictícios do teste real são do agente, não do usuário.
+- As abas "Não resolvidos" e "Resumo de não resolvidos" ainda não foram criadas no Google real.
+- O sandbox não tem agente de atendimento: nenhum caso real foi analisado.

@@ -3,7 +3,7 @@
 Última atualização: 2026-12-30
 
 ## Fase atual
-**Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
+**Fase 5 — Atendente: Em desenvolvimento** (autorizada em 2026-12-30). **Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30; as quatro automações construídas, só a 15 ativa). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
 Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
@@ -58,8 +58,9 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 1 — Radar de intenção de compra | **Em desenvolvimento** — nota, etapa, sinais, alerta e aba "Oportunidades" prontos e testados com dados e produtos fictícios. Analista real (autorizado, 2026-12-30): com as instruções v2, 20 de 22 conversas fictícias, etapa e nota certas em todas. **Não ativado.** Falta: lista real de produtos, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-radar.md |
 | 16 — CRM que se atualiza sozinho | **Em desenvolvimento** — registro comercial por oportunidade, histórico, sugestões e aba "CRM" prontos e testados com dados fictícios. Analista real (autorizado, 2026-12-30): 13 de 14 conversas fictícias e 64 de 66 critérios com as instruções v1. Depende do radar (1). **Não ativado.** Falta: adaptador do HubSpot (espera a conta), casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-crm.md |
 | 2 — Recuperador inteligente de oportunidades | **Em desenvolvimento** — escolha, rascunho, aba "Recuperação", pedido de não contato e conferência antes do envio prontos e testados com dados fictícios, sem nenhum envio. Analista real (autorizado, 2026-12-30): 15 de 15 conversas fictícias com as instruções v1. Depende do radar (1). **Não ativado.** Falta: republicar o `ACAO \| EXECUTOR`, primeiro `send-message` real, casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-recuperador.md |
+| 4 — Detector de problemas não resolvidos | **Em desenvolvimento** — sinais, casos, alerta de caso grave, aba "Não resolvidos" e resumo semanal prontos e testados com dados fictícios, sem nenhum envio. Analista real ainda não testado com essas instruções. Não depende do radar. **Não ativado.** Falta: teste no analista real (exige autorização), ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-atendente-nao-resolvidos.md |
 
-As outras 8: **Não iniciado**.
+As outras 7: **Não iniciado**.
 
 ## Pendências do usuário
 - Fornecer depois o token do workspace real (piloto).
@@ -67,7 +68,7 @@ As outras 8: **Não iniciado**.
 - Domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
 ## Achados que merecem atenção
-- **2026-12-30:** seis workflows ativos no n8n estão numa versão anterior à do repositório: `ACAO | EXECUTOR` (passa a conferir a conversa antes de enviar), `MANUTENCAO | RETENCAO` (passa a apagar também os dados do Vendedor) e, sem mudança de comportamento, `APROVACAO | LEITURA`, `CREDITOS | COLETA`, `CREDITOS | RELATORIO` e `IDENTIDADE | VINCULO`. Republicar exige autorização; o `EXECUTOR` vem antes de ativar o recuperador.
+- **2026-12-30:** seis workflows ativos no n8n estão numa versão anterior à do repositório: `ACAO | EXECUTOR` (passa a conferir a conversa antes de enviar), `MANUTENCAO | RETENCAO` (passa a apagar também os dados do Vendedor e os casos da automação 4) e, sem mudança de comportamento, `APROVACAO | LEITURA`, `CREDITOS | COLETA`, `CREDITOS | RELATORIO` e `IDENTIDADE | VINCULO`. Republicar exige autorização; o `EXECUTOR` vem antes de ativar o recuperador.
 - **2026-12-29:** sincronização, retenção e coleta ficaram paradas de 23 a 29/12 porque o Docker parou. `n8n` e `postgres` agora voltam junto com o Docker (D-069; branch local `chore/gptm-restart-policy` da stack, não enviada). Falta o usuário ligar o início automático do Docker Desktop.
 - **2026-12-30:** a restauração do analista de 29/12 ficou incompleta. Uma ação de inatividade criada em 28/12 (fora deste projeto) manda uma mensagem 2 minutos depois de cada análise e dobra o custo. Não aparece nas configurações comparadas em 29/12. Retirada no mesmo dia, com autorização, e conferida por `GET`: nenhuma ação, encerramento em 5 minutos mantido, agente, configurações e webhooks sem mudança. Custo de 1 crédito por análise confirmado no mesmo dia, em 14 análises. Origem das mudanças ainda desconhecida.
 - **2026-12-29:** o agente analista foi alterado fora deste projeto. Desfeito em 2026-12-29 com autorização: modelo de volta a `GPT_6_LUNA`, lembrete desligado, widget do site sem agente e texto de comportamento de 22/12 (tinha ganhado uma frase sobre lembrete a cada 10 segundos). Consumo no agente desde 23/12: 224 créditos (23/12), 154 (28/12) e uma bateria com cerca de 40 modelos em 29/12. O usuário informou que as mudanças não foram de propósito; origem desconhecida.
@@ -78,7 +79,7 @@ As outras 8: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Automação 2 (recuperador de oportunidades), última do módulo Vendedor. A ativação do CRM (16) vem depois da do radar.
+Automação 4 (problemas não resolvidos): com autorização, medir as instruções no analista real (18 atendimentos fictícios). A ativação do CRM (16) e do recuperador (2) vem depois da do radar.
 
 Automação 1 (radar), com autorização: com a lista de produtos e o workspace do piloto, ativar `ANALISTA \| EXECUTOR` e `RADAR DE INTENCAO \| ANALISE` e republicar os quatro workflows que mudaram no repositório (`MANUTENCAO \| RETENCAO`, `APROVACAO \| LEITURA`, `CREDITOS \| RELATORIO`, `IDENTIDADE \| VINCULO`). O radar precisa de um agente `analyzed` e da lista real de produtos para ter efeito. Conferir o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
 

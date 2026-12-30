@@ -34,6 +34,8 @@ SELECT
       AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS recovery_attempts,
   (SELECT count(*) FROM contact_opt_outs s, p WHERE s.purged_at IS NULL AND s.created_at < p.cutoff
       AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS contact_opt_outs,
+  (SELECT count(*) FROM cases s, p WHERE s.purged_at IS NULL AND s.created_at < p.cutoff
+      AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS cases,
   -- Candidatos pela data do chat; o retention-chats.sql ainda poupa quem tem mensagem, atendimento, ação ou análise recente.
   (SELECT count(*) FROM chats h, p WHERE h.anonymized_at IS NULL AND NOT h.is_synthetic
       AND GREATEST(h.last_message_at, h.created_at, h.synced_at) < p.cutoff AND (p.ws IS NULL OR h.workspace_id = p.ws)) AS chats;

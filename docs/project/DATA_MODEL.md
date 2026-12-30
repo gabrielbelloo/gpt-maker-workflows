@@ -63,7 +63,8 @@ Funções `identity_phone_key`, `identity_email_key` e `identity_name_key`: chav
 ### Casos e análises (4, 7, 18, 21)
 | Tabela | Chave | Colunas principais |
 |---|---|---|
-| `cases` | `workspace_id, case_id`; único `workspace_id, case_type, subject_id` | `case_type` (`unresolved`/`churn`/`bottleneck`), `subject_type`, `subject_id`, `severity`, `justification`, `evidence jsonb`, `status` (`open`/`in_progress`/`resolved`/`false_positive`), `created_at`, `updated_at` |
+| `cases` ✅ (`0014`) | `workspace_id, id`; único `workspace_id, case_type, subject_id` | `case_type` (hoje só `unresolved`; `bottleneck` e `churn` entram com as automações 18 e 21), `subject_type`/`subject_id` (atendimento), `chat_id` (acompanha a troca da retenção), `status` (`open`/`in_progress`/`resolved`/`false_positive`), `severity` (`low`/`medium`/`high`), `signals text[]`, `topic`, `justification`, `evidence jsonb`, `repeats_subject_id` (atendimento anterior com o mesmo assunto), `analyst_run_id`, `alerted_at`, `decided_by`, `decided_at`, `created_at`, `updated_at`, `purged_at`. Automação 4 (D-076) |
+| `case_changes` ✅ (`0014`) | `workspace_id, id` | `case_id`, `status`, `changed_by` (`ai` ou o responsável), `changed_at` |
 | `voc_categories` | `workspace_id, category_id` | `name`, `status` (`approved`/`suggested`/`rejected`) |
 | `voc_items` | `workspace_id, message_id, category_id` | `polarity`, `evidence_quote`, `confidence`, `analyst_run_id` |
 | `interaction_metrics` | `workspace_id, interaction_id` | `time_to_start_s`, `time_transfer_to_human_s`, `duration_s`, `transfer_count`, `computed_at` |

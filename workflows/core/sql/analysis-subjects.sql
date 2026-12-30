@@ -34,10 +34,22 @@ SELECT x.job_id,
        CASE WHEN x.job_type IN ('crm_extract', 'recovery_draft') THEN COALESCE(c.config->'rules'->'intent', '{}') || COALESCE(c.config->'rules'->x.job_type, '{}')
             ELSE c.config->'rules'->x.job_type END AS task_rules,
        -- Registro comercial atual (D-074): com ele, a IA repete o texto do que não mudou em vez de reescrever.
+       -- Atendimento encerrado (D-076): os da mesma pessoa nos 7 dias anteriores, para a IA dizer se o assunto se repetiu.
        CASE WHEN x.job_type IN ('crm_extract', 'recovery_draft') THEN (
          SELECT jsonb_object_agg(f.field, f.value) FROM commercial_fields f
            JOIN opportunities o ON o.workspace_id = f.workspace_id AND o.id = f.opportunity_id
-          WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id AND o.status = 'open' AND f.value IS NOT NULL) END AS record
+          WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id AND o.status = 'open' AND f.value IS NOT NULL)
+       WHEN x.job_type = 'unresolved' AND x.subject_type = 'interaction' THEN (
+         SELECT jsonb_build_object('previous_services', COALESCE(jsonb_agg(jsonb_build_object('id', p.interaction_id, 'date', to_char(p.resolved_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'),
+                                                                         'subject', p.subject, 'outcome', p.outcome) ORDER BY p.resolved_at DESC), '[]'::jsonb))
+           FROM (SELECT v.interaction_id, v.resolved_at, r.output->>'subject' AS subject, r.output->>'outcome' AS outcome
+                   FROM chat_people me JOIN chat_people them ON them.workspace_id = me.workspace_id AND them.person_key = me.person_key
+                   JOIN interactions v ON v.workspace_id = them.workspace_id AND v.chat_id = them.chat_id AND v.interaction_id <> i.interaction_id AND v.status = 'RESOLVED'
+                    AND v.resolved_at < i.resolved_at AND v.resolved_at >= COALESCE(i.start_at, i.resolved_at) - interval '7 days'
+                   JOIN analysis_jobs k ON k.workspace_id = v.workspace_id AND k.job_type = 'unresolved' AND k.subject_type = 'interaction' AND k.subject_id = v.interaction_id AND k.status = 'done'
+                   JOIN analyst_runs r ON r.workspace_id = k.workspace_id AND r.id = k.result_run_id AND r.output->>'outcome' <> 'no_request'
+                  WHERE me.workspace_id = i.workspace_id AND me.chat_id = i.chat_id
+                  ORDER BY v.resolved_at DESC LIMIT 10) p) END AS record
 FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
 LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
 LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;
