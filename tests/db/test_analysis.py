@@ -171,6 +171,11 @@ class AnalysisTest(unittest.TestCase):
                 ('{WS}', 'I1', 'C1', '{AG}', 'RESOLVED', now() - interval '30 minutes', now() - interval '2 minutes', 'Z_API'),
                 ('{WS}', 'I2', 'C1', '{AG}', 'RUNNING', now() - interval '30 minutes', NULL, 'Z_API'),
                 ('{WS}', 'I3', 'C1', '{AG}', 'RESOLVED', now() - interval '30 minutes', now() - interval '2 minutes', 'API')""")
+        # A resposta de uma pessoa da empresa só chega pela sincronização: antes de a conversa ser lida até o fim, nada é agendado.
+        for synced, messages in (("1 minute", "3 minutes"), ("3 minutes", "1 minute")):
+            sql(f"UPDATE chats SET synced_at = now() - interval '{synced}', messages_synced_at = now() - interval '{messages}', last_message_at = now() - interval '2 minutes'")
+            self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"], (synced, messages))
+        sql("UPDATE chats SET synced_at = now(), last_message_at = now() - interval '2 minutes' - interval '1 second'; UPDATE chats SET messages_synced_at = last_message_at")
         self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "1", "0"])
         self.assertEqual(self.jobs(), [["fim", "I1", "pending", "0", "0"]])
         job = self.claim()[0]

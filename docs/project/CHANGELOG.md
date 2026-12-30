@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30 — Automação 4: problemas não resolvidos (Fase 5, D-076)
+- Migração `0014` (`cases` e `case_changes`), aplicada no banco local.
+- Tarefa `unresolved` v1 em `workflows/prompts/`; o analista recebe os atendimentos da pessoa nos 7 dias anteriores.
+- `GPTM | ATENDENTE | NAO RESOLVIDOS | ANALISE` e `| RESUMO`, não ativados; abas "Não resolvidos" e "Resumo de não resolvidos" em `sheets.js`.
+- `analysis-schedule.sql`: atendimento encerrado só é analisado depois que a sincronização leu a conversa até o fim, e um por vez em cada conversa. O `ANALISTA | EXECUTOR` não está ativo.
+- Retenção apaga também assunto, justificativa e trechos dos casos.
+- Testes: 212/212 unitários, 11/11 de banco e 10/10 no n8n, sem envio nem chamada externa. Regressões de banco e n8n sem falha. Teste com o analista real preparado (`GPTM | ATENDENTE | TESTES | NAO RESOLVIDOS REAL`), não executado.
+
 ## 2026-12-30 — Correção na automação 2: nova tentativa da análise
 - Quando a IA falhava por instabilidade, a fila criava outra análise, mas o recuperador marcava a retomada como falha e descartava a resposta seguinte (crédito gasto à toa). Agora `recovery-jobs.sql`, `recovery-apply.sql` e `recovery-cancel.sql` seguem a análise mais nova da conversa. O workflow nunca esteve ativo: nenhum dado foi afetado.
 

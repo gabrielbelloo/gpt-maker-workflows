@@ -9,7 +9,7 @@ A ordem segue o Grill (automação 14 logo após a infraestrutura). Cada increme
 | 2 | Infraestrutura compartilhada (CORE) | **Em desenvolvimento** — 2.1 a 2.4 concluídos (pendente: agendamento do backup pelo usuário; subworkflows CORE publicados no n8n local) |
 | 3 | Automação 14 — Créditos | Planejado |
 | 4 | Vendedor — 15, 1, 16, 2 | Planejado |
-| 5 | Atendente — 4 | Planejado |
+| 5 | Atendente — 4 | **Em desenvolvimento** desde 2026-12-30 |
 | 6 | Estratégico — 18, 7, 21, 8 | Planejado |
 | 7 | Treinador — 24, 9, 10 | Planejado |
 | 8 | Integração e homologação | Planejado |

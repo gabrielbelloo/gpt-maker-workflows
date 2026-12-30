@@ -1,7 +1,9 @@
 -- Agenda análises de todos os clientes ativos conforme tenant_configs.config.analysis.tasks:
 --   {"<tarefa>": {"trigger": "conversation_idle" | "interaction_finished" | "opportunity_open", "prompt_version": "vN", "enabled": true}}
 -- Conversa: due_at = última mensagem do cliente + idle_minutes (padrão 15; D-040); cada mensagem nova reprograma.
--- Fim de atendimento: due_at = agora. Só mensagens/atendimentos das últimas max_message_age_hours (padrão 48)
+-- Fim de atendimento: due_at = agora, assim que a sincronização leu a conversa até o fim (resposta de pessoa da empresa só chega
+-- por ela) e um por vez em cada conversa, do mais antigo para o mais novo: a análise seguinte conhece o resultado da anterior (D-076).
+-- Só mensagens/atendimentos das últimas max_message_age_hours (padrão 48)
 -- e nunca tráfego sintético, chats/canais excluídos ou agentes que não sejam 'analyzed'. Idempotente:
 -- não reagenda o que um job já cobre (covered_until).
 -- Oportunidade aberta: due_at = agora, uma vez por mensagem nova do cliente que o radar já analisou (D-074). Conversa sem
@@ -51,15 +53,22 @@ conv_up AS (
   RETURNING (xmax = 0) AS inserted
 ),
 fin AS (
-  SELECT tk.workspace_id, tk.task, i.interaction_id, i.resolved_at
+  SELECT DISTINCT ON (tk.workspace_id, tk.task, i.chat_id) tk.workspace_id, tk.task, i.interaction_id, i.resolved_at
   FROM tasks tk
   JOIN interactions i ON i.workspace_id = tk.workspace_id AND i.status = 'RESOLVED'
                      AND i.resolved_at > now() - make_interval(hours => tk.max_age)
+  JOIN chats c ON c.workspace_id = i.workspace_id AND c.chat_id = i.chat_id
+              AND c.synced_at > i.resolved_at AND c.messages_synced_at >= LEAST(c.last_message_at, i.resolved_at)
   WHERE tk.trig = 'interaction_finished'
     AND (i.channel_type IS NULL OR NOT (i.channel_type = ANY (tk.excluded_types)))
     AND EXISTS (SELECT 1 FROM agents ag WHERE ag.workspace_id = i.workspace_id AND ag.agent_id = i.agent_id AND ag.role = 'analyzed')
-    AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.workspace_id = i.workspace_id AND c.chat_id = i.chat_id
-                     AND (c.is_synthetic OR EXISTS (SELECT 1 FROM unnest(tk.excluded_prefixes) AS p(x) WHERE starts_with(c.context_id, p.x))))
+    AND NOT c.is_synthetic
+    AND NOT EXISTS (SELECT 1 FROM unnest(tk.excluded_prefixes) AS p(x) WHERE starts_with(c.context_id, p.x))
+    -- Já terminado: tem job e nenhum em aberto (nova tentativa fecha um e abre outro).
+    AND (NOT EXISTS (SELECT 1 FROM analysis_jobs x WHERE x.workspace_id = i.workspace_id AND x.job_type = tk.task AND x.subject_type = 'interaction' AND x.subject_id = i.interaction_id)
+      OR EXISTS (SELECT 1 FROM analysis_jobs x WHERE x.workspace_id = i.workspace_id AND x.job_type = tk.task AND x.subject_type = 'interaction' AND x.subject_id = i.interaction_id
+                    AND x.status IN ('pending', 'running')))
+  ORDER BY tk.workspace_id, tk.task, i.chat_id, i.resolved_at, i.interaction_id
 ),
 fin_up AS (
   INSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at)

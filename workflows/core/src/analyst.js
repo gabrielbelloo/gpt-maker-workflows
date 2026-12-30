@@ -83,7 +83,7 @@ function buildTranscript(messages) {
 }
 
 // Bloco com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos). Reservados:
-// "record" é o registro comercial atual da oportunidade (do banco) e "today" é o dia de hoje no fuso do Brasil.
+// "record" é o que o banco já sabe do assunto (registro comercial ou atendimentos anteriores) e "today" é o dia de hoje no fuso do Brasil.
 // Os outros campos da regra (nota de corte, por exemplo) não vão ao modelo. Nulo: grande demais.
 function contextBlock(schema, rules, record, now) {
   const keys = Array.isArray(schema['x-context']) ? schema['x-context'] : [];

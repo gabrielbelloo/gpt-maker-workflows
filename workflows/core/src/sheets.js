@@ -37,6 +37,21 @@ const SHEET_TABS = {
       human('decisao', 'Decisão', 170, ['MESMA PESSOA', 'PESSOAS DIFERENTES']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
       sys('aviso', 'Aviso', 300)],
   },
+  unresolved: {
+    sheet_id: 1000004, title: 'Não resolvidos', key: 'case_id',
+    mark: { key: 'aberto_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('case_id', 'ID', 60), sys('aberto_em', 'Aberto em', 130), sys('gravidade', 'Gravidade', 90), sys('cliente', 'Cliente', 260), sys('assunto', 'Assunto', 220),
+      sys('motivo', 'O que faltou', 360), sys('sinais', 'Sinais', 260), sys('trechos', 'Trechos da conversa', 340), sys('agente', 'Agente', 150), sys('encerrado_em', 'Atendimento encerrado em', 160),
+      sys('situacao', 'Situação', 190),
+      human('status', 'Status', 140, ['EM TRATAMENTO', 'RESOLVIDO', 'FALSO POSITIVO', 'ABERTO']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
+  unresolved_weeks: {
+    sheet_id: 1000005, title: 'Resumo de não resolvidos', key: 'semana',
+    columns: [sys('semana', 'Semana', 100), sys('periodo', 'Período', 120), sys('atendimentos', 'Atendimentos analisados', 150), sys('casos', 'Casos', 80), sys('percentual', 'Casos (%)', 90),
+      sys('semana_anterior', 'Casos na semana anterior', 160), sys('graves', 'Graves', 80), sys('medios', 'Médios', 80), sys('leves', 'Leves', 80), sys('sinais', 'Por sinal', 300),
+      sys('assuntos', 'Assuntos mais comuns', 300), sys('pendentes', 'Ainda pendentes', 120), sys('resolvidos', 'Resolvidos', 100), sys('falsos', 'Falsos positivos', 120)],
+  },
   opportunities: {
     sheet_id: 1000101, title: 'Oportunidades', key: 'opportunity_id',
     mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
