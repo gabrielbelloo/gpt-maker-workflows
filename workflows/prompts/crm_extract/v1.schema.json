@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "x-context": ["products", "record"],
+  "required": ["fields"],
+  "additionalProperties": false,
+  "properties": {
+    "fields": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["field", "value", "confidence", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "field": { "type": "string", "enum": ["product", "need", "budget", "deadline", "objections", "commitments"] },
+          "value": { "type": "string", "maxLength": 500 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

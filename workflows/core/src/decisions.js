@@ -12,9 +12,11 @@ const DEC_MARK = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/; // nossa marca: a data de 
 
 // sheetRows: linhas lidas da aba. items: registros do banco que a aba mostra. o: {
 //   key e mark (colunas do ID e da data de criação), field (coluna da decisão), values ({'TEXTO NA PLANILHA': valor}),
-//   id(item), row(item) (linha esperada), current(item) (decisão já aplicada), checked (colunas conferidas),
+//   id(item), row(item) (linha esperada), checked (colunas conferidas, ou função da decisão), current(item) (decisão já aplicada),
+//   ou, quando a decisão é um pedido que sai da planilha depois de aplicado: done(item, linha, decisão) (já aplicado) e
+//   problem(item, linha, decisão) (aviso do que falta), input (coluna com o valor digitado),
 //   notes: { changed, repeated, unknown } }.
-// Devolve as decisões novas ({id, decision, by, note}), os avisos por ID, as decisões a limpar e as linhas a tirar.
+// Devolve as decisões novas ({id, decision, by, note, value}), os avisos por ID, as decisões a limpar e as linhas a tirar.
 function sheetDecisions(sheetRows, items, o) {
   const byId = new Map(items.map((x) => [String(o.id(x)), x]));
   const out = { decisions: [], notes: {}, clear: [], delete_keys: [], shown: [] };
@@ -40,13 +42,17 @@ function sheetDecisions(sheetRows, items, o) {
     }
     if (rows.length > 1) { out.notes[id] = o.notes.repeated; out.clear.push(id); continue; }
     const decision = o.values[value(rows[0])]; // o texto vem em maiúsculas: nunca casa com o protótipo
-    if (decision && o.current(item) === decision) continue; // já aplicada
+    if (decision && o.current && o.current(item) === decision) continue; // já aplicada
+    if (decision && o.done && o.done(item, rows[0], decision)) { out.clear.push(id); continue; }
     const expected = o.row(item);
-    if (o.checked.some((k) => !decSame(rows[0][k], expected[k]))) { out.notes[id] = o.notes.changed; out.clear.push(id); continue; }
+    if ((typeof o.checked === 'function' ? o.checked(decision) : o.checked).some((k) => !decSame(rows[0][k], expected[k]))) { out.notes[id] = o.notes.changed; out.clear.push(id); continue; }
     const by = String(rows[0].responsavel ?? '').trim();
     if (!decision) { out.notes[id] = o.notes.unknown; continue; }
     if (!by || by.length > 100 || /^(auto|ai)$/i.test(by)) { out.notes[id] = 'Decisão não aplicada: preencha o Responsável.'; continue; }
-    out.decisions.push({ id, decision, by, note: String(rows[0].observacao ?? '').trim().slice(0, 500) });
+    const problem = o.problem ? o.problem(item, rows[0], decision) : '';
+    if (problem) { out.notes[id] = problem; continue; }
+    out.decisions.push(Object.assign({ id, decision, by, note: String(rows[0].observacao ?? '').trim().slice(0, 500) },
+      o.input ? { value: String(rows[0][o.input] ?? '').trim() } : {}));
   }
   return out;
 }

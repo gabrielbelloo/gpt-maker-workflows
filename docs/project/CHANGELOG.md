@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-30 — Automação 16: registro comercial (Fase 4, D-074)
+- Migração `0012` (`commercial_fields`, `commercial_field_changes`, `commercial_suggestions`), aplicada no banco local.
+- Tarefa `crm_extract` v1, agendada só com oportunidade aberta (gatilho novo `opportunity_open`); o analista recebe também o registro atual.
+- `GPTM | VENDEDOR | CRM AUTOMATICO | EXTRACAO`, não ativado; aba "CRM" em `sheets.js`. `decisions.js` aceita decisão com valor digitado e aviso do que falta.
+- Retenção apaga também valores e trechos do registro comercial. **As versões ativas ainda são as anteriores** (republicar exige autorização).
+- Teste com o analista real preparado (`GPTM | VENDEDOR | TESTES | CRM REAL`), não executado.
+- Testes: 189/189 unitários, 13/13 de banco e 10/10 no n8n, sem chamada externa.
+
 ## 2026-12-30 — Automação 1: radar de intenção de compra (Fase 4, D-073)
 - Migração `0011` (`opportunities`, `opportunity_signals`, `opportunity_changes` e `analysis_jobs.consumed_at`), aplicada no banco local.
 - Tarefa `intent` v1 em `workflows/prompts/`. O analista recebe os produtos do cliente e o dia de cada mensagem, e só aceita evidência do cliente nessa tarefa.

@@ -30,7 +30,14 @@ SELECT x.job_id,
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
                 LIMIT $2) m), '[]'::jsonb) AS messages,
        -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
-       c.config->'rules'->x.job_type AS task_rules
+       -- crm_extract herda os campos de rules.intent (os produtos são os mesmos).
+       CASE WHEN x.job_type = 'crm_extract' THEN COALESCE(c.config->'rules'->'intent', '{}') || COALESCE(c.config->'rules'->'crm_extract', '{}')
+            ELSE c.config->'rules'->x.job_type END AS task_rules,
+       -- Registro comercial atual (D-074): com ele, a IA repete o texto do que não mudou em vez de reescrever.
+       CASE WHEN x.job_type = 'crm_extract' THEN (
+         SELECT jsonb_object_agg(f.field, f.value) FROM commercial_fields f
+           JOIN opportunities o ON o.workspace_id = f.workspace_id AND o.id = f.opportunity_id
+          WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id AND o.status = 'open' AND f.value IS NOT NULL) END AS record
 FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
 LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
 LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;

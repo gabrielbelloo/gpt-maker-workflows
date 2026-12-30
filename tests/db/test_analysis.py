@@ -120,15 +120,15 @@ class AnalysisTest(unittest.TestCase):
         self.chat("C1")
         self.msg("C1", "M1", 5)
         self.msg("C1", "M0", 6, role="assistant")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0", "0"])
         self.assertEqual(self.jobs(), [["conversa", "C1", "pending", "10", "0"]])  # 5 min atrás + 15 de espera
         self.assertEqual(self.claim(), [], "dentro da espera não é reivindicado")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"], "sem mensagem nova: nada muda")
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"], "sem mensagem nova: nada muda")
         self.msg("C1", "M2", 1)
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "1", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "1", "0", "0"])
         self.assertEqual(self.jobs(), [["conversa", "C1", "pending", "14", "0"]])
         self.msg("C1", "M3", 0.5, role="assistant")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"], "resposta do agente não reprograma")
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"], "resposta do agente não reprograma")
         # Vencido (mensagem há 20 min): reivindicado.
         self.chat("C2")
         self.msg("C2", "M4", 20)
@@ -148,16 +148,16 @@ class AnalysisTest(unittest.TestCase):
             self.msg(c, f"X{i}", 20)
         self.msg("OLD", "OLD1", 60 * 72)  # além de max_message_age_hours (48)
         self.msg("OUT", "O1", 20, ws=OTHER_WS)  # cliente sem tarefas configuradas
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"])
         # Tarefa desligada e nome inválido não agendam; cliente pausado também não.
         self.chat("C1")
         self.msg("C1", "M1", 20)
         sql(f"""UPDATE tenant_configs SET config = {lit(config({'conversa': dict(CONV['conversa'], enabled=False), 'Ruim;--': CONV['conversa']}))}""")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"])
         sql(f"UPDATE tenant_configs SET config = {lit(config(CONV))}; UPDATE tenants SET status = 'paused' WHERE workspace_id = '{WS}'")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"])
         sql(f"UPDATE tenants SET status = 'active' WHERE workspace_id = '{WS}'")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0", "0"])
         # idle_minutes por cliente.
         sql(f"UPDATE tenant_configs SET config = {lit(config(CONV, idle_minutes=60))}")
         self.chat("C3")
@@ -171,11 +171,11 @@ class AnalysisTest(unittest.TestCase):
                 ('{WS}', 'I1', 'C1', '{AG}', 'RESOLVED', now() - interval '30 minutes', now() - interval '2 minutes', 'Z_API'),
                 ('{WS}', 'I2', 'C1', '{AG}', 'RUNNING', now() - interval '30 minutes', NULL, 'Z_API'),
                 ('{WS}', 'I3', 'C1', '{AG}', 'RESOLVED', now() - interval '30 minutes', now() - interval '2 minutes', 'API')""")
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "1"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "1", "0"])
         self.assertEqual(self.jobs(), [["fim", "I1", "pending", "0", "0"]])
         job = self.claim()[0]
         call("analysis-finish.sql", [], [{"job_id": int(job[0]), "outcome": "done"}], MAX_ATTEMPTS)
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"], "atendimento analisado não volta")
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"], "atendimento analisado não volta")
 
     def test_05_two_executors_never_share_a_job(self):
         for i in range(6):
@@ -245,9 +245,9 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(call("analysis-finish.sql", [run_ok, run_bad], outcomes, MAX_ATTEMPTS)[0], ["0", "0", "0", "0", "0", "[]", "0"])
         self.assertEqual(sql("SELECT count(*) FROM analyst_runs"), "2")
         # Jobs fechados não são reagendados pela mesma mensagem; mensagem nova cria outro job.
-        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["0", "0", "0", "0"])
         self.msg("C1", "MC1b", 1)
-        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0", "0"])
 
     def test_07_retry_limits_stuck_jobs_and_newer_message(self):
         self.chat("C1")
@@ -256,7 +256,7 @@ class AnalysisTest(unittest.TestCase):
         job = int(self.claim()[0][0])
         # Mensagem nova enquanto roda: novo job pendente; a falha transitória do antigo vira skipped.
         self.msg("C1", "M2", 1)
-        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0"])
+        self.assertEqual(call("analysis-schedule.sql")[0], ["1", "0", "0", "0"])
         row = call("analysis-finish.sql", [], [{"job_id": job, "outcome": "retry", "error": "transient"}], MAX_ATTEMPTS)[0]
         self.assertEqual(sql(f"SELECT status FROM analysis_jobs WHERE id = {job}"), "skipped")
         self.assertEqual(row[6], "0", "o pendente mais novo cobre a conversa: nenhum job extra")

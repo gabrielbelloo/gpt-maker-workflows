@@ -1,9 +1,11 @@
 -- Agenda análises de todos os clientes ativos conforme tenant_configs.config.analysis.tasks:
---   {"<tarefa>": {"trigger": "conversation_idle" | "interaction_finished", "prompt_version": "vN", "enabled": true}}
+--   {"<tarefa>": {"trigger": "conversation_idle" | "interaction_finished" | "opportunity_open", "prompt_version": "vN", "enabled": true}}
 -- Conversa: due_at = última mensagem do cliente + idle_minutes (padrão 15; D-040); cada mensagem nova reprograma.
 -- Fim de atendimento: due_at = agora. Só mensagens/atendimentos das últimas max_message_age_hours (padrão 48)
 -- e nunca tráfego sintético, chats/canais excluídos ou agentes que não sejam 'analyzed'. Idempotente:
 -- não reagenda o que um job já cobre (covered_until).
+-- Oportunidade aberta: due_at = agora, uma vez por mensagem nova do cliente que o radar já analisou (D-074). Conversa sem
+-- oportunidade não gasta crédito; os filtros de agente, canal e tráfego sintético já valeram para o radar.
 WITH
 cfg AS (
   SELECT t.workspace_id, c.config->'analysis' AS a,
@@ -19,7 +21,7 @@ tasks AS (
   SELECT cfg.*, e.key AS task, e.value->>'trigger' AS trig
   FROM cfg, jsonb_each(cfg.a->'tasks') AS e
   WHERE jsonb_typeof(e.value) = 'object'
-    AND e.value->>'trigger' IN ('conversation_idle', 'interaction_finished')
+    AND e.value->>'trigger' IN ('conversation_idle', 'interaction_finished', 'opportunity_open')
     AND COALESCE(e.value->>'enabled', 'true') <> 'false'
     AND e.key ~ '^[a-z][a-z0-9_]{0,39}$'
 ),
@@ -68,7 +70,23 @@ fin_up AS (
                        AND x.subject_id = fin.interaction_id)
   ON CONFLICT (workspace_id, job_type, subject_type, subject_id) WHERE status = 'pending' DO NOTHING
   RETURNING 1
+),
+opp_up AS (
+  INSERT INTO analysis_jobs AS j (workspace_id, job_type, subject_type, subject_id, covered_until, due_at)
+  SELECT tk.workspace_id, tk.task, 'chat', o.chat_id, o.last_customer_message_at, now()
+  FROM tasks tk
+  JOIN opportunities o ON o.workspace_id = tk.workspace_id AND o.status = 'open'
+                      AND o.last_customer_message_at > now() - make_interval(hours => tk.max_age)
+  WHERE tk.trig = 'opportunity_open'
+    AND NOT EXISTS (SELECT 1 FROM analysis_jobs x
+                     WHERE x.workspace_id = o.workspace_id AND x.job_type = tk.task AND x.subject_type = 'chat'
+                       AND x.subject_id = o.chat_id AND x.status <> 'pending' AND x.covered_until >= o.last_customer_message_at)
+  ON CONFLICT (workspace_id, job_type, subject_type, subject_id) WHERE status = 'pending' DO UPDATE
+    SET covered_until = EXCLUDED.covered_until, updated_at = now()
+    WHERE EXCLUDED.covered_until > j.covered_until
+  RETURNING (xmax = 0) AS inserted
 )
 SELECT (SELECT count(*) FROM conv_up WHERE inserted) AS conversation_jobs_created,
        (SELECT count(*) FROM conv_up WHERE NOT inserted) AS conversation_jobs_rescheduled,
-       (SELECT count(*) FROM fin_up) AS interaction_jobs_created;
+       (SELECT count(*) FROM fin_up) AS interaction_jobs_created,
+       (SELECT count(*) FROM opp_up WHERE inserted) AS opportunity_jobs_created;

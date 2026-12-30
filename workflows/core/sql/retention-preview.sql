@@ -24,6 +24,12 @@ SELECT
       AND GREATEST(c.last_seen_at, c.first_seen_at, c.updated_at) < p.cutoff AND (p.ws IS NULL OR c.workspace_id = p.ws)) AS contacts,
   (SELECT count(*) FROM opportunity_signals s, p WHERE s.purged_at IS NULL AND s.created_at < p.cutoff
       AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS opportunity_signals,
+  (SELECT count(*) FROM commercial_fields s, p WHERE s.purged_at IS NULL AND s.updated_at < p.cutoff
+      AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS commercial_fields,
+  (SELECT count(*) FROM commercial_field_changes s, p WHERE s.purged_at IS NULL AND s.changed_at < p.cutoff
+      AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS commercial_field_changes,
+  (SELECT count(*) FROM commercial_suggestions s, p WHERE s.purged_at IS NULL AND s.created_at < p.cutoff
+      AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS commercial_suggestions,
   -- Candidatos pela data do chat; o retention-chats.sql ainda poupa quem tem mensagem, atendimento, ação ou análise recente.
   (SELECT count(*) FROM chats h, p WHERE h.anonymized_at IS NULL AND NOT h.is_synthetic
       AND GREATEST(h.last_message_at, h.created_at, h.synced_at) < p.cutoff AND (p.ws IS NULL OR h.workspace_id = p.ws)) AS chats;

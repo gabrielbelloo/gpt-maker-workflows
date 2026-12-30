@@ -53,9 +53,9 @@ const RADAR_CASES = [
 
 const caseText = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-// Um job por caso, no formato que a CHAMADA recebe do EXECUTOR.
-function radarCaseJobs(base, nowMs) {
-  return RADAR_CASES.map((c, k) => {
+// Um job por caso, no formato que a CHAMADA recebe do EXECUTOR. base pode trocar a tarefa (testes-crm-casos.js usa outra).
+function radarCaseJobs(base, nowMs, cases = RADAR_CASES) {
+  return cases.map((c, k) => {
     let days = 0;
     const messages = [];
     for (const line of c.talk) {
@@ -63,7 +63,7 @@ function radarCaseJobs(base, nowMs) {
       messages.push({ id: `${c.id}-${messages.length + 1}`, role: line[0] === 'C' ? 'user' : 'assistant', type: 'TEXT', text: line.slice(2),
         sent_at: new Date(nowMs - days * 86400000 - (c.talk.length - messages.length) * 60000).toISOString() });
     }
-    return Object.assign({ job_id: k + 1, job_type: 'intent', task_enabled: true, analysis_allowed: true, task_rules: { products: TEST_PRODUCTS }, messages }, base);
+    return Object.assign({ job_id: k + 1, job_type: 'intent', task_enabled: true, analysis_allowed: true, task_rules: { products: TEST_PRODUCTS }, record: c.record || null, messages }, base);
   });
 }
 

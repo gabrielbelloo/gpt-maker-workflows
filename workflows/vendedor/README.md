@@ -49,3 +49,28 @@ Para saber a pessoa de um contato, as outras automações usam `identity_links.p
 - `GPTM | VENDEDOR | TESTES | RADAR` (`gptmTestRadar001`): dois clientes fictícios, Google falso; os alertas nascem `suppressed` e nada é enviado.
 - `GPTM | VENDEDOR | TESTES | RADAR REAL` (`gptmTestRadRea1`): **chama o analista real do sandbox** (22 conversas fictícias, cerca de 1 crédito cada, cria chats sintéticos; exige autorização). Não grava no banco.
 - `tests/workflows/radar.test.mjs`; `tests/db/test_radar.py`.
+
+## Automação 16 — CRM que se atualiza sozinho (D-074)
+
+### GPTM | VENDEDOR | CRM AUTOMATICO | EXTRACAO (`gptmVenCrmExt01`)
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada 5 minutos e "Entrada de teste" (`only_workspace` limita a um cliente) |
+| Depende de | Automação 1: cada campo pertence à oportunidade aberta pelo radar. Sem oportunidade, o analista nem é chamado (não gasta crédito) |
+| Entrada | Jobs `crm_extract` concluídos pelo `ANALISTA \| EXECUTOR` e ainda não aproveitados, só o mais novo de cada conversa, até 50 por execução |
+| Campos | Produto de interesse, necessidade, orçamento, prazo, objeções e compromissos, cada um com o trecho que comprova. Só vale o que o cliente disse; em compromissos, a empresa também |
+| Quem grava | IA com confiança a partir de `rules.crm_extract.min_confidence` (padrão 0,8). Abaixo disso, sugestão |
+| Campo de pessoa | Nunca é trocado pela IA (conferido na lógica e no SQL). Se o cliente disser algo novo depois da edição, vira sugestão. Sugestão recusada não volta |
+| Histórico | `commercial_field_changes`: antes, depois, quem mudou, mensagem e análise |
+| Planilha | Aba "CRM", uma linha por campo, só de oportunidades abertas que já chegaram à nota de corte (até 80 por cliente). Decisão `ACEITAR`, `RECUSAR`, `CORRIGIR` (com Valor correto) ou `APAGAR` + Responsável. Aplicada, a decisão sai da célula e a coluna Origem mostra quem decidiu |
+| Ordem | As decisões das pessoas entram antes das extrações da mesma execução |
+| Efeitos | Banco local e a aba "CRM". Nada é escrito no GPT Maker nem em CRM externo |
+| Idempotência | Job marcado na mesma transação da gravação; aceitar e recusar só valem para a sugestão que a pessoa viu |
+| Falhas | Planilha fora do ar: as extrações seguem e as decisões esperam. Tudo vai para `processing_failures`, no máximo uma vez por hora |
+| Estado | **Não ativado** (exige autorização). `… \| SINCRONIZACAO` com o HubSpot de homologação espera a conta do usuário |
+
+### Testes
+- `GPTM | VENDEDOR | TESTES | CRM` (`gptmTestCrm00001`): dois clientes fictícios, Google falso, sem chamada externa.
+- `GPTM | VENDEDOR | TESTES | CRM REAL` (`gptmTestCrmRea01`): **chama o analista real do sandbox** (14 conversas fictícias, 1 a 2 créditos cada, cria chats sintéticos; exige autorização). Não grava no banco. **Ainda não executado.**
+- `tests/workflows/crm.test.mjs`; `tests/db/test_crm.py` (aceita nomes de testes, para rodar partes ao mesmo tempo).
