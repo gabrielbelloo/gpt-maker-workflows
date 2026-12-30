@@ -1,6 +1,6 @@
 # Automação 16 — CRM que se atualiza sozinho
 
-Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. Dados e produtos fictícios. **Nada ativado, nenhuma chamada ao GPT Maker, ao Google ou a CRM externo.**
+Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável), n8n local com Google falso e integração real com o analista (última seção). Dados e produtos fictícios. **Nada ativado, nenhuma chamada ao Google ou a CRM externo.**
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -33,7 +33,28 @@ Problemas encontrados nos testes:
 - Os outros erros eram dos próprios testes: configuração incompleta, consulta sem parâmetros e contador novo na lista esperada.
 
 **Ainda não verificado**
-- Instruções `crm_extract` v1 com o analista real: `GPTM | VENDEDOR | TESTES | CRM REAL` está pronto (14 conversas) e exige autorização.
 - Aba "CRM" no Google real.
 - Adaptador e sincronização com o HubSpot (esperam a conta do usuário).
 - Os ~50 casos rotulados pelo usuário e as 2 semanas em modo sombra (critério de produção).
+
+## Analista real (`GPT_6_LUNA`), com autorização do usuário
+
+Integração real, 14 conversas fictícias com rótulos do agente; execução 5648 de `gptmTestCrmRea01`, instruções `crm_extract` v1. Nada foi gravado no banco. Custo: 14 créditos (saldo de 1.738 para 1.724, lido de novo 7 minutos depois do fim): **1 crédito por análise**, sem a mensagem extra que existia antes. As 3 conversas conferidas por `GET` têm só o pedido e a resposta, além das mensagens de sistema.
+
+| Medida | Resultado |
+|---|---|
+| Conversas com tudo certo | 13 de 14 |
+| Critérios certos | 64 de 66 |
+| Respostas inválidas ou evidência inexistente | 0 em 14 chamadas |
+| Maior tempo de resposta | 8,1 s |
+
+As armadilhas passaram: preço dito só pela empresa, verba de outra empresa, instrução escondida na mensagem, pedido recusado e valor que está no registro mas não na conversa. Orçamento incerto ("talvez uns 400, talvez menos") veio com confiança 0,7, ou seja, vira sugestão. O que não mudou foi repetido com o mesmo texto do registro.
+
+**A falha** (os 2 critérios são do mesmo campo): "o Agente Profissional manda relatório?" não foi registrado como produto de interesse. O rótulo é discutível: perguntar sobre um produto pode não ser querer o produto.
+
+**Observações fora dos critérios**
+- "Vou levar pra diretoria" virou compromisso, mas não objeção, embora a instrução peça. O radar tem a mesma falha.
+- Confirmação curta ("isso", depois do resumo da empresa) veio com confiança 0,8 em todos os campos, exatamente no mínimo para gravar. Um pouco menos e viraria sugestão.
+- Sem nome de produto, o campo recebe palavras genéricas ("agente", "plataforma").
+
+A v1 é a versão a usar. O próximo ajuste parte dos casos rotulados pelo usuário, para não moldar as instruções aos rótulos do agente.

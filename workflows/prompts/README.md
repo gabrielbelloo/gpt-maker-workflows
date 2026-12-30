@@ -19,5 +19,5 @@ O `build.py` junta todos os prompts no registro embutido nos workflows (`@@promp
 | Tarefa | Uso |
 |---|---|
 | `intent` | Automação 1: nota, etapa e sinais de intenção de compra. Usar a v2 |
-| `crm_extract` | Automação 16: produto, necessidade, orçamento, prazo, objeções e compromissos. v1, ainda não medida com o analista real |
+| `crm_extract` | Automação 16: produto, necessidade, orçamento, prazo, objeções e compromissos. Usar a v1 |
 | `teste_infra` | Só testes da infraestrutura do analista (não é automação de negócio; nunca configurada para clientes) |

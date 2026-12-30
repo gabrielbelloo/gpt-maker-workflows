@@ -5,8 +5,8 @@
 - Tarefa `crm_extract` v1, agendada só com oportunidade aberta (gatilho novo `opportunity_open`); o analista recebe também o registro atual.
 - `GPTM | VENDEDOR | CRM AUTOMATICO | EXTRACAO`, não ativado; aba "CRM" em `sheets.js`. `decisions.js` aceita decisão com valor digitado e aviso do que falta.
 - Retenção apaga também valores e trechos do registro comercial. **As versões ativas ainda são as anteriores** (republicar exige autorização).
-- Teste com o analista real preparado (`GPTM | VENDEDOR | TESTES | CRM REAL`), não executado.
 - Testes: 189/189 unitários, 13/13 de banco e 10/10 no n8n, sem chamada externa.
+- Com autorização: 14 conversas fictícias no analista real (`GPTM | VENDEDOR | TESTES | CRM REAL`), 13 certas. Custo de 1 crédito por análise confirmado depois da retirada da ação de inatividade.
 
 ## 2026-12-30 — Automação 1: radar de intenção de compra (Fase 4, D-073)
 - Migração `0011` (`opportunities`, `opportunity_signals`, `opportunity_changes` e `analysis_jobs.consumed_at`), aplicada no banco local.
