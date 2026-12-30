@@ -1,6 +1,8 @@
 -- Para cada job reivindicado: configuração do analista e da tarefa, e as últimas mensagens do assunto.
 -- $1 jobs (JSON: job_id, workspace_id, job_type, subject_type, subject_id); $2 máximo de mensagens por assunto.
 -- Atendimento: mensagens do chat entre o início e o fim do atendimento (com 1 min de folga).
+-- Tarefas comerciais (intent, crm_extract): só mensagens depois da última oportunidade fechada do chat; a compra
+-- já marcada como ganha ou perdida não volta a parecer uma intenção de agora (D-073).
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
        c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
@@ -22,8 +24,13 @@ SELECT x.job_id,
                   AND mm.chat_id = CASE WHEN x.subject_type = 'chat' THEN x.subject_id ELSE i.chat_id END
                   AND (x.subject_type = 'chat' OR i.start_at IS NULL OR mm.sent_at >= i.start_at - interval '1 minute')
                   AND (x.subject_type = 'chat' OR i.resolved_at IS NULL OR mm.sent_at <= i.resolved_at + interval '1 minute')
+                  AND (x.subject_type <> 'chat' OR x.job_type NOT IN ('intent', 'crm_extract')
+                       OR mm.sent_at > COALESCE((SELECT max(o.closed_at) FROM opportunities o
+                                                  WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id), '-infinity'))
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
-                LIMIT $2) m), '[]'::jsonb) AS messages
+                LIMIT $2) m), '[]'::jsonb) AS messages,
+       -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
+       c.config->'rules'->x.job_type AS task_rules
 FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
 LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
 LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;

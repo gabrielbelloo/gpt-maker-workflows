@@ -113,7 +113,11 @@ INSERT INTO external_actions (workspace_id, action_type, source, idempotency_key
   ('{ws}', 'send_message', 'a2:t', 'msg:old-pending', '{pay}', repeat('a', 64), 'Oi', true, 'pending_approval', NULL, NULL, now(), {OLD}, NULL, NULL),
   ('{ws}', 'send_message', 'a2:t', 'msg:new', '{pay}', repeat('a', 64), 'Oi', true, 'executed', 'G', now(), now(), {NEW}, NULL, NULL);
 INSERT INTO processing_failures (workspace_id, workflow, error_class, error_message, created_at) VALUES
-  ('{ws}', 'W', 'permanent', 'velha', {OLD}), ('{ws}', 'W', 'permanent', 'nova', {NEW});""")
+  ('{ws}', 'W', 'permanent', 'velha', {OLD}), ('{ws}', 'W', 'permanent', 'nova', {NEW});
+WITH o AS (INSERT INTO opportunities (workspace_id, chat_id, score, stage, analyst_run_id, last_customer_message_at, opened_at)
+           VALUES ('{ws}', 'C-OLD', 80, 'pronto', 1, {OLD}, {OLD}) RETURNING id)
+INSERT INTO opportunity_signals (workspace_id, opportunity_id, analyst_run_id, kind, value, in_catalog, evidence_message_id, evidence_quote, created_at)
+SELECT '{ws}', o.id, 1, x.* FROM o, (VALUES ('budget', 'até 500', NULL::boolean, 'M-OLD', 'tenho até 500', {OLD}), ('product', 'plano novo', false, 'M-NEW', 'quero o plano novo', {NEW})) x;""")
 
     def test_01_migration_down_and_up(self):
         ups = [p.name for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")]
@@ -122,8 +126,8 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "0")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
-        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "4")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "10")
+        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "5")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "11")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
@@ -132,7 +136,7 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
-        self.assertEqual(prev[9:], ["2", "1"], "contatos sem atividade (sem data usa updated_at) e chats sem atividade")
+        self.assertEqual(prev[9:], ["2", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais de oportunidade e chats sem atividade")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
@@ -141,7 +145,9 @@ INSERT INTO processing_failures (workspace_id, workflow, error_class, error_mess
         q = lambda s: sql(s.replace("WS", f"'{WS}'"))
         self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
                                            "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
-        self.assertEqual(row[7:], ["f", "1", "1", "2"], "sem mais trabalho; abertos contados; contatos anonimizados")
+        self.assertEqual(row[7:], ["f", "1", "1", "2", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais expurgados")
+        self.assertEqual(q("SELECT kind, coalesce(value, '-'), coalesce(evidence_quote, '-'), evidence_message_id FROM opportunity_signals WHERE workspace_id = WS ORDER BY id").splitlines(),
+                         ["budget|-|-|M-OLD", "product|plano novo|quero o plano novo|M-NEW"], "some o que o cliente disse; o tipo e a mensagem ficam")
         self.assertEqual(q("SELECT contact_id, coalesce(name, '-'), coalesce(phone_e164, '-'), coalesce(email, '-'), last_seen_at IS NOT NULL "
                            "FROM contacts WHERE workspace_id = WS ORDER BY 1").splitlines(),
                          ["CT-NEW|Ciclano Ficticio|+5511900000002|-|t", "CT-NODATE|-|-|-|f", "CT-OLD|-|-|-|t", "CT-TOUCHED|Beltrano|-|-|t"],

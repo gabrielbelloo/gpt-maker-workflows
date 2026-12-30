@@ -1,19 +1,15 @@
 // Identidade única do cliente (automação 15, D-072). Funções puras: testadas em tests/workflows/identity.test.mjs e
-// embutidas em GPTM | VENDEDOR | IDENTIDADE | VINCULO (src/mask.js, src/actions.js, src/sheets.js e src/approvals.js antes).
+// embutidas em GPTM | VENDEDOR | IDENTIDADE | VINCULO (mask.js, actions.js, sheets.js, approvals.js e decisions.js de core/src antes).
 //
 // Regras confirmadas: telefone E.164 ou e-mail idêntico vincula sozinho; qualquer outra coincidência é dúvida para uma
 // pessoa decidir. Nada é fundido: vincular é dar o mesmo person_id aos contatos, e todo vínculo pode ser desfeito.
 // Decisão de pessoa prevalece: contatos marcados como diferentes nunca são juntados pelo sistema.
 
-const idSame = typeof sheetSame === 'function' ? sheetSame : require('../../core/src/sheets.js').sheetSame;
 const idDate = typeof apDate === 'function' ? apDate : require('../../core/src/approvals.js').apDate;
-
-const idMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('../../core/src/mask.js').maskPersonalData;
+const idCore = typeof sheetDecisions === 'function' ? { sheetDecisions, decisionWrite, tenantFailure, contactLabel } : require('../../core/src/decisions.js');
 
 const IDENTITY_LIMITS = { contacts: 1000 };
 const IDENTITY_REASONS = { exact_phone: 'Telefone igual', exact_email: 'E-mail igual', similar_phone: 'Telefone quase igual (muda o 9 ou o código do país)', similar_name: 'Nome parecido' };
-const IDENTITY_CHANNELS = { Z_API: 'WhatsApp', WHATSAPP: 'WhatsApp', CLOUD_API: 'WhatsApp', WIDGET: 'Site', INSTAGRAM: 'Instagram', MESSENGER: 'Messenger', TELEGRAM: 'Telegram', MERCADO_LIVRE: 'Mercado Livre' };
-const ID_CHECKED = ['criada_em', 'contato', 'candidato', 'motivo'];
 const ID_NOTE_CHANGED = 'A linha mudou e já foi atualizada. Confira os contatos e decida de novo.';
 const ID_NOTE_REPEATED = 'Havia linhas repetidas deste par. Decida de novo nesta linha.';
 const ID_NOTE_CONFLICT = 'Não aplicada: outra linha diz que contatos destas duas pessoas são diferentes. Corrija aquela decisão primeiro.';
@@ -149,11 +145,7 @@ function identityPlan(state, decisions) {
   };
 }
 
-function identityContact(info) {
-  const x = info || {};
-  const channels = [...new Set((Array.isArray(x.channels) ? x.channels : []).map((c) => IDENTITY_CHANNELS[c] || String(c)))].sort();
-  return [x.name || 'Sem nome', channels.join(' e '), x.tail ? `final ${x.tail}` : ''].filter(Boolean).join(' · ');
-}
+const identityContact = idCore.contactLabel;
 
 function identityStatus(r) {
   if (r.status === 'auto') return 'Vinculados automaticamente';
@@ -169,64 +161,28 @@ function identityRow(r) {
     motivo: `${IDENTITY_REASONS[r.reason] || r.reason}${doubt}`, situacao: identityStatus(r) };
 }
 
+const ID_SHEET = {
+  key: 'review_id', mark: 'criada_em', field: 'decisao', values: { 'MESMA PESSOA': 'same', 'PESSOAS DIFERENTES': 'different' },
+  id: (r) => r.review_id, row: identityRow, current: (r) => r.status, checked: ['criada_em', 'contato', 'candidato', 'motivo'],
+  notes: { changed: ID_NOTE_CHANGED, repeated: ID_NOTE_REPEATED, unknown: 'Decisão desconhecida: use MESMA PESSOA ou PESSOAS DIFERENTES.' },
+};
+
 // sheetRows: linhas da aba; reviews: identity-queue.sql do mesmo cliente. A decisão pode mudar: vale a que está na planilha.
 function evaluateIdentity(sheetRows, reviews) {
-  const byId = new Map(reviews.map((r) => [String(r.review_id), r]));
-  const out = { decisions: [], notes: {}, clear: [], delete_keys: [], shown: [] };
-  const groups = new Map();
-  for (const r of sheetRows || []) {
-    const id = String(r.review_id ?? '').trim();
-    if (!id) continue;
-    if (!groups.has(id)) groups.set(id, []);
-    groups.get(id).push(r);
-  }
-  out.shown = [...groups.keys()].filter((id) => byId.has(id));
-  for (const [id, rows] of groups) {
-    const r = byId.get(id);
-    if (!r) { // só sai da planilha a linha com a nossa marca (a data de criação)
-      if (rows.every((x) => /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(x.criada_em ?? '').trim()))) out.delete_keys.push(id);
-      continue;
-    }
-    const value = (x) => String(x.decisao ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
-    const decided = rows.filter((x) => value(x) !== '');
-    if (!decided.length) {
-      const kept = rows.map((x) => String(x.aviso ?? '')).find((n) => n === ID_NOTE_CHANGED || n === ID_NOTE_REPEATED);
-      if (kept) out.notes[id] = kept;
-      continue;
-    }
-    if (rows.length > 1) { out.notes[id] = ID_NOTE_REPEATED; out.clear.push(id); continue; }
-    const decision = { 'MESMA PESSOA': 'same', 'PESSOAS DIFERENTES': 'different' }[value(rows[0])];
-    if (decision && r.status === decision) continue; // já aplicada
-    const expected = identityRow(r);
-    if (ID_CHECKED.some((k) => !idSame(rows[0][k], expected[k]))) { out.notes[id] = ID_NOTE_CHANGED; out.clear.push(id); continue; }
-    const by = String(rows[0].responsavel ?? '').trim();
-    if (!decision) { out.notes[id] = 'Decisão desconhecida: use MESMA PESSOA ou PESSOAS DIFERENTES.'; continue; }
-    if (!by || by.length > 100 || /^auto$/i.test(by)) { out.notes[id] = 'Decisão não aplicada: preencha o Responsável.'; continue; }
-    out.decisions.push({ review_id: id, decision, by, note: String(rows[0].observacao ?? '').trim().slice(0, 500) });
-  }
+  const out = idCore.sheetDecisions(sheetRows, reviews, ID_SHEET);
+  out.decisions = out.decisions.map(({ id, ...d }) => ({ review_id: id, ...d }));
   return out;
 }
 
-// Pedido de gravação da aba com a situação atual do banco.
+// Pedido de gravação da aba com a situação atual do banco. Dúvida que deixou de fazer sentido depois das decisões também sai.
 function identityWrite(workspaceId, evaluation, reviews, refused) {
   const notes = Object.assign({}, evaluation.notes);
   for (const r of refused || []) notes[r.review_id] = r.reason === 'conflict' ? ID_NOTE_CONFLICT : 'Decisão não aplicada: par não encontrado.';
-  const shown = new Set(reviews.map((r) => String(r.review_id)));
-  // Dúvida que deixou de fazer sentido depois das decisões de agora também sai da planilha.
-  const gone = evaluation.shown.filter((id) => !shown.has(id));
-  return { workspace_id: workspaceId, tab: 'identity', mode: 'write', delete_duplicates: true, delete_keys: [...new Set([...evaluation.delete_keys, ...gone])],
-    rows: reviews.map((r) => Object.assign(identityRow(r), { aviso: notes[String(r.review_id)] || '' }, evaluation.clear.includes(String(r.review_id)) ? { _clear: ['decisao'] } : {})) };
+  return idCore.decisionWrite(workspaceId, 'identity', evaluation, reviews, notes, ID_SHEET);
 }
 
-// Falha de banco de um cliente → evento do GPTM | CORE | ERROS | TRATAMENTO (no máximo um por hora). Os outros clientes seguem.
-function identityFailure(workspaceId, step, item, nowMs) {
-  const e = item && item.error;
-  // O node Postgres devolve o erro copiado, em que "message" se perde e sobra "description" ou "messages".
-  const text = (e && typeof e === 'object' ? e.message || e.description || (Array.isArray(e.messages) && e.messages[0]) : e) || 'sem resultado';
-  return { workspace_id: workspaceId, workflow: { name: 'GPTM | VENDEDOR | IDENTIDADE | VINCULO' },
-    execution: { id: `identity:${workspaceId}:${step}:${new Date(nowMs).toISOString().slice(0, 13)}`, lastNodeExecuted: step,
-      error: { message: idMask(`IDENTIDADE - ws=${workspaceId}: ${step}: ${text}`).slice(0, 500) } } };
-}
+const identityFailure = (workspaceId, step, item, nowMs) => idCore.tenantFailure(
+  { workflow: 'GPTM | VENDEDOR | IDENTIDADE | VINCULO', prefix: 'identity', label: 'IDENTIDADE' }, workspaceId, step, item, nowMs);
 
 if (typeof module !== 'undefined') {
   module.exports = { IDENTITY_LIMITS, ID_NOTE_CHANGED, ID_NOTE_REPEATED, ID_NOTE_CONFLICT, identityPlan, identityContact, identityStatus, identityRow, evaluateIdentity, identityWrite, identityFailure };

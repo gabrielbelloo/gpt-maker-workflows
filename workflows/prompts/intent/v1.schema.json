@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "x-context": ["products"],
+  "x-evidence-role": "user",
+  "required": ["score", "stage", "confidence", "evidence", "signals"],
+  "additionalProperties": false,
+  "properties": {
+    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "stage": { "type": ["string", "null"], "enum": ["curioso", "avaliando", "negociando", "pronto", null] },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": { "$ref": "#evidence" },
+    "signals": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["kind", "value", "confidence", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["product", "urgency", "budget", "objection", "deadline", "closing"] },
+          "value": { "type": "string", "maxLength": 300 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

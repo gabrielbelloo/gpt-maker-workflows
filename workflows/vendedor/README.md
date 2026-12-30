@@ -26,3 +26,26 @@ Para saber a pessoa de um contato, as outras automações usam `identity_links.p
 ### Testes
 - `GPTM | VENDEDOR | TESTES | IDENTIDADE` (`gptmTestIdent01`): três clientes fictícios, planilha com o Google falso.
 - `tests/workflows/identity.test.mjs`; `tests/db/test_identity.py`.
+
+## Automação 1 — radar de intenção de compra (D-073)
+
+### GPTM | VENDEDOR | RADAR DE INTENCAO | ANALISE (`gptmVenRadAna01`)
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada 5 minutos e "Entrada de teste" (`only_workspace` limita a um cliente) |
+| Entrada | Jobs `intent` concluídos pelo `ANALISTA \| EXECUTOR` e ainda não aproveitados (`consumed_at` nulo), até 50 por execução. O analista roda 15 minutos depois da última mensagem do cliente |
+| Oportunidade | Uma aberta por conversa: nota (0 a 100), etapa (`curioso`, `avaliando`, `negociando`, `pronto`, ou nula) e sinais com trecho do cliente. Sem interesse ou sem evidência, não abre |
+| Nota de corte e produtos | `rules.intent.hot_score` (padrão 70) e `rules.intent.products` (textos ou `{name, description}`). Produto fora da lista aparece marcado |
+| Alerta | Nota no corte ou acima, uma vez por oportunidade e etapa, se a análise tiver até 2 horas. Só grava o pedido; quem envia é o `ACAO \| EXECUTOR` |
+| Planilha | Aba "Oportunidades", só com quem já chegou à nota de corte. Resultado `GANHA`, `PERDIDA` ou `ABERTA` (reabrir) + Responsável. Fechada sai depois de 30 dias; aberta sem mensagem há 90 dias também, e volta se o cliente escrever |
+| Depois de fechar | O analista só lê mensagens novas dessa conversa; interesse novo abre outra oportunidade |
+| Efeitos | Banco local, aba "Oportunidades" e pedidos de alerta. Nada é escrito no GPT Maker nem enviado ao cliente |
+| Idempotência | Job marcado na mesma transação da gravação; análise mais velha que a gravada não vale; chave do alerta `<oportunidade>:<etapa>` |
+| Falhas | Alerta recusado: tenta de novo enquanto a análise for recente. Planilha fora do ar: gravação e alertas seguem. Tudo vai para `processing_failures`, no máximo uma vez por hora |
+| Estado | **Não ativado** (exige autorização) |
+
+### Testes
+- `GPTM | VENDEDOR | TESTES | RADAR` (`gptmTestRadar001`): dois clientes fictícios, Google falso; os alertas nascem `suppressed` e nada é enviado.
+- `GPTM | VENDEDOR | TESTES | RADAR REAL` (`gptmTestRadRea1`): **chama o analista real do sandbox** (18 conversas fictícias, cerca de 1 crédito cada, cria chats sintéticos; exige autorização). Não grava no banco.
+- `tests/workflows/radar.test.mjs`; `tests/db/test_radar.py`.

@@ -1,0 +1,500 @@
+{
+  "id": "gptmTestRadar001",
+  "name": "GPTM | VENDEDOR | TESTES | RADAR",
+  "nodes": [
+    {
+      "id": "1a200000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM external_actions WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunity_changes WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunity_signals WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunities WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM messages WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM chats WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM contacts WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM tenants WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSRADTESTE', 'Radar (ficticio)'), ('WSRADSEMALERTA', 'Radar sem alerta (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSRADTESTE', 1, true, $c${\"shadow_mode\": true, \"analysis\": {}, \"crm\": {}, \"rules\": {\"intent\": {\"products\": [\"Agente Essencial\", \"Agente Pro\"]}}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {\"provider\": \"gptmaker\", \"channel_id\": \"CANALFICTICIO\", \"shadow_recipients\": [\"5500900000000\"], \"max_per_hour\": 1}, \"sheets\": {\"spreadsheet_id\": \"planilha-ficticia-0001\"}, \"google_falso\": {\"id\": \"planilha-ficticia-0001\", \"sheets\": []}}$c$, 'teste'), ('WSRADSEMALERTA', 1, true, $c${\"shadow_mode\": true, \"analysis\": {}, \"crm\": {}, \"rules\": {\"intent\": {\"products\": [\"Agente Essencial\", \"Agente Pro\"]}}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {}, \"sheets\": {}}$c$, 'teste');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADTESTE', 'CT-QUENTE', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADTESTE', 'CH-QUENTE', 'CT-QUENTE', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADTESTE', 'CT-MORNO', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADTESTE', 'CH-MORNO', 'CT-MORNO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADTESTE', 'CT-SUPORTE', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADTESTE', 'CH-SUPORTE', 'CT-SUPORTE', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADSEMALERTA', 'CT-QUENTE', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADSEMALERTA', 'CH-QUENTE', 'CT-QUENTE', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADSEMALERTA', 'CT-MORNO', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADSEMALERTA', 'CH-MORNO', 'CT-MORNO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSRADSEMALERTA', 'CT-SUPORTE', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type) VALUES ('WSRADSEMALERTA', 'CH-SUPORTE', 'CT-SUPORTE', 'Z_API');\n-- Um alerta já contado na última hora, com limite 1: os alertas do teste nascem suppressed e nenhum executor os envia.\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, requires_approval, status, approved_by, approved_at, executed_at, expires_at) VALUES ('WSRADTESTE', 'alert', 'teste', 'teste:limite', '{\"method\": \"POST\", \"path\": \"/v2/channel/CANALFICTICIO/start-conversation\", \"body\": {}}', repeat('a', 64), false, 'executed', 'policy:alert', now(), now(), now());\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a1', 1, true, true, $o${\"score\": 75, \"stage\": \"negociando\", \"confidence\": 0.9, \"evidence\": [], \"signals\": [{\"kind\": \"product\", \"value\": \"agente pro\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M1\", \"quote\": \"quero o agente pro\"}]}, {\"kind\": \"budget\", \"value\": \"até 500 por mês\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M1\", \"quote\": \"tenho até 500 por mês\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-QUENTE', now() - interval '50 minutes', now(), 'done', id, now() - interval '50 minutes' FROM r;\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a2', 1, true, true, $o${\"score\": 50, \"stage\": \"avaliando\", \"confidence\": 0.9, \"evidence\": [], \"signals\": [{\"kind\": \"product\", \"value\": \"um chatbot\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M2\", \"quote\": \"preciso de um chatbot\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-MORNO', now() - interval '50 minutes', now(), 'done', id, now() - interval '50 minutes' FROM r;\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a3', 1, true, true, $o${\"score\": 0, \"stage\": null, \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M3\", \"quote\": \"meu agente parou\"}], \"signals\": []}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-SUPORTE', now() - interval '50 minutes', now(), 'done', id, now() - interval '50 minutes' FROM r;\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADSEMALERTA', 'intent', 'v1', 'WSRADSEMALERTA', 'AGFICTICIO', 'gptm-analyst-b1', 1, true, true, $o${\"score\": 75, \"stage\": \"negociando\", \"confidence\": 0.9, \"evidence\": [], \"signals\": [{\"kind\": \"product\", \"value\": \"agente pro\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M1\", \"quote\": \"quero o agente pro\"}]}, {\"kind\": \"budget\", \"value\": \"até 500 por mês\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M1\", \"quote\": \"tenho até 500 por mês\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADSEMALERTA', 'intent', 'chat', 'CH-QUENTE', now() - interval '50 minutes', now(), 'done', id, now() - interval '50 minutes' FROM r;\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000003",
+      "name": "Escopo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSRADTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000004",
+      "name": "Radar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:vendedor/gptm-vendedor-radar-analise.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000005",
+      "name": "Ler planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config->'google_falso' AS state FROM tenant_configs WHERE workspace_id = 'WSRADTESTE' AND active;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000006",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que uma pessoa faria na planilha entre as execuções.\nconst step = $runIndex + 1;\nlet state = $input.first().json.state;\nif (typeof state === 'string') state = JSON.parse(state);\nif (step === 3) {\n  const rows = state.sheets[0].rows, col = (t) => rows[0].findIndex((c) => c.v === t), r = rows[1];\n  const set = (t, v) => { while (r.length <= col(t)) r.push({}); r[col(t)] = Object.assign({}, r[col(t)], { v }); };\n  set('Resultado', 'GANHA'); set('Responsável', 'Pessoa Teste');\n}\nreturn [{ json: { state: JSON.stringify(state), step } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000007",
+      "name": "Guardar planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tenant_configs SET config = jsonb_set(config, '{google_falso}', $1::jsonb) WHERE workspace_id = 'WSRADTESTE' AND active;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.state ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000008",
+      "name": "Analises do passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Análises fictícias que chegam antes da próxima execução.\nconst steps = {\"1\": \"WITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a4', 1, true, true, $o${\\\"score\\\": 80, \\\"stage\\\": \\\"negociando\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [], \\\"signals\\\": [{\\\"kind\\\": \\\"closing\\\", \\\"value\\\": \\\"pediu proposta\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"M4\\\", \\\"quote\\\": \\\"manda a proposta\\\"}]}]}$o$::jsonb) RETURNING id)\\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-QUENTE', now() - interval '40 minutes', now(), 'done', id, now() - interval '40 minutes' FROM r;\\n\", \"2\": \"WITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a5', 1, true, true, $o${\\\"score\\\": 95, \\\"stage\\\": \\\"pronto\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [], \\\"signals\\\": [{\\\"kind\\\": \\\"closing\\\", \\\"value\\\": \\\"pediu o link\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"M5\\\", \\\"quote\\\": \\\"manda o link de pagamento\\\"}]}]}$o$::jsonb) RETURNING id)\\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-QUENTE', now() - interval '30 minutes', now(), 'done', id, now() - interval '30 minutes' FROM r;\\n\", \"3\": \"\", \"4\": \"WITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSRADTESTE', 'intent', 'v1', 'WSRADTESTE', 'AGFICTICIO', 'gptm-analyst-a6', 1, true, true, $o${\\\"score\\\": 90, \\\"stage\\\": \\\"pronto\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [], \\\"signals\\\": [{\\\"kind\\\": \\\"closing\\\", \\\"value\\\": \\\"link\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"M5\\\", \\\"quote\\\": \\\"manda o link de pagamento\\\"}]}]}$o$::jsonb) RETURNING id)\\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSRADTESTE', 'intent', 'chat', 'CH-QUENTE', now() - interval '20 minutes', now(), 'done', id, now() - interval '20 minutes' FROM r;\\n\", \"5\": \"\"};\nconst step = $('Pessoa edita').first(0, $runIndex).json.step;\nreturn [{ json: { step, sql: steps[step] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000009",
+      "name": "Gravar analises",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000010",
+      "name": "Proximo passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { step: $('Analises do passo').first(0, $runIndex).json.step, only_workspace: 'WSRADTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000011",
+      "name": "Acabou",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.step <= 5 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000012",
+      "name": "Escopo sem alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSRADSEMALERTA' } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000013",
+      "name": "Radar sem alerta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:vendedor/gptm-vendedor-radar-analise.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000014",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('chat', chat_id, 'status', status, 'score', score, 'stage', stage, 'alerted', to_jsonb(alerted_stages), 'closed_by', closed_by) ORDER BY id) FROM opportunities WHERE workspace_id = 'WSRADTESTE') AS opportunities,\n (SELECT jsonb_agg(jsonb_build_object('key', idempotency_key, 'status', status, 'text', payload->'body'->>'message') ORDER BY id) FROM external_actions WHERE workspace_id = 'WSRADTESTE' AND source = 'a1:oportunidade') AS alerts,\n (SELECT config->'google_falso' FROM tenant_configs WHERE workspace_id = 'WSRADTESTE' AND active) AS google,\n (SELECT count(*) FROM opportunity_changes WHERE workspace_id = 'WSRADTESTE') AS changes,\n (SELECT count(*) FROM analysis_jobs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA') AND consumed_at IS NULL) AS waiting,\n (SELECT count(*) FROM opportunities WHERE workspace_id = 'WSRADSEMALERTA' AND alerted_stages = '{}') AS noalert_open,\n (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSRADSEMALERTA' AND error_message LIKE '%Pedir alerta%') AS noalert_failures;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000015",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const c = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst o = j(c.opportunities), a = j(c.alerts) || [], g = j(c.google), r = [0, 1, 2, 3, 4, 5].map((i) => $('Radar').all(0, i)[0].json), x = $('Radar sem alerta').first().json;\nconst rows = g.sheets[0].rows, col = (t) => rows[0].findIndex((q) => q.v === t), v = (t) => (rows[1][col(t)] || {}).v;\nconst checks = [\n  ['primeira execucao: 3 analises, 2 oportunidades (suporte nao abre), 1 alerta, 1 linha', r[0].analyses === 3 && r[0].opened === 2 && r[0].alerts_asked === 1 && r[0].rows_added === 1 && r[0].failures === 0, r[0]],\n  ['morna fica so no banco', rows.length === 2 && o.some((q) => q.chat === 'CH-MORNO' && q.score === 50 && q.status === 'open'), { rows: rows.length, o }],\n  ['mesma etapa: atualiza a linha, sem alerta novo', r[1].updated === 1 && r[1].alerts_asked === 0 && r[1].rows_updated === 1, r[1]],\n  ['etapa nova: um segundo alerta', r[2].alerts_asked === 1 && a.length === 2 && a[0].key.includes(':negociando:') && a[1].key.includes(':pronto:'), { r: r[2], a }],\n  ['alerta com modo sombra, produto da lista e sem telefone', a[0].text.startsWith('[GPTM | MODO SOMBRA] ') && a[0].text.includes('Produto: Agente Pro') && a[0].text.includes('final 1234') && !a[0].text.includes('90000'), a[0].text],\n  ['nenhum alerta foi liberado para envio', a.every((q) => q.status === 'suppressed'), a.map((q) => q.status)],\n  ['pessoa marca ganha: fecha com o nome dela', r[3].decisions === 1 && o.some((q) => q.chat === 'CH-QUENTE' && q.status === 'won' && q.closed_by === 'Pessoa Teste') && v('Situação') === 'Ganha, por Pessoa Teste', { r: r[3], o }],\n  ['analise de antes do fechamento nao reabre', r[4].analyses === 1 && r[4].opened === 0 && o.filter((q) => q.chat === 'CH-QUENTE').length === 1, r[4]],\n  ['repetir nao muda nada', r[5].analyses === 0 && r[5].alerts_asked === 0 && r[5].decisions === 0 && r[5].rows_added + r[5].rows_updated + r[5].rows_deleted === 0 && Number(c.waiting) === 0, r[5]],\n  ['cliente sem alerta nem planilha: grava, registra a falha e nao marca como avisado', x.opened === 1 && x.failures === 1 && Number(c.noalert_open) === 1 && Number(c.noalert_failures) === 1, { x, c: [c.noalert_open, c.noalert_failures] }],\n];\nconst failed = checks.filter((q) => !q[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000016",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3300,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM external_actions WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunity_changes WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunity_signals WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM opportunities WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM messages WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM chats WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM contacts WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nDELETE FROM tenants WHERE workspace_id IN ('WSRADTESTE', 'WSRADSEMALERTA');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1a200000-0000-4000-8000-000000000017",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo": {
+      "main": [
+        [
+          {
+            "node": "Radar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Radar": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Guardar planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Analises do passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analises do passo": {
+      "main": [
+        [
+          {
+            "node": "Gravar analises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar analises": {
+      "main": [
+        [
+          {
+            "node": "Proximo passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proximo passo": {
+      "main": [
+        [
+          {
+            "node": "Acabou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acabou": {
+      "main": [
+        [
+          {
+            "node": "Radar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escopo sem alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo sem alerta": {
+      "main": [
+        [
+          {
+            "node": "Radar sem alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Radar sem alerta": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

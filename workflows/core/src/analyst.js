@@ -16,6 +16,7 @@ const MAX_TRANSCRIPT_CHARS = 60000;  // transcrição inteira (mantém as mais r
 const CONTEXT_PREFIX = 'gptm-analyst-';
 const CHAT_NAME = 'GPTM ANALISTA';
 const TIMEOUT_MS = 90000;
+const MAX_CONTEXT_CHARS = 8000;      // dados do cliente enviados com a tarefa (x-context do schema)
 const MIN_QUOTE_CHARS = 3;           // trecho de evidência (após normalizar): evita "a" como prova
 // Limites de operação do EXECUTOR (um lugar só; os nodes leem do node "Parametros").
 const EXECUTOR_LIMITS = { batch: 3, max_running: 3, max_attempts: 5, max_messages: 200 };
@@ -50,6 +51,13 @@ function newContextId(now = Date.now(), random = defaultRandom) {
   return CONTEXT_PREFIX + (now % 16 ** 11).toString(16).padStart(11, '0') + r;
 }
 
+// Dia da mensagem no fuso do Brasil: o modelo precisa saber o que é antigo.
+const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+function dayOfMessage(sentAt) {
+  const d = new Date(sentAt);
+  return sentAt && !Number.isNaN(d.getTime()) ? DAY.format(d) : null;
+}
+
 // Transcrição com IDs curtos (m1, m2…) em ordem cronológica; o mapa devolve o ID real.
 function buildTranscript(messages) {
   const list = (Array.isArray(messages) ? messages : [])
@@ -60,6 +68,8 @@ function buildTranscript(messages) {
   let items = list.map((m, i) => {
     const out = { id: `m${i + 1}`, role: m.role, text: m.text.slice(0, MAX_MESSAGE_CHARS) };
     if (m.type && m.type !== 'TEXT') out.type = m.type;
+    const date = dayOfMessage(m.sent_at);
+    if (date) out.date = date;
     return out;
   });
   // Corta as mais antigas se passar do limite (as recentes importam mais).
@@ -67,8 +77,20 @@ function buildTranscript(messages) {
   while (items.length > 1 && JSON.stringify(items).length > MAX_TRANSCRIPT_CHARS) { items.shift(); dropped += 1; }
   const idMap = Object.create(null);
   const texts = Object.create(null);
-  items.forEach((it) => { const idx = Number(it.id.slice(1)) - 1; idMap[it.id] = list[idx].id; texts[it.id] = it.text; });
-  return { items, idMap, texts, dropped, hasUserText: items.some((it) => it.role === 'user' && it.text.trim() !== '') };
+  const roles = Object.create(null);
+  items.forEach((it) => { const idx = Number(it.id.slice(1)) - 1; idMap[it.id] = list[idx].id; texts[it.id] = it.text; roles[it.id] = it.role; });
+  return { items, idMap, texts, roles, dropped, hasUserText: items.some((it) => it.role === 'user' && it.text.trim() !== '') };
+}
+
+// Bloco com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos).
+// Os outros campos da regra (nota de corte, por exemplo) não vão ao modelo. Nulo: grande demais.
+function contextBlock(schema, rules) {
+  const keys = Array.isArray(schema['x-context']) ? schema['x-context'] : [];
+  if (!keys.length) return '';
+  let r = rules;
+  if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = null; } }
+  const text = JSON.stringify(Object.fromEntries(keys.map((k) => [k, own(r, k) ? r[k] : null])));
+  return text.length > MAX_CONTEXT_CHARS ? null : `DADOS DO CLIENTE (JSON):\n${text}\n\n`;
 }
 
 // job: linha de analysis-subjects + dados do job (numa nova tentativa, também runs e attempt).
@@ -97,10 +119,12 @@ function prepareCall(job, prompts, now = Date.now(), random = defaultRandom) {
   if (typeof messages === 'string') { try { messages = JSON.parse(messages); } catch (e) { messages = []; } }
   const tr = buildTranscript(messages);
   if (!tr.hasUserText) return stop('skipped', 'sem mensagem de cliente com texto');
+  const context = contextBlock(entry.schema, job.task_rules);
+  if (context === null) return stop('failed', `config: rules.${base.task} passa de ${MAX_CONTEXT_CHARS} caracteres`);
   const contextId = newContextId(now, random);
-  const prompt = `TAREFA:\n${entry.instruction.trim()}\n\nCONVERSA (JSON):\n${JSON.stringify(tr.items)}`;
+  const prompt = `TAREFA:\n${entry.instruction.trim()}\n\n${context}CONVERSA (JSON):\n${JSON.stringify(tr.items)}`;
   return Object.assign(base, {
-    next: 'call', context_id: contextId, started_at: now, id_map: tr.idMap, texts: tr.texts, transcript_dropped: tr.dropped,
+    next: 'call', context_id: contextId, started_at: now, id_map: tr.idMap, texts: tr.texts, roles: tr.roles, transcript_dropped: tr.dropped,
     client_input: {
       workspace_id: base.analysis_workspace_id, method: 'POST', path: `/v2/agent/${base.analyst_agent_id}/conversation`,
       body: { contextId, prompt, chatName: CHAT_NAME }, timeout_ms: TIMEOUT_MS, return_errors: true, ref: contextId,
@@ -162,7 +186,10 @@ function evidenceOk(list, idMap, texts) {
 
 // Troca IDs curtos pelos reais (trecho mascarado ao gravar) e descarta itens de listas com evidência
 // ausente, vazia ou inexistente. Evidência inválida na raiz ou num objeto fora de lista invalida a resposta.
-function checkEvidence(output, idMap, texts) {
+// only ("x-evidence-role" do schema: {roles, role}): trechos de mensagens de outro papel são ignorados, em qualquer nível.
+function checkEvidence(output, idMap, texts, only = null) {
+  const mine = (list) => (only && Array.isArray(list)
+    ? list.filter((e) => !isPlainObject(e) || !own(only.roles, e.message_id) || only.roles[e.message_id] === only.role) : list);
   let dropped = 0;
   let badObject = null;
   const realIds = (list) => list.map((e) => ({ message_id: idMap[e.message_id], quote: analystMask(e.quote) }));
@@ -171,7 +198,8 @@ function checkEvidence(output, idMap, texts) {
       const kept = [];
       node.forEach((item, i) => {
         if (isPlainObject(item) && own(item, 'evidence')) {
-          if (!Array.isArray(item.evidence) || !item.evidence.length || !evidenceOk(item.evidence, idMap, texts)) { dropped += 1; return; }
+          const list = mine(item.evidence);
+          if (!Array.isArray(list) || !list.length || !evidenceOk(list, idMap, texts)) { dropped += 1; return; }
           kept.push(walk(item, `${path}[${i}]`));
           return;
         }
@@ -183,7 +211,8 @@ function checkEvidence(output, idMap, texts) {
       const out = {};
       for (const [k, v] of Object.entries(node)) {
         if (k === 'evidence') {
-          if (!evidenceOk(v, idMap, texts)) { badObject = badObject || `${path}.evidence`; out[k] = v; } else out[k] = realIds(v);
+          const list = mine(v);
+          if (!evidenceOk(list, idMap, texts)) { badObject = badObject || `${path}.evidence`; out[k] = v; } else out[k] = realIds(list);
         } else out[k] = walk(v, `${path}.${k}`);
       }
       return out;
@@ -225,7 +254,8 @@ function evaluateCall(state, clientResult, prompts, now = Date.now()) {
         const errors = validateSchema(parsed.value, schema);
         if (errors.length) invalid = `schema: ${errors.slice(0, 3).join('; ')}`;
         else {
-          const ev = checkEvidence(parsed.value, state.id_map, state.texts);
+          const role = schema['x-evidence-role'];
+          const ev = checkEvidence(parsed.value, state.id_map, state.texts, role ? { roles: state.roles, role } : null);
           run.dropped_items = ev.dropped;
           if (!ev.ok) invalid = ev.error;
           else { run.valid = true; run.output = ev.output; }

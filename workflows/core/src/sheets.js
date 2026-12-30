@@ -37,6 +37,15 @@ const SHEET_TABS = {
       human('decisao', 'Decisão', 170, ['MESMA PESSOA', 'PESSOAS DIFERENTES']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
       sys('aviso', 'Aviso', 300)],
   },
+  opportunities: {
+    sheet_id: 1000101, title: 'Oportunidades', key: 'opportunity_id',
+    mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('opportunity_id', 'ID', 60), sys('aberta_em', 'Aberta em', 130), sys('cliente', 'Cliente', 260), sys('nota', 'Nota', 60), sys('etapa', 'Etapa', 150),
+      sys('produtos', 'Produtos', 200), sys('prazo', 'Prazo', 150), sys('orcamento', 'Orçamento', 150), sys('urgencia', 'Urgência', 200), sys('objecoes', 'Objeções', 220),
+      sys('fechamento', 'Sinal de fechamento', 200), sys('trecho', 'Trecho do cliente', 320), sys('ultima_mensagem', 'Última mensagem do cliente', 170), sys('situacao', 'Situação', 170),
+      human('resultado', 'Resultado', 110, ['GANHA', 'PERDIDA', 'ABERTA']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
 };
 const SHEET_LIMITS = { rows: 500, cell: 49000, grid: 1000 };
 const SPREADSHEET_ID = /^[A-Za-z0-9_-]{20,100}$/;

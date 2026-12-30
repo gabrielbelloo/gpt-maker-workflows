@@ -71,6 +71,7 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 - Modelo: `GPT_6_LUNA`; reserva `CLAUDE_5_5_HAIKU` (D-030), trocado por configuração.
 - **Onde roda (D-039)**: no piloto, no sandbox, separado do workspace real. Para cada cliente-chave, a configuração `analysis_workspace_id`/`analyst_agent_id` é decidida na entrada do cliente (workspace do usuário ou do cliente).
 - Gatilho por conversa (D-040): o evento agenda a análise, que roda após 15 min sem mensagem nova (configurável por cliente); o job é reprogramado a cada mensagem. Fim de atendimento dispara a análise da automação 4 sem espera.
+- O schema da tarefa pode pedir campos das regras do cliente (`x-context`, ex.: produtos) e limitar a evidência a um papel (`x-evidence-role`, ex.: só o cliente). A transcrição leva o dia de cada mensagem (D-073).
 - Tarefas iniciais (uma chamada cada; a fusão de tarefas numa chamada só entra se um novo benchmark mantiver a qualidade): `intent` (1), `crm_extract` (16), `unresolved` (4), `voc` (7), `churn` (21), `recovery_draft` (2), `knowledge_cluster`/`knowledge_draft` (9), `lab_grade` (10), `agent_audit` (24).
 - Saída sempre com `confidence` e `evidence` (ID e trecho literal da mensagem). Evidência que não aparece na transcrição invalida o item.
 - Saída inválida: uma nova tentativa; persistindo, `analyst_runs` com falha e o job vai para `failed` sem efeito.
@@ -81,7 +82,7 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 |---|---|---|
 | 14 | `GPTM \| ESTRATEGICO \| CREDITOS \| COLETA`, `… \| RELATORIO` | Diário: saldo do workspace + consumo por agente/dia/modelo → `credit_balance_snapshots`/`daily_credit_usages`; anomalia = dia > 2× mediana de 14 dias → alerta; projeção = saldo ÷ média de 14 dias; relatório semanal |
 | 15 | `GPTM \| VENDEDOR \| IDENTIDADE \| VINCULO` ✅ | A cada 15 min, contatos novos ou alterados: telefone E.164 e e-mail minúsculo; coincidência exata → vínculo automático; nome parecido → fila de revisão; vínculo reversível |
-| 1 | `GPTM \| VENDEDOR \| RADAR DE INTENCAO \| ANALISE` | Job `intent` → oportunidade (nota, etapa, sinais com evidência) + histórico; cruzou a nota de corte → planilha + alerta (uma vez por oportunidade e etapa) |
+| 1 | `GPTM \| VENDEDOR \| RADAR DE INTENCAO \| ANALISE` ✅ | A cada 5 min, job `intent` concluído e ainda não aproveitado → oportunidade (nota, etapa, sinais com evidência) + histórico; cruzou a nota de corte → planilha + alerta (uma vez por oportunidade e etapa); GANHA ou PERDIDA marcada na planilha (D-073) |
 | 16 | `GPTM \| VENDEDOR \| CRM AUTOMATICO \| EXTRACAO`, `… \| SINCRONIZACAO` | Job `crm_extract` → campos com confiança; regra: humano nunca sobrescrito, ≥0,8 substitui, abaixo vira sugestão; histórico; adaptador envia ao CRM configurado |
 | 2 | `GPTM \| VENDEDOR \| RECUPERADOR \| SELECAO`, `… \| ENVIO` | Diário: nota ≥50, 3 dias sem mensagem do cliente, <2 tentativas, ≥7 dias da última, sem opt-out → rascunho (IA) → aprovação → `send-message` uma vez; falha de janela → "abordagem manual" |
 | 4 | `GPTM \| ATENDENTE \| NAO RESOLVIDOS \| ANALISE` | Fim de atendimento → mensagens do atendimento → sinais (a)(c)(d) por regra, (e) por consulta a casos dos últimos 7 dias do mesmo contato, (b) e severidade por IA → caso + planilha; grave → alerta; resumo semanal |
