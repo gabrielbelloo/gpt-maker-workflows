@@ -165,6 +165,7 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - Id da planilha: `sheets.spreadsheet_id` na versão 5 da configuração do sandbox, só no banco local. Não reaplicar `db/seeds/0002` ou `0003`.
 - Cliente novo: `PLANILHA | CRIAR` e depois uma versão nova da configuração com o id.
 - `GPTM | CORE | APROVACAO | LEITURA` (a cada 5 minutos) e `GPTM | ESTRATEGICO | CREDITOS | RELATORIO` (todo dia às 08h30) ativos desde 2026-12-30 (autorizado). **Mensagem aprovada na planilha é enviada pelo `ACAO | EXECUTOR`.** Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreAprLei01` e `--id=gptmEstCredRel1`.
+- `GPTM | VENDEDOR | IDENTIDADE | VINCULO` (a cada 15 minutos) ativo desde 2026-12-30 (autorizado); escreve na aba "Identidade". Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmVenIdeVin01`.
 - Conferir falhas: `SELECT created_at, workflow, error_message FROM processing_failures WHERE error_message LIKE 'SHEETS%' ORDER BY id DESC LIMIT 10;`
 - Falha `google_auth` no registro de falhas: abrir a credencial e entrar de novo.
 

@@ -1,6 +1,6 @@
 # Workflows VENDEDOR
 
-Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Nenhum ativo no n8n local.
+Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Ativo no n8n local (autorizado): `IDENTIDADE | VINCULO`, desde 2026-12-30. Reimportar despublica; publicar de novo exige autorização.
 
 ## Automação 15 — identidade única do cliente (D-072)
 
@@ -19,7 +19,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Efeitos | Banco local e a aba "Identidade". Nada é escrito no GPT Maker; `contacts` não muda |
 | Idempotência | Uma linha por contato (`identity_links`) e um par por dupla de contatos (`identity_reviews`); repetir não muda nada. Trocas de pessoa ficam em `identity_link_changes` |
 | Falhas | Planilha fora do ar: os vínculos seguem, as decisões esperam a próxima leitura. Falha de um cliente não para os outros. Tudo vai para `processing_failures`, no máximo uma vez por hora |
-| Estado | Testado com Google falso e banco local; não ativado (exige autorização) |
+| Estado | Ativo desde 2026-12-30 (autorizado); a aba "Identidade" é criada quando surgir o primeiro par |
 
 Para saber a pessoa de um contato, as outras automações usam `identity_links.person_id` no momento da consulta: guardar o `person_id` em outra tabela fica errado quando um vínculo é desfeito.
 
