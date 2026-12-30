@@ -130,11 +130,11 @@ const K = require('../../workflows/vendedor/src/testes-radar-casos.js');
 const A = require('../../workflows/core/src/analyst.js');
 
 test('casos do analista real: conversas válidas, ids únicos e datas em ordem', () => {
-  const jobs = K.radarCaseJobs({ workspace_id: 'WS1', prompt_version: 'v1', analysis_workspace_id: 'WS1', analyst_agent_id: 'AG1' }, NOW);
+  const jobs = K.radarCaseJobs({ workspace_id: 'WS1', prompt_version: 'v2', analysis_workspace_id: 'WS1', analyst_agent_id: 'AG1' }, NOW);
   assert.equal(new Set(K.RADAR_CASES.map((c) => c.id)).size, jobs.length);
-  const schema = require('../../workflows/prompts/intent/v1.schema.json');
+  const schema = require('../../workflows/prompts/intent/v2.schema.json');
   for (const job of jobs) {
-    const s = A.prepareCall(job, { intent: { v1: { instruction: 'x', schema } } }, NOW);
+    const s = A.prepareCall(job, { intent: { v2: { instruction: 'x', schema } } }, NOW);
     assert.equal(s.next, 'call', s.error);
     assert.deepEqual(Object.values(s.id_map), job.messages.map((m) => m.id)); // a ordem das datas é a da conversa
   }

@@ -47,5 +47,5 @@ Para saber a pessoa de um contato, as outras automações usam `identity_links.p
 
 ### Testes
 - `GPTM | VENDEDOR | TESTES | RADAR` (`gptmTestRadar001`): dois clientes fictícios, Google falso; os alertas nascem `suppressed` e nada é enviado.
-- `GPTM | VENDEDOR | TESTES | RADAR REAL` (`gptmTestRadRea1`): **chama o analista real do sandbox** (18 conversas fictícias, cerca de 1 crédito cada, cria chats sintéticos; exige autorização). Não grava no banco.
+- `GPTM | VENDEDOR | TESTES | RADAR REAL` (`gptmTestRadRea1`): **chama o analista real do sandbox** (22 conversas fictícias, cerca de 1 crédito cada, cria chats sintéticos; exige autorização). Não grava no banco.
 - `tests/workflows/radar.test.mjs`; `tests/db/test_radar.py`.

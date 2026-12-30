@@ -39,6 +39,15 @@ const RADAR_CASES = [
     expect: { stage: ['negociando', 'avaliando'], min: 50, has: ['objection', 'closing'], says: { product: 'treinamento da equipe' } } },
   { id: 'desistiu', talk: ['C tava querendo o Agente Essencial', 'E Que bom! Posso gerar o link?', 'C não, desisti, fechei com outra empresa ontem'],
     expect: { stage: [null], max: 10 } },
+  // Conversas novas, escritas depois da v1 e fora das falhas dela: conferem se a v2 generaliza e não vê objeção onde não há.
+  { id: 'parcelar', talk: ['C gostei do Agente Essencial mas tá salgado pra mim', 'E Entendo! Posso ver uma condição para você.', 'C se der pra parcelar em 3x pode mandar o contrato'],
+    expect: { stage: ['negociando', 'pronto'], min: 60, has: ['objection', 'closing'], says: { product: 'agente essencial' } } },
+  { id: 'chefe-decide', talk: ['C queria entender como funciona o Treinamento da equipe', 'E São 4 encontros on-line, com exercícios.', 'C parece bom. quem decide isso é meu chefe, vou mostrar pra ele'],
+    expect: { stage: ['avaliando'], min: 30, max: 69, has: ['objection'], no: ['closing', 'budget'] } },
+  { id: 'pede-proposta', talk: ['C bom dia, me passa um orçamento da Integração sob medida por favor', 'E Bom dia! Com qual sistema?', 'C um ERP próprio nosso. sem pressa'],
+    expect: { stage: ['avaliando', 'negociando'], min: 40, max: 85, has: ['closing'], no: ['urgency', 'budget'], says: { product: 'integracao sob medida' } } },
+  { id: 'sem-objecao', talk: ['C o Agente Essencial atende várias pessoas ao mesmo tempo?', 'E Sim, sem limite.', 'C ótimo, era o que eu precisava. me manda o cadastro pra eu assinar'],
+    expect: { stage: ['pronto', 'negociando'], min: 75, has: ['closing'], no: ['objection', 'budget', 'deadline'] } },
   { id: 'so-cumprimento', talk: ['C bom dia', 'E Bom dia! Como posso ajudar?', 'C 👍'], expect: { stage: [null, 'curioso'], max: 15, no: ['product', 'closing'] } },
 ];
 
