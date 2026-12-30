@@ -58,6 +58,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
+| 2026-12-30 | 2.6b — planilha com o Google real | Homologação (linhas fictícias na planilha real) + relatório real | 9/9 no n8n (execução 3982): textos preservados, decisões digitadas, linha adulterada recusada, repetição sem efeito, linhas de teste removidas | `tests/reports/2026-12-29-core-sheets.md` |
 | 2026-12-29 | 2.6b — planilha e aprovações | Mock (Google falso) + integração local (dados fictícios) | 129/129 unitários; 7/7 e 10/10 de banco; 8/8 e 8/8 no n8n; Google real não testado | `tests/reports/2026-12-29-core-sheets.md` |
 | 2026-12-22 | Automação 14 — consumo de créditos | Mock + integração local + integração real (leitura) | 116/116 unitários; 5/5 de banco; 7/7 no n8n; sandbox: soma igual à da API | `tests/reports/2026-12-22-a14-credits.md` |
 | 2026-12-19 | 2.4 — ingestão e normalização de webhooks | Mock + integração local (fixtures fictícias) | 11/11 unitários; 8/8 de banco; 25/25 no n8n (segredo, outro cliente, repetidos, fora de ordem, reprocessamento, evento venenoso) | `tests/reports/2026-12-19-core-webhook-ingest.md` |

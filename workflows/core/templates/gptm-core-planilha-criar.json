@@ -1,0 +1,164 @@
+{
+  "id": "gptmCorePlaCri01",
+  "name": "GPTM | CORE | PLANILHA | CRIAR",
+  "nodes": [
+    {
+      "id": "c9e00000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c9e00000-0000-4000-8000-000000000002",
+      "name": "Cliente sem planilha",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.workspace_id, t.name FROM tenants t JOIN tenant_configs c ON c.workspace_id = t.workspace_id AND c.active WHERE t.status = 'active' AND COALESCE(c.config->'sheets'->>'spreadsheet_id', '') = '' ORDER BY t.created_at, t.workspace_id LIMIT 1;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c9e00000-0000-4000-8000-000000000003",
+      "name": "Montar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const t = $input.first().json;\nif (!t.workspace_id) throw new Error('nenhum cliente ativo sem planilha');\nreturn [{ json: { body: { properties: { title: `GPTM | ${String(t.name).slice(0, 80)}`, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' } } } }];\n"
+      }
+    },
+    {
+      "id": "c9e00000-0000-4000-8000-000000000004",
+      "name": "Criar planilha",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "6rm9XhWqLDBIzOPv",
+          "name": "Google Sheets account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c9e00000-0000-4000-8000-000000000005",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/sheets.js@@\n// --- n8n ---\nconst r = googleResult($input.first().json);\nif (!r.ok || !SPREADSHEET_ID.test(String(r.data.spreadsheetId))) throw new Error(`SHEETS ${r.error_class || 'permanent'} ${r.error_code || 'unexpected_response'}: ${sheetsMask(r.error || 'sem id')}`);\nreturn [{ json: { workspace_id: $('Cliente sem planilha').first().json.workspace_id, spreadsheet_id: r.data.spreadsheetId, title: r.data.properties.title } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Cliente sem planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cliente sem planilha": {
+      "main": [
+        [
+          {
+            "node": "Montar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedido": {
+      "main": [
+        [
+          {
+            "node": "Criar planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar planilha": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

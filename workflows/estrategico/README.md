@@ -26,7 +26,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Relatório | Um item por cliente com a última semana fechada (segunda a domingo): total, variação sobre a semana anterior (nula se não houver dados dela), por dia, agente e modelo, anomalias, projeção e situação do plano |
 | Efeitos | Uma linha por semana na aba "Créditos" (chave = segunda-feira), pelo `SAIDA \| SHEETS` embutido. Saldo, média, dias restantes e plano ficam como estavam quando a linha foi criada |
 | Falhas | Gravação recusada vai para `processing_failures` |
-| Estado | Não ativado: falta a credencial do Google e a planilha |
+| Estado | Testado com o Google real em 2026-12-30; não ativado (exige autorização) |
 
 ### Testes
 - `GPTM | ESTRATEGICO | TESTES | CREDITOS` (`gptmTestCredit01`): cenário fictício; a credencial do cliente de teste não existe, então nada sai para a API; a planilha usa o Google falso.

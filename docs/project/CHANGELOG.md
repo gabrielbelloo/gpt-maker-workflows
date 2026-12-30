@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 — Planilha com o Google real (2.6b, D-071)
+- Credencial do Google Sheets criada pelo usuário (app em modo pessoal). Planilha do sandbox criada pelo novo `GPTM | CORE | PLANILHA | CRIAR`; id na versão 5 da configuração, só no banco local.
+- Teste real `GPTM | CORE | TESTES | PLANILHA REAL`: 9/9 (execução 3982). Nada ativado.
+- Aba "Créditos" com a primeira linha real: semana de 21 a 27/12, 234 créditos.
+- Coleta de créditos: primeiro disparo agendado confirmado (08h00), com 2 alertas de anomalia enviados.
+
 ## 2026-12-29 — Planilha: aprovações e relatório semanal (2.6b, D-070)
 - Novos, não ativados: `GPTM | CORE | SAIDA | SHEETS` e `GPTM | CORE | APROVACAO | LEITURA`. `CREDITOS | RELATORIO` passa a gravar uma linha por semana e a verificar todo dia às 08h30.
 - `build.py`: `@@include-google-falso:…@@` roda nos testes o workflow versionado sem rede. `error-handler.js` lê a classe das falhas `SHEETS` (a versão ativa do tratamento de erros ainda é a anterior).

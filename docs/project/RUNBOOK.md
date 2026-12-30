@@ -159,12 +159,13 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - Conferência: fora do caminho do webhook tudo deve responder 404.
 - O endereço novo pode levar alguns minutos para entrar no DNS, mesmo com o túnel conectado (4 min em 2026-12-22): esperar, sem recriar o contêiner. Se o log não mostrar endereço novo após uma queda do Docker, recriar só o `cloudflared` (`up -d --no-deps --force-recreate cloudflared`).
 
-## Planilha (2.6b) — falta a credencial do Google
-1. Usuário: no Google Cloud, ativar Google Sheets API e Google Drive API; no n8n, criar a credencial **Google Sheets OAuth2 API** e entrar com a conta Google.
-2. Pôr o id e o nome da credencial nos 3 nodes HTTP de `workflows/core/templates/gptm-core-saida-sheets.json` (hoje um marcador: `gptmGoogleSheets`) e rodar o build.
-3. Criar a planilha e gravar o id em `sheets.spreadsheet_id`, numa versão nova da configuração do cliente (só no banco local).
-4. Teste real: criar a aba, repetir sem mudança, aprovar, adulterar uma linha, texto começando com `=`.
-5. Com autorização: republicar `GPTM | CORE | ERROS | TRATAMENTO` (passa a ler a classe das falhas de planilha) e ativar `APROVACAO | LEITURA` e `CREDITOS | RELATORIO`.
+## Planilha (2.6b, testado em 2026-12-30)
+- Credencial `googleSheetsOAuth2Api` do n8n, id `6rm9XhWqLDBIzOPv` (nome "Google Sheets account 2"; mudar o nome não afeta os workflows, apagar ou recriar sim). App do Google em modo pessoal (D-071).
+- Login: abrir o n8n por `http://localhost:5678`. Por `127.0.0.1` o retorno do Google falha com "Unauthorized" (a sessão fica presa ao outro endereço). `invalid_client`: chave secreta errada; gerar outra.
+- Id da planilha: `sheets.spreadsheet_id` na versão 5 da configuração do sandbox, só no banco local. Não reaplicar `db/seeds/0002` ou `0003`.
+- Cliente novo: `PLANILHA | CRIAR` e depois uma versão nova da configuração com o id.
+- Falta, com autorização: republicar `GPTM | CORE | ERROS | TRATAMENTO` (lê a classe das falhas de planilha) e ativar `APROVACAO | LEITURA` e `CREDITOS | RELATORIO`.
+- Falha `google_auth` no registro de falhas: abrir a credencial e entrar de novo.
 
 ## Retenção de dados (2.7, testado em 2026-12-21)
 - Prévia sem efeito, todos os clientes (só conta):
@@ -175,7 +176,7 @@ python -I -c "import sys,pathlib; sys.path.insert(0,'db'); from pg import psql; 
 - `GPTM | CORE | MANUTENCAO | RETENCAO` ativo desde 2026-12-22 (autorizado); roda no minuto 17 de cada hora e **apaga dados**. Conferir: `SELECT * FROM maintenance_runs ORDER BY id DESC LIMIT 10;` (só registra quando apagou algo). Reimportar o workflow o despublica: publicar de novo exige autorização. Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreRetenc01`.
 - `GPTM | ESTRATEGICO | CREDITOS | COLETA` ativo desde 2026-12-22 (autorizado); todo dia às 08h00 de Brasília, só leituras e banco local. Conferir: `SELECT * FROM credit_balance_snapshots ORDER BY taken_at DESC LIMIT 5;` (uma linha por cliente e dia). Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmEstCredCol1`.
 - `GPTM | CORE | ACAO | EXECUTOR` ativo desde 2026-12-29 (autorizado); a cada minuto **envia** as ações aprovadas (hoje só alertas, ao telefone do modo sombra). Conferir: `SELECT id, status, source, error FROM external_actions ORDER BY id DESC LIMIT 10;`. Para parar todo envio: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreAcaExe01`.
-- Configuração ativa do sandbox: versão 4 (telefone do modo sombra), gravada só no banco. Não reaplicar `db/seeds/0002` ou `0003`: eles reativam versões anteriores, sem o telefone.
+- Configuração ativa do sandbox: versão 5 (telefone do modo sombra e planilha), gravada só no banco. Não reaplicar `db/seeds/0002` ou `0003`: eles reativam versões anteriores.
 - Conferir o que está ativo: `docker exec -u node n8n-waha-local-n8n-1 n8n list:workflow --active=true` (com `N8N_LOG_LEVEL=error` a lista não aparece).
 - `more = true` por muitas horas seguidas: o volume passou do lote; aumentar `RETENTION_LIMITS.batch` em `workflows/core/src/retention.js` e regenerar.
 - Aviso "itens abertos além do prazo": evento parado na fila ou ação em andamento há mais de 12 meses; resolver o item (reprocessar ou marcar `failed`/`expired`) para que a retenção o alcance.
