@@ -72,5 +72,5 @@ Para saber a pessoa de um contato, as outras automações usam `identity_links.p
 
 ### Testes
 - `GPTM | VENDEDOR | TESTES | CRM` (`gptmTestCrm00001`): dois clientes fictícios, Google falso, sem chamada externa.
-- `GPTM | VENDEDOR | TESTES | CRM REAL` (`gptmTestCrmRea01`): **chama o analista real do sandbox** (14 conversas fictícias, 1 a 2 créditos cada, cria chats sintéticos; exige autorização). Não grava no banco. **Ainda não executado.**
+- `GPTM | VENDEDOR | TESTES | CRM REAL` (`gptmTestCrmRea01`): **chama o analista real do sandbox** (14 conversas fictícias, 1 a 2 créditos cada, cria chats sintéticos; exige autorização). Não grava no banco.
 - `tests/workflows/crm.test.mjs`; `tests/db/test_crm.py` (aceita nomes de testes, para rodar partes ao mesmo tempo).
