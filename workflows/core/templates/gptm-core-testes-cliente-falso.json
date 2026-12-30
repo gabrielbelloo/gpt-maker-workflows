@@ -1,0 +1,94 @@
+{
+  "id": "gptmTestCliFal01",
+  "name": "GPTM | CORE | TESTES | CLIENTE FALSO",
+  "nodes": [
+    {
+      "id": "5d4a0000-0000-4000-8000-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "5d4a0000-0000-4000-8000-000000000002",
+      "name": "Anotar e buscar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Entrada igual à do cliente real. Leitura: devolve a conversa fictícia; ação: marca 'sending' (como o real) e responde sucesso.\nWITH q AS (SELECT $1::text AS ws, NULLIF($2::text, '')::bigint AS action_id, $3::text AS token, $4::text AS path),\ns AS (UPDATE external_actions a SET status = 'sending', updated_at = now() FROM q WHERE a.workspace_id = q.ws AND a.id = q.action_id AND a.claim_token = q.token AND a.status = 'executing' RETURNING a.id, a.payload->>'path' AS path),\nc AS (UPDATE tenant_configs t SET config = jsonb_set(t.config, '{cliente_falso,calls}', (t.config->'cliente_falso'->'calls') || to_jsonb(CASE WHEN q.action_id IS NULL THEN 'GET ' || q.path ELSE 'POST ' || COALESCE((SELECT path FROM s), 'recusada') END))\n        FROM q WHERE t.workspace_id = q.ws AND t.active RETURNING t.config->'cliente_falso' AS f)\nSELECT q.action_id, (SELECT id FROM s) AS sent_id, (SELECT f->'chats'->split_part(q.path, '/', 4) FROM c) AS messages FROM q;",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.action_id ?? '', $json.claim_token ?? '', $json.path ?? '' ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d4a0000-0000-4000-8000-000000000003",
+      "name": "Responder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const q = $('Entrada').first().json, r = $input.first().json;\nconst base = { workspace_id: q.workspace_id, ref: q.ref ?? null };\nif (q.action_id) return [{ json: r.sent_id ? { ...base, ok: true, status: 200, action_id: q.action_id, data: { success: true, messageId: 'FALSO' } } : { ...base, ok: false, error_class: 'permanent', error_code: 'action_not_claimed', error: 'recusada' } }];\nconst list = typeof r.messages === 'string' ? JSON.parse(r.messages) : r.messages;\nreturn [{ json: Array.isArray(list) ? { ...base, ok: true, status: 200, data: list, truncated: false } : { ...base, ok: false, error_class: 'transient', error_code: 'transient_exhausted', error: 'HTTP 503' } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Anotar e buscar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anotar e buscar": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -15,4 +15,4 @@ UPDATE external_actions a
        claim_token = gen_random_uuid()::text
   FROM c
  WHERE a.id = c.id
-RETURNING a.id AS action_id, a.workspace_id, a.action_type, a.source, a.claim_token;
+RETURNING a.id AS action_id, a.workspace_id, a.action_type, a.source, a.claim_token, a.cancel_if_customer_after, split_part(a.payload->>'path', '/', 4) AS chat_id;

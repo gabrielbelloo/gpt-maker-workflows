@@ -1,0 +1,815 @@
+{
+  "id": "gptmVenRecSel01",
+  "name": "GPTM | VENDEDOR | RECUPERADOR | SELECAO",
+  "nodes": [
+    {
+      "id": "16400000-0000-4000-8000-000000000001",
+      "name": "A cada 5 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/recovery.js@@\n// --- n8n ---\n// only_workspace: só nos testes (Entrada de teste), que também não esperam a hora do lote.\nconst v = $input.first().json.only_workspace;\nconst only = typeof v === 'string' && /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '';\nreturn [{ json: { only_workspace: only, jobs: RECOVERY_LIMITS.jobs, start_hour: only ? 0 : RECOVERY_LIMITS.start_hour } }];\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000004",
+      "name": "Retomadas por cliente",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-queue.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000005",
+      "name": "Pedidos de leitura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst out = $input.all().map((i) => i.json).filter((t) => t.has_sheet === true && j(t.attempts).length > 0).map((t) => ({ workspace_id: t.workspace_id, tab: 'recovery', mode: 'read' }));\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000006",
+      "name": "Ha planilha",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000007",
+      "name": "Ler planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000008",
+      "name": "Avaliar decisoes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/recovery.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst now = new Map($('Retomadas por cliente').all().map((i) => [i.json.workspace_id, j(i.json.attempts)])), got = $input.all().map((i) => i.json);\nreturn $('Pedidos de leitura').all().map((i, k) => {\n  const ws = i.json.workspace_id, r = got[k];\n  if (!r || r.ok !== true || r.workspace_id !== ws) return { json: { workspace_id: ws, evaluation: null, decisions: '[]', failure: sheetFailure('GPTM | VENDEDOR | RECUPERADOR | SELECAO', r, Date.now(), i.json) } };\n  const evaluation = evaluateRecovery(r.rows, now.get(ws));\n  return { json: { workspace_id: ws, evaluation, decisions: JSON.stringify(evaluation.decisions), failure: null } };\n});\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000009",
+      "name": "Gravar decisoes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-decide.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.decisions ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000010",
+      "name": "Encerrar sem sentido",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-cancel.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000011",
+      "name": "Rascunhos prontos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-jobs.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace, $('Parametros').first().json.jobs ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000012",
+      "name": "Avaliar rascunhos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/recovery.js@@\n// --- n8n ---\nconst out = $input.all().map((i) => i.json).filter((x) => x.attempt_id !== undefined)\n  .map((x) => ({ workspace_id: x.workspace_id, attempt_id: String(x.attempt_id), plan: JSON.stringify(recoveryPlan(x)) }));\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000013",
+      "name": "Ha rascunho",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000014",
+      "name": "Gravar rascunhos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-apply.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.attempt_id, $json.plan ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000015",
+      "name": "Escolher paradas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-select.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace, $('Parametros').first().json.start_hour ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000016",
+      "name": "Retomadas atualizadas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:vendedor/sql/recovery-queue.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000017",
+      "name": "Montar gravacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/recovery.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } }; // nodes que não rodaram contam como vazios\nconst saved = all('Gravar decisoes'), read = new Map(all('Avaliar decisoes').map((t, k) => [t.workspace_id, Object.assign({}, t, { applied: j((saved[k] || {}).applied) || [] })])), out = [];\nfor (const t of $input.all().map((i) => i.json)) {\n  const list = j(t.attempts), seen = read.get(t.workspace_id);\n  if (t.has_sheet !== true || (seen && !seen.evaluation)) continue; // leitura que falhou: não grava por cima do que não viu\n  const nothing = { decisions: [], notes: {}, clear: [], delete_keys: [], shown: [] };\n  const w = recoveryWrite(t.workspace_id, seen ? seen.evaluation : nothing, list, seen ? seen.applied : []);\n  if (w.rows.length || w.delete_keys.length) out.push(w); // sem nada a mostrar nem a tirar, a aba nem é criada\n}\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000018",
+      "name": "Ha gravacao",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000019",
+      "name": "Atualizar planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3740,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000020",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:vendedor/src/recovery.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst drafts = all('Avaliar rascunhos'), applied = all('Gravar rascunhos'), sheets = all('Avaliar decisoes'), decided = all('Gravar decisoes'), writes = all('Montar gravacao'), wrote = all('Atualizar planilha');\nconst closed = all('Encerrar sem sentido')[0] || {}, picked = all('Escolher paradas')[0] || {};\nconst failures = [...sheets.map((s) => s.failure), ...sheets.map((s, k) => (decided[k] && decided[k].applied !== undefined ? null : recoveryFailure(s.workspace_id, 'Gravar decisoes', decided[k], Date.now()))),\n  ...drafts.map((x, k) => (applied[k] && applied[k].evaluated !== undefined ? null : recoveryFailure(x.workspace_id, 'Gravar rascunhos', applied[k], Date.now()))),\n  ...writes.map((w, k) => (wrote[k] && wrote[k].ok === true ? null : sheetFailure('GPTM | VENDEDOR | RECUPERADOR | SELECAO', wrote[k], Date.now(), w)))].filter(Boolean);\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nreturn [{ json: { stalled: Number(picked.stalled) || 0, selected: Number(picked.selected) || 0, evaluated: sum(applied, 'evaluated'), proposed: sum(applied, 'proposed'), opted_out: sum(applied, 'opted_out'),\n  statuses: applied.map((r) => r.status || null), drafts_cancelled: Number(closed.drafts_cancelled) || 0, messages_cancelled: Number(closed.messages_cancelled) || 0,\n  decisions: decided.reduce((t, d) => t + (j(d.applied) || []).length, 0), rows_added: sum(wrote, 'appended'), rows_updated: sum(wrote, 'updated'), rows_deleted: sum(wrote, 'deleted'), failure_events: failures } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000021",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4180,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000022",
+      "name": "Falhas novas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4400,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/sheet-failures-new.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.failure_events) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000023",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const list = $input.all().map((i) => i.json.event).filter(Boolean).map((e) => (typeof e === 'string' ? JSON.parse(e) : e));\nreturn list.length ? list.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000024",
+      "name": "Ha falha nova",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4840,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000025",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5060,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "16400000-0000-4000-8000-000000000026",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "A cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Retomadas por cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retomadas por cliente": {
+      "main": [
+        [
+          {
+            "node": "Pedidos de leitura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos de leitura": {
+      "main": [
+        [
+          {
+            "node": "Ha planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha planilha": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Encerrar sem sentido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha": {
+      "main": [
+        [
+          {
+            "node": "Avaliar decisoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar decisoes": {
+      "main": [
+        [
+          {
+            "node": "Gravar decisoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar decisoes": {
+      "main": [
+        [
+          {
+            "node": "Encerrar sem sentido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Encerrar sem sentido": {
+      "main": [
+        [
+          {
+            "node": "Rascunhos prontos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rascunhos prontos": {
+      "main": [
+        [
+          {
+            "node": "Avaliar rascunhos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar rascunhos": {
+      "main": [
+        [
+          {
+            "node": "Ha rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha rascunho": {
+      "main": [
+        [
+          {
+            "node": "Gravar rascunhos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escolher paradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar rascunhos": {
+      "main": [
+        [
+          {
+            "node": "Escolher paradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escolher paradas": {
+      "main": [
+        [
+          {
+            "node": "Retomadas atualizadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retomadas atualizadas": {
+      "main": [
+        [
+          {
+            "node": "Montar gravacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar gravacao": {
+      "main": [
+        [
+          {
+            "node": "Ha gravacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha gravacao": {
+      "main": [
+        [
+          {
+            "node": "Atualizar planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar planilha": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Falhas novas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas novas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Ha falha nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha falha nova": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 240
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

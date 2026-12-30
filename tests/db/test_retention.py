@@ -123,7 +123,10 @@ SELECT '{ws}', o.id, x.f, x.v, 'ai', 1, 'M', x.q, 'ai', x.at FROM opportunities 
 INSERT INTO commercial_field_changes (workspace_id, opportunity_id, field, value_before, value_after, source, changed_by, changed_at)
 SELECT '{ws}', o.id, x.f, x.b, x.v, 'ai', 'ai', x.at FROM opportunities o, (VALUES ('budget', 'até 400', 'até 500', {OLD}), ('need', NULL, 'vender', {NEW})) x(f, b, v, at) WHERE o.workspace_id = '{ws}';
 INSERT INTO commercial_suggestions (workspace_id, opportunity_id, field, value, confidence, evidence_message_id, evidence_quote, analyst_run_id, status, created_at, decided_by, decided_at)
-SELECT '{ws}', o.id, x.f, x.v, 0.5, 'M', x.v, 1, 'pending', x.at, NULL, NULL FROM opportunities o, (VALUES ('deadline', 'antes', {OLD}), ('need', 'logo', {NEW})) x(f, v, at) WHERE o.workspace_id = '{ws}' ORDER BY x.at;""")
+SELECT '{ws}', o.id, x.f, x.v, 0.5, 'M', x.v, 1, 'pending', x.at, NULL, NULL FROM opportunities o, (VALUES ('deadline', 'antes', {OLD}), ('need', 'logo', {NEW})) x(f, v, at) WHERE o.workspace_id = '{ws}' ORDER BY x.at;
+INSERT INTO recovery_attempts (workspace_id, opportunity_id, job_id, status, reason, message, baseline_at, created_at)
+SELECT '{ws}', o.id, 1, 'shadow', x.m, x.m, x.at, x.at FROM opportunities o, (VALUES ('Oi Fulano', {OLD}), ('Oi Ciclano', {NEW})) x(m, at) WHERE o.workspace_id = '{ws}' ORDER BY x.at;
+INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id, evidence_quote, created_by, created_at) VALUES ('{ws}', 'C-OLD', 'customer', 'M-OLD', 'pare, Fulano', 'ai', {OLD});""")
 
     def test_01_migration_down_and_up(self):
         ups = [p.name for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")]
@@ -132,8 +135,8 @@ SELECT '{ws}', o.id, x.f, x.v, 0.5, 'M', x.v, 1, 'pending', x.at, NULL, NULL FRO
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "0")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
-        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "8")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "14")
+        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "10")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "16")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
@@ -142,7 +145,7 @@ SELECT '{ws}', o.id, x.f, x.v, 0.5, 'M', x.v, 1, 'pending', x.at, NULL, NULL FRO
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
-        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, e chats sem atividade")
+        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, retomadas, pedidos de não contato e chats sem atividade")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
@@ -151,7 +154,9 @@ SELECT '{ws}', o.id, x.f, x.v, 0.5, 'M', x.v, 1, 'pending', x.at, NULL, NULL FRO
         q = lambda s: sql(s.replace("WS", f"'{WS}'"))
         self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
                                            "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
-        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais e registro comercial expurgados")
+        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1", "1", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais, registro comercial e retomadas expurgados")
+        self.assertEqual(q("SELECT coalesce(message, '-') || ':' || coalesce(reason, '-') || ':' || status FROM recovery_attempts WHERE workspace_id = WS ORDER BY id").splitlines(), ["-:-:shadow", "Oi Ciclano:Oi Ciclano:shadow"])
+        self.assertEqual(q("SELECT coalesce(evidence_quote, '-') || ':' || (revoked_at IS NULL) FROM contact_opt_outs WHERE workspace_id = WS"), "-:true", "o pedido de não contato continua valendo")
         self.assertEqual(q("SELECT field || ':' || coalesce(value, '-') || ':' || coalesce(evidence_quote, '-') FROM commercial_fields WHERE workspace_id = WS ORDER BY field").splitlines(), ["budget:-:-", "need:vender:quero vender"])
         self.assertEqual(q("SELECT field || ':' || coalesce(value_before, '-') || ':' || coalesce(value_after, '-') || ':' || changed_by FROM commercial_field_changes WHERE workspace_id = WS ORDER BY id").splitlines(), ["budget:-:-:ai", "need:-:vender:ai"], "quem e quando ficam")
         self.assertEqual(q("SELECT field || ':' || coalesce(value, '-') || ':' || status || ':' || coalesce(decided_by, '-') FROM commercial_suggestions WHERE workspace_id = WS ORDER BY id").splitlines(), ["deadline:-:superseded:retention", "need:logo:pending:-"])

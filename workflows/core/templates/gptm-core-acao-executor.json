@@ -204,7 +204,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nreturn [{ json: executionRequest($input.first().json) }];\n"
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nreturn [{ json: executionRequest($('Uma por vez').first().json) }];\n"
       }
     },
     {
@@ -231,6 +231,151 @@
     },
     {
       "id": "5d2a0000-0000-4000-8000-000000000014",
+      "name": "Precisa conferir",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.cancel_if_customer_after ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000015",
+      "name": "Pedido de conferencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nreturn [{ json: customerCheckRequest($('Uma por vez').first().json) }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000016",
+      "name": "Ler conversa",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000017",
+      "name": "Conferir conversa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nconst r = customerCheck($('Uma por vez').first().json, $input.first().json);\nreturn [{ json: { next: r.next, outcomes: JSON.stringify(r.outcomes), problems: JSON.stringify(r.problems) } }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000018",
+      "name": "Pode enviar",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ ({ send: 0, cancel: 1 })[$json.next] ?? 2 }}"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000019",
+      "name": "Nao conferida",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Sem conferir, não envia: a ação volta para a fila quando a trava vencer (até 3 vezes).\nreturn [{ json: { closed: 0, executed: 0, failed: 0, uncertain: 0, cancelled: 0, not_checked: 1, not_recorded: 0, problems: $input.first().json.problems } }];\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000020",
+      "name": "Eventos de conferencia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n// --- n8n ---\nreturn actionFailureEvents($input.first().json.problems).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000021",
+      "name": "Registrar conferencia",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3740,
+        420
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000022",
+      "name": "Fim sem envio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        420
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { problems, ...rest } = $('Nao conferida').first().json;\nreturn [{ json: rest }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "5d2a0000-0000-4000-8000-000000000023",
       "name": "Desfecho",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -244,7 +389,7 @@
       }
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000015",
+      "id": "5d2a0000-0000-4000-8000-000000000024",
       "name": "Gravar desfecho",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
@@ -268,7 +413,7 @@
       "executeOnce": true
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000016",
+      "id": "5d2a0000-0000-4000-8000-000000000025",
       "name": "Houve falha",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
@@ -283,7 +428,7 @@
       }
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000017",
+      "id": "5d2a0000-0000-4000-8000-000000000026",
       "name": "Eventos de falha",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -297,7 +442,7 @@
       }
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000018",
+      "id": "5d2a0000-0000-4000-8000-000000000027",
       "name": "Registrar falhas",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
@@ -319,7 +464,7 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000019",
+      "id": "5d2a0000-0000-4000-8000-000000000028",
       "name": "Fim da acao",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -329,12 +474,12 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const g = $('Gravar desfecho').first().json;\nreturn [{ json: { closed: Number(g.closed), executed: Number(g.executed), failed: Number(g.failed), uncertain: Number(g.uncertain),\n  not_recorded: Number(g.not_recorded) } }];\n"
+        "jsCode": "const g = $('Gravar desfecho').first().json;\nreturn [{ json: { closed: Number(g.closed), executed: Number(g.executed), failed: Number(g.failed), uncertain: Number(g.uncertain),\n  cancelled: Number(g.cancelled), not_checked: 0, not_recorded: Number(g.not_recorded) } }];\n"
       },
       "executeOnce": true
     },
     {
-      "id": "5d2a0000-0000-4000-8000-000000000020",
+      "id": "5d2a0000-0000-4000-8000-000000000029",
       "name": "Resultado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -344,7 +489,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const e = $('Encerrar presos e vencidos').first().json;\nconst out = { uncertain_stuck: Number(e.uncertain), requeued: Number(e.requeued), expired: Number(e.expired), claimed: 0,\n  executed: 0, failed: 0, uncertain: 0, not_recorded: 0 };\nif (!$('Acoes').first().json._empty) {\n  let ends = [];\n  try { ends = $('Uma por vez').all(0).map((i) => i.json).filter((x) => x.closed !== undefined); } catch (err) { ends = []; }\n  const sum = (k) => ends.reduce((a, x) => a + (Number(x[k]) || 0), 0);\n  Object.assign(out, { claimed: $('Acoes').all().length, executed: sum('executed'), failed: sum('failed'), uncertain: sum('uncertain'),\n    not_recorded: sum('not_recorded') });\n}\nreturn [{ json: out }];\n"
+        "jsCode": "const e = $('Encerrar presos e vencidos').first().json;\nconst out = { uncertain_stuck: Number(e.uncertain), requeued: Number(e.requeued), expired: Number(e.expired), cancelled: Number(e.cancelled), claimed: 0,\n  executed: 0, failed: 0, uncertain: 0, not_checked: 0, not_recorded: 0 };\nif (!$('Acoes').first().json._empty) {\n  let ends = [];\n  try { ends = $('Uma por vez').all(0).map((i) => i.json).filter((x) => x.closed !== undefined); } catch (err) { ends = []; }\n  const sum = (k) => ends.reduce((a, x) => a + (Number(x[k]) || 0), 0);\n  Object.assign(out, { claimed: $('Acoes').all().length, executed: sum('executed'), failed: sum('failed'), uncertain: sum('uncertain'),\n    cancelled: out.cancelled + sum('cancelled'), not_checked: sum('not_checked'), not_recorded: sum('not_recorded') });\n}\nreturn [{ json: out }];\n"
       },
       "executeOnce": true
     }
@@ -485,7 +630,127 @@
         ],
         [
           {
+            "node": "Precisa conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Precisa conferir": {
+      "main": [
+        [
+          {
+            "node": "Pedido de conferencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido de conferencia": {
+      "main": [
+        [
+          {
+            "node": "Ler conversa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler conversa": {
+      "main": [
+        [
+          {
+            "node": "Conferir conversa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir conversa": {
+      "main": [
+        [
+          {
+            "node": "Pode enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pode enviar": {
+      "main": [
+        [
+          {
+            "node": "Pedido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gravar desfecho",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nao conferida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nao conferida": {
+      "main": [
+        [
+          {
+            "node": "Eventos de conferencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de conferencia": {
+      "main": [
+        [
+          {
+            "node": "Registrar conferencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar conferencia": {
+      "main": [
+        [
+          {
+            "node": "Fim sem envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fim sem envio": {
+      "main": [
+        [
+          {
+            "node": "Uma por vez",
             "type": "main",
             "index": 0
           }

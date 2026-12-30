@@ -169,6 +169,13 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - Antes de ativar o `ANALISTA | EXECUTOR`: conferir que `GET /v2/agent/{agentId}/idle-actions` do analista tem `actions` vazio (cada ação disparada gasta 1 crédito a mais por análise).
 - `GPTM | VENDEDOR | RADAR DE INTENCAO | ANALISE` (a cada 5 minutos) **não ativado**. Precisa de: `ANALISTA | EXECUTOR` ativo, `analysis.tasks.intent` = `{"trigger": "conversation_idle", "prompt_version": "v2"}` na configuração, produtos em `rules.intent.products` e um agente com `role = 'analyzed'`.
 - `GPTM | VENDEDOR | CRM AUTOMATICO | EXTRACAO` (a cada 5 minutos) **não ativado**. Precisa do radar funcionando e de `analysis.tasks.crm_extract` = `{"trigger": "opportunity_open", "prompt_version": "v1"}` na configuração; os produtos vêm de `rules.intent.products`.
+- `GPTM | VENDEDOR | RECUPERADOR | SELECAO` (a cada 5 minutos; escolhe a partir das 08h00) **não ativado**. Ordem para ativar:
+  1. **Republicar o `ACAO | EXECUTOR`** (`gptmCoreAcaExe01`). A versão publicada antes da D-075 não relê a conversa e enviaria uma mensagem aprovada mesmo que o cliente já tivesse respondido.
+  2. Radar (1) e `ANALISTA | EXECUTOR` ativos, planilha configurada e `analysis.tasks.recovery_draft` = `{"trigger": "stalled", "prompt_version": "v1"}`.
+  3. Para as mensagens irem à fila de aprovação: `shadow_mode` = `false` **e** `rules.recovery_draft.send_enabled` = `true`. Sem isso, só rascunhos na aba "Recuperação".
+  4. Opcionais em `rules.recovery_draft`: `min_score` (50), `stall_days` (3), `max_days` (30), `max_attempts` (2), `interval_days` (7), `daily_limit` (10), `channel_types` (`["Z_API", "WHATSAPP"]`), `guidelines` (orientações de texto).
+- Cliente que não quer contato: `NÃO CONTATAR` ou `LIBERAR` na aba "Recuperação", com o Responsável. Vale para todas as conversas da pessoa e para mensagens de qualquer automação.
+- Ação `cancelled`: não foi enviada. `error` diz o motivo: `customer_replied`, `opted_out` ou `opportunity_closed`. Falha `not_checked`: não deu para ler a conversa antes de enviar; tenta de novo sozinho até 3 vezes, sem enviar.
 - Testes do n8n com clientes fictícios: rodar um por vez e sem suítes de banco ao mesmo tempo (`SQLITE_BUSY` em 2026-12-30). A leitura agendada das aprovações pode registrar `tenant_not_active` de um cliente fictício apagado no meio: marcar como resolvida.
 - Conferir falhas: `SELECT created_at, workflow, error_message FROM processing_failures WHERE error_message LIKE 'SHEETS%' ORDER BY id DESC LIMIT 10;`
 - Falha `google_auth` no registro de falhas: abrir a credencial e entrar de novo.

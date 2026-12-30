@@ -8,6 +8,8 @@ para embutir nos Code nodes o JavaScript testado em tests/workflows/).
 "@@include-google-falso:<caminho>@@" (só em testes) embute um workflow gerado trocando cada node
 HTTP do Google Sheets pelo GPTM | CORE | TESTES | GOOGLE FALSO: o teste roda o mesmo workflow
 versionado, sem rede e sem credencial.
+"@@include-cliente-falso:<caminho>@@" (só em testes) faz o mesmo com cada chamada ao GPTM | CORE | GPTMAKER | CLIENTE,
+trocada pelo GPTM | CORE | TESTES | CLIENTE FALSO.
 Saída: workflows/<modulo>/<nome>.json, sempre com active=false.
 
 Uso: python -I workflows/tools/build.py [--check]
@@ -25,6 +27,9 @@ INCLUDE = re.compile(r"@@include:([A-Za-z0-9_./-]+)@@")
 FAKE_INCLUDE = re.compile(r"@@include-google-falso:([A-Za-z0-9_./-]+)@@")
 FAKE_GOOGLE = (WORKFLOWS / "core" / "gptm-core-testes-google-falso.json").resolve()
 GOOGLE_HOST = "sheets.googleapis.com"
+CLIENT_INCLUDE = re.compile(r"@@include-cliente-falso:([A-Za-z0-9_./-]+)@@")
+FAKE_CLIENT = (WORKFLOWS / "core" / "gptm-core-testes-cliente-falso.json").resolve()
+CLIENT_ID = "gptmCoreGptmCli1"
 PENDING = '{"nodes": []}'  # workflow ainda não gerado nesta passada; some quando a geração estabiliza
 PROMPTS = "@@prompts@@"
 VERSION_FILE = re.compile(r"^(v[0-9]+)\.md$")
@@ -46,6 +51,21 @@ def prompts_registry() -> str:
     return json.dumps(registry, ensure_ascii=False, sort_keys=True)
 
 
+def embedded(fake: str, mode: str) -> dict:
+    return {"source": "parameter", "workflowJson": fake, "mode": mode, "options": {"waitForSubWorkflow": True}}
+
+
+def with_fake_client(text: str, fake: str) -> str:
+    data = json.loads(text)
+    for node in data["nodes"]:
+        params = node.get("parameters", {})
+        if isinstance(params.get("workflowId"), dict) and params["workflowId"].get("value") == CLIENT_ID:
+            node["parameters"] = embedded(fake, params.get("mode", "each"))
+        elif params.get("source") == "parameter":
+            params["workflowJson"] = with_fake_client(params["workflowJson"], fake)
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
 def with_fake_google(text: str, fake: str) -> str:
     data = json.loads(text)
     for node in data["nodes"]:
@@ -53,7 +73,7 @@ def with_fake_google(text: str, fake: str) -> str:
         if node["type"] == "n8n-nodes-base.httpRequest" and GOOGLE_HOST in params.get("url", ""):
             node.pop("credentials", None)
             node.update(type="n8n-nodes-base.executeWorkflow", typeVersion=1.2,
-                        parameters={"source": "parameter", "workflowJson": fake, "mode": "once", "options": {"waitForSubWorkflow": True}})
+                        parameters=embedded(fake, "once"))
         elif params.get("source") == "parameter":
             params["workflowJson"] = with_fake_google(params["workflowJson"], fake)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -73,6 +93,8 @@ def expand(value, generated: dict):
         value = INCLUDE.sub(repl, value)
         value = FAKE_INCLUDE.sub(lambda m: with_fake_google(generated.get((WORKFLOWS / m.group(1)).resolve(), PENDING),
                                                             generated.get(FAKE_GOOGLE, PENDING)), value)
+        value = CLIENT_INCLUDE.sub(lambda m: with_fake_client(generated.get((WORKFLOWS / m.group(1)).resolve(), PENDING),
+                                                              generated.get(FAKE_CLIENT, PENDING)), value)
         return value.replace(PROMPTS, prompts_registry()) if PROMPTS in value else value
     if isinstance(value, list):
         return [expand(v, generated) for v in value]
@@ -92,7 +114,9 @@ def render_all() -> dict:
             data["active"] = False
             generated[(template.parent.parent / template.name).resolve()] = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         if generated == previous:
-            for template in templates:  # teste com Google falso nunca pode levar o node HTTP real
+            for template in templates:  # teste com serviço falso nunca pode levar a chamada real
+                if CLIENT_INCLUDE.search(template.read_text(encoding="utf-8")) and CLIENT_ID in generated[(template.parent.parent / template.name).resolve()]:
+                    sys.exit(f"cliente real da API em teste com cliente falso: {template.name}")
                 if FAKE_INCLUDE.search(template.read_text(encoding="utf-8")) and GOOGLE_HOST in generated[(template.parent.parent / template.name).resolve()]:
                     sys.exit(f"node HTTP do Google em teste com Google falso: {template.name}")
             return generated

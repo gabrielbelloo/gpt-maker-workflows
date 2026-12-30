@@ -58,6 +58,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
+| 2026-12-30 | 2 — recuperador | Mock, integração local, n8n com Google e API do GPT Maker falsos | 203/203 unitários (total), 18/18 de banco, 10/10 no n8n (execução 5838), conferência antes do envio 8/8 (execução 5822); analista real e `send-message` real ainda não testados | `tests/reports/2026-12-30-vendedor-recuperador.md` |
 | 2026-12-30 | 16 — CRM automático | Mock, integração local, n8n com Google falso e integração real (analista) | 189/189 unitários (total), 13/13 de banco, 10/10 no n8n (execução 5334); analista real: 13/14 conversas e 64/66 critérios (execução 5648) | `tests/reports/2026-12-30-vendedor-crm.md` |
 | 2026-12-30 | 1 — radar de intenção | Mock, integração local, n8n com Google falso e integração real (analista) | 174/174 unitários (total), 16/16 de banco, 10/10 no n8n; analista real: v1 16/18 conversas (execução 4733), v2 20/22 conversas e 91/93 critérios (execução 5207) | `tests/reports/2026-12-30-vendedor-radar.md` |
 | 2026-12-30 | 15 — identidade única | Mock, integração local e n8n com Google falso | 17/17 unitários, 11/11 de banco, 10/10 no n8n (execução 4203) | `tests/reports/2026-12-30-vendedor-identity.md` |

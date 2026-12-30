@@ -26,6 +26,8 @@ function apDate(value) {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
+const APPROVAL_CANCELLED = { customer_replied: 'o cliente respondeu', opportunity_closed: 'a oportunidade foi encerrada', opted_out: 'o cliente não quer contato' };
+
 function approvalStatus(a) {
   switch (a.status) {
     case 'pending_approval': return apTrue(a.overdue) ? 'Vencida' : 'Aguardando decisão';
@@ -36,6 +38,7 @@ function approvalStatus(a) {
     case 'uncertain': return 'Incerta: confira se foi feita';
     case 'rejected': return `Rejeitada por ${a.approved_by}`;
     case 'expired': return 'Vencida';
+    case 'cancelled': return `Cancelada: ${APPROVAL_CANCELLED[a.error] || 'perdeu o sentido'}`;
     default: return String(a.status);
   }
 }

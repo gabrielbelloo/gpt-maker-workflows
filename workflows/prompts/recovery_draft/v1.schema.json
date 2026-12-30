@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "x-context": ["today", "products", "record", "guidelines"],
+  "required": ["action", "message", "reason", "confidence", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "action": { "type": "string", "enum": ["send", "wait", "stop"] },
+    "message": { "type": ["string", "null"], "maxLength": 1000 },
+    "reason": { "type": "string", "maxLength": 500 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": { "$ref": "#evidence" }
+  }
+}
