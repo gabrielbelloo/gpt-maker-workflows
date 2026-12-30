@@ -1,6 +1,6 @@
 # Automação 4 — Detector de problemas não resolvidos
 
-Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. Dados fictícios. **Nada ativado, nenhuma mensagem enviada, nenhuma chamada ao Google nem ao GPT Maker.** As instruções da IA ainda não foram medidas no analista real.
+Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. Dados fictícios. **Nada ativado, nenhuma mensagem enviada, nenhuma chamada ao Google nem ao GPT Maker.** O teste com o analista real está na última seção.
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -33,6 +33,15 @@ Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) 
 - Num atendimento real do sandbox, a pessoa respondeu 148 s antes do `transferAt`. Comparar com esse horário acusaria falta de resposta sem ser verdade.
 - As 27 mensagens de pessoas da empresa guardadas no sandbox vieram todas da API, nenhuma por webhook: por isso a análise espera a sincronização.
 - `gptmTestAnalis01` falhou na regressão porque o cenário não simulava a sincronização, que agora é exigida; cenário corrigido.
+
+## Analista real (autorizado, 2026-12-30)
+`gptmTestNaoRea01`, execução 6880: 18 atendimentos fictícios, 18 chamadas, 18 créditos (1.709 → 1.691), nenhuma resposta inválida, maior tempo 5,5 s. Nada gravado no banco nem enviado.
+
+- Resultado bruto: 17 de 18 atendimentos e 32 de 33 critérios.
+- **O GPT Maker cortou 6 dos 18 pedidos em 4.196 caracteres** (`GET` nas conversas sintéticas). Num deles só se perdeu a data da última mensagem. Nos outros 5 a IA não viu o final: `transferido-e-resolvido` (a única falha: não viu "Pronto, alterado"), `voltou-com-o-mesmo-problema`, `voltou-com-outro-assunto`, `reclamou-mas-resolveu` e `reclama-de-terceiro`. Os quatro últimos deram certo sem a conversa inteira e não contam como prova.
+- Nos 13 atendimentos que chegaram com o conteúdo inteiro: 13 certos, inclusive "obrigado" sem solução, ameaça de cancelar, situação grave definida pelo cliente, instrução escondida, venda que esfriou e pedido retirado.
+- Testes anteriores do mesmo dia (radar, CRM e recuperador): maior pedido com 3.600 caracteres, nenhum cortado. Os resultados continuam valendo, mas só para conversas curtas.
+- Repetir os 18 depois de resolver o limite.
 
 ## Limites
 - Os rótulos dos 18 atendimentos fictícios do teste real são do agente, não do usuário.
