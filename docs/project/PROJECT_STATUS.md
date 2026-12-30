@@ -54,7 +54,7 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | Automação | Estado | Evidência |
 |---|---|---|
 | 14 — Consumo de créditos | **Em testes** — coleta, anomalia, projeção e relatório prontos e testados com dados reais do sandbox. `CREDITOS \| COLETA` **ativa desde 2026-12-22** (autorizado), diária às 08h00; **não disparou de 23 a 29/12: o Docker parou em 2026-12-23** (coleta manual em 29/12). Correção da leitura após parada longa republicada em 2026-12-29 (autorizado) e confirmada com dados reais. Disparo agendado conferido em 2026-12-30, 08h00: saldo gravado e 2 alertas de anomalia enviados (ações 21 e 22, uma tentativa cada). `RELATORIO` **ativo desde 2026-12-30** (autorizado), todo dia às 08h30. Falta: 2 semanas em modo sombra (até 2027-01-13) e aprovação do usuário | tests/reports/2026-12-22-a14-credits.md |
-| 15 — Identidade única do cliente | **Em testes** — vínculo por telefone ou e-mail idêntico, dúvidas e reversão pela planilha; testado no banco local e no n8n com Google falso. Não ativado. Falta: autorização para ativar, casos reais do workspace do piloto (~50 rotulados) e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-identity.md |
+| 15 — Identidade única do cliente | **Em testes** — vínculo por telefone ou e-mail idêntico, dúvidas e reversão pela planilha; testado no banco local e no n8n com Google falso. **Ativa desde 2026-12-30** (autorizado), a cada 15 minutos. Falta: aba no Google real (surge com o primeiro par), casos reais do workspace do piloto (~50 rotulados) e 2 semanas em modo sombra | tests/reports/2026-12-30-vendedor-identity.md |
 
 As outras 11: **Não iniciado**.
 
@@ -73,6 +73,6 @@ As outras 11: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Com autorização: ativar `IDENTIDADE | VINCULO` e republicar `APROVACAO | LEITURA` e `CREDITOS | RELATORIO` (o código da planilha ganhou a aba "Identidade"; o comportamento dos dois não muda). Depois, automação 1 (radar de intenção). Conferir a renovação do acesso ao Google e o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
+Automação 1 (radar de intenção): depende da lista de produtos ou serviços do usuário. Conferir a renovação do acesso ao Google e o 1º relatório agendado (2026-12-31, 08h30). Confirmar os limites das D-067 e D-072.
 
 2.6b, quando o usuário concluir a configuração: credencial Google Sheets no n8n (a planilha o agente cria com ela). Aguardando autorização: ativar o executor do analista. Pendência do usuário: criar a tarefa agendada do backup (comando no RUNBOOK). A verificar na primeira automação com gatilho real: Error Workflow do workflow chamador (no CLI falha por limitação do n8n 3.6.6).
