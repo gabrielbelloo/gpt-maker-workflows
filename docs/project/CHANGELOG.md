@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30 — Teste real da automação 4 e limite de tamanho do analista
+- Com autorização: 18 atendimentos fictícios no analista real, 17 certos, 18 créditos.
+- Descoberto que o GPT Maker corta o pedido em 4.196 caracteres, sem aviso, e a IA não vê o fim da conversa (5 dos 18). **Impede ativar as automações 1, 2, 4 e 16** até ser resolvido. Registrado no `API_CATALOG.md`; nenhum código alterado.
+
 ## 2026-12-30 — Automação 4: problemas não resolvidos (Fase 5, D-076)
 - Migração `0014` (`cases` e `case_changes`), aplicada no banco local.
 - Tarefa `unresolved` v1 em `workflows/prompts/`; o analista recebe os atendimentos da pessoa nos 7 dias anteriores.

@@ -108,6 +108,7 @@ Crédito avulso: R$ 0,04–0,06 conforme o plano. Custo de mídia: não document
 
 ## Limitações confirmadas por teste (2026-12-17/18)
 - **`contextId` com mais de 52 caracteres falha** na conversa: HTTP **200** com `{"success": false, "error": "Transaction silently rolled back because it has been marked as rollback-only"}`. Até 52 funciona. Usar IDs curtos (ex.: `gptm-analyst-` + 20 hex = 33).
+- **`prompt` da conversa é cortado em 4.196 caracteres, sem aviso** (confirmado por teste, 2026-12-30; não documentado): a chamada responde 200 e `success`, mas o fim do texto some. Pedido de 4.186 caracteres guardado inteiro; seis pedidos de 4.207 a 4.381 guardados com exatamente 4.196 (`GET /v2/chat/{id}/messages`). O modelo também recebe o texto cortado: nos cinco em que faltou conteúdo, a resposta diz que a conversa não mostra o final. A contagem é em caracteres, não em bytes. `POST /v2/agent/{agentId}/add-message` (guardar texto no contexto) é a alternativa a testar: a documentação não diz se gera resposta, se gasta crédito nem se tem o mesmo limite.
 - **HTTP 200 não significa sucesso**: o cliente precisa checar `success` e `message` não vazio.
 - **Modelos que devolvem `message` vazio** (`success` verdadeiro, 0 crédito cobrado) em 100% das chamadas: `GPT_5_MINI`, `SABIA_3_1`, `QWEN_2_5_MAX` (36/36). Tratar como indisponíveis via API.
 - **Custo cobrado = tabela de `billing.md`** em todos os modelos que responderam (saldo conferido antes e depois de cada modelo).
