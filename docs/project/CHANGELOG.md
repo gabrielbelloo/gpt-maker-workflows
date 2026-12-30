@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-30 — Conversas longas no analista (D-077)
+- Com autorização, no analista do sandbox: 20 textos guardados com `add-message` (0 crédito) e 4 análises (4 créditos). A IA leu conversas de 3 e de 12 partes por inteiro.
+- `ANALISTA | CHAMADA`: pedido acima de 4.000 caracteres vai em partes; parte que falha anula a resposta. `GPTMAKER | CLIENTE`: aceita `add-message` só para analista e recusa texto acima de 4.196 caracteres. **A versão ativa do cliente ainda é a anterior.**
+- `GPTM | CORE | TESTES | PARTES` e, no teste real da automação 4, duas conversas longas.
+
 ## 2026-12-30 — Teste real da automação 4 e limite de tamanho do analista
 - Com autorização: 18 atendimentos fictícios no analista real, 17 certos, 18 créditos.
 - Descoberto que o GPT Maker corta o pedido em 4.196 caracteres, sem aviso, e a IA não vê o fim da conversa (5 dos 18). **Impede ativar as automações 1, 2, 4 e 16** até ser resolvido. Registrado no `API_CATALOG.md`; nenhum código alterado.

@@ -12,10 +12,15 @@ const analystMask = typeof maskPersonalData === 'function' ? maskPersonalData : 
 
 const MAX_CALLS = 2;                 // chamada + uma nova tentativa (saída inválida)
 const MAX_MESSAGE_CHARS = 2000;      // por mensagem na transcrição
-const MAX_TRANSCRIPT_CHARS = 60000;  // transcrição inteira (mantém as mais recentes)
+// O GPT Maker corta cada texto em 4.196 caracteres, sem aviso (D-077). O que não cabe vai antes, em partes guardadas
+// no contexto (add-message: não gera resposta nem gasta crédito). 12 partes é o máximo testado; passando disso, saem as mensagens mais antigas.
+const MAX_PROMPT_CHARS = 4000;
+const MAX_PART_CHARS = 3900;         // conteúdo de uma parte, sem o cabeçalho
+const MAX_PARTS = 12;
 const CONTEXT_PREFIX = 'gptm-analyst-';
 const CHAT_NAME = 'GPTM ANALISTA';
 const TIMEOUT_MS = 90000;
+const PART_TIMEOUT_MS = 30000;
 const MAX_CONTEXT_CHARS = 8000;      // dados do cliente enviados com a tarefa (x-context do schema)
 const MIN_QUOTE_CHARS = 3;           // trecho de evidência (após normalizar): evita "a" como prova
 // Limites de operação do EXECUTOR (um lugar só; os nodes leem do node "Parametros").
@@ -58,31 +63,53 @@ function dayOfMessage(sentAt) {
   return sentAt && !Number.isNaN(d.getTime()) ? DAY.format(d) : null;
 }
 
-// Transcrição com IDs curtos (m1, m2…) em ordem cronológica; o mapa devolve o ID real.
-function buildTranscript(messages) {
+// Corta sem partir um emoji ao meio.
+function cut(text, max) {
+  if (text.length <= max) return text;
+  const code = text.charCodeAt(max - 1);
+  return text.slice(0, code >= 0xD800 && code <= 0xDBFF ? max - 1 : max);
+}
+
+// Transcrição com IDs curtos (m1, m2…) em ordem cronológica; o mapa devolve o ID real. Já dividida em até maxParts partes,
+// sempre entre duas mensagens, montadas da mais nova para a mais antiga: o que sobra de fora são as mais antigas (dropped).
+function buildTranscript(messages, maxParts = MAX_PARTS) {
   const list = (Array.isArray(messages) ? messages : [])
     .filter((m) => isPlainObject(m) && typeof m.id === 'string')
     .map((m) => ({ id: m.id, role: ['user', 'assistant', 'system'].includes(m.role) ? m.role : 'system',
       type: typeof m.type === 'string' ? m.type : null, text: typeof m.text === 'string' ? m.text : '', sent_at: m.sent_at || null }))
     .sort((a, b) => String(a.sent_at).localeCompare(String(b.sent_at)));
-  let items = list.map((m, i) => {
-    const out = { id: `m${i + 1}`, role: m.role, text: m.text.slice(0, MAX_MESSAGE_CHARS) };
+  const all = list.map((m, i) => {
+    const out = { id: `m${i + 1}`, role: m.role, text: cut(m.text, MAX_MESSAGE_CHARS) };
     if (m.type && m.type !== 'TEXT') out.type = m.type;
     const date = dayOfMessage(m.sent_at);
     if (date) out.date = date;
+    // Aspas e quebras de linha dobram de tamanho no JSON: uma mensagem sozinha ainda precisa caber numa parte.
+    while (JSON.stringify(out).length > MAX_PART_CHARS - 2) out.text = cut(out.text, Math.floor(out.text.length * 0.8));
     return out;
   });
-  // Corta as mais antigas se passar do limite (as recentes importam mais).
-  let dropped = 0;
-  while (items.length > 1 && JSON.stringify(items).length > MAX_TRANSCRIPT_CHARS) { items.shift(); dropped += 1; }
+  const parts = [];
+  let current = [];
+  let size = 2;
+  let first = all.length;
+  for (; first > 0; first -= 1) {
+    const length = JSON.stringify(all[first - 1]).length + 1;
+    if (current.length && size + length > MAX_PART_CHARS) {
+      if (parts.length + 1 >= maxParts) break;
+      parts.unshift(current); current = []; size = 2;
+    }
+    current.unshift(all[first - 1]);
+    size += length;
+  }
+  if (current.length) parts.unshift(current);
+  const items = all.slice(first);
   const idMap = Object.create(null);
   const texts = Object.create(null);
   const roles = Object.create(null);
   items.forEach((it) => { const idx = Number(it.id.slice(1)) - 1; idMap[it.id] = list[idx].id; texts[it.id] = it.text; roles[it.id] = it.role; });
-  return { items, idMap, texts, roles, dropped, hasUserText: items.some((it) => it.role === 'user' && it.text.trim() !== '') };
+  return { items, parts, idMap, texts, roles, dropped: first, hasUserText: items.some((it) => it.role === 'user' && it.text.trim() !== '') };
 }
 
-// Bloco com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos). Reservados:
+// JSON com os campos de config.rules.<tarefa> que o schema pede em "x-context" (ex.: a lista de produtos). Reservados:
 // "record" é o que o banco já sabe do assunto (registro comercial ou atendimentos anteriores) e "today" é o dia de hoje no fuso do Brasil.
 // Os outros campos da regra (nota de corte, por exemplo) não vão ao modelo. Nulo: grande demais.
 function contextBlock(schema, rules, record, now) {
@@ -91,11 +118,33 @@ function contextBlock(schema, rules, record, now) {
   const json = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return null; } };
   const r = json(rules), reserved = { record: json(record) || {}, today: dayOfMessage(new Date(now).toISOString()) };
   const text = JSON.stringify(Object.fromEntries(keys.map((k) => [k, own(reserved, k) ? reserved[k] : own(r, k) ? r[k] : null])));
-  return text.length > MAX_CONTEXT_CHARS ? null : `DADOS DO CLIENTE (JSON):\n${text}\n\n`;
+  return text.length > MAX_CONTEXT_CHARS ? null : text;
+}
+
+// Pedido inteiro num texto só, quando cabe; senão {parts, prompt}: as partes são guardadas antes, na ordem, e o prompt aponta para elas.
+// Nulo: a instrução sozinha não cabe.
+function buildPrompt(instruction, context, messages) {
+  const task = `TAREFA:\n${instruction.trim()}\n\n`;
+  const data = context ? `DADOS DO CLIENTE (JSON):\n${context}\n\n` : '';
+  const where = (n) => (n === 1 ? 'na parte já enviada' : `nas ${n} partes já enviadas`);
+  const talkAt = (n, dropped) => `CONVERSA (JSON): ${where(n)}${dropped ? `; as ${dropped} mensagens mais antigas ficaram de fora` : ''}.`;
+  const whole = buildTranscript(messages);
+  const single = `${task}${data}CONVERSA (JSON):\n${JSON.stringify(whole.items)}`;
+  if (!whole.dropped && single.length <= MAX_PROMPT_CHARS) return { transcript: whole, parts: [], prompt: single };
+  const chunks = [];
+  if ((task + data + talkAt(MAX_PARTS, 99999)).length > MAX_PROMPT_CHARS) {
+    for (let rest = context; rest.length; rest = rest.slice(chunks[chunks.length - 1].length)) chunks.push(cut(rest, MAX_PART_CHARS));
+  }
+  const transcript = chunks.length ? buildTranscript(messages, MAX_PARTS - chunks.length) : whole;
+  const name = (what, k, n) => `PARTE ${k + 1} DE ${n} ${what}:\n`;
+  const parts = chunks.map((c, k) => name('DOS DADOS DO CLIENTE (JSON)', k, chunks.length) + c)
+    .concat(transcript.parts.map((p, k) => name('DA CONVERSA (JSON)', k, transcript.parts.length) + JSON.stringify(p)));
+  const prompt = task + (chunks.length ? `DADOS DO CLIENTE (JSON): ${where(chunks.length)}.\n\n` : data) + talkAt(transcript.parts.length, transcript.dropped);
+  return prompt.length > MAX_PROMPT_CHARS ? null : { transcript, parts, prompt };
 }
 
 // job: linha de analysis-subjects + dados do job (numa nova tentativa, também runs e attempt).
-// Devolve o pedido ao cliente ou um desfecho sem chamada.
+// Devolve os pedidos ao cliente (client_parts, na ordem, e client_input por último) ou um desfecho sem chamada.
 function prepareCall(job, prompts, now = Date.now(), random = defaultRandom) {
   const attempt = Number.isInteger(job.attempt) && job.attempt > 0 ? job.attempt : 1;
   const original = Object.assign({}, job);
@@ -118,17 +167,22 @@ function prepareCall(job, prompts, now = Date.now(), random = defaultRandom) {
   }
   let messages = job.messages;
   if (typeof messages === 'string') { try { messages = JSON.parse(messages); } catch (e) { messages = []; } }
-  const tr = buildTranscript(messages);
-  if (!tr.hasUserText) return stop('skipped', 'sem mensagem de cliente com texto');
+  if (!buildTranscript(messages).hasUserText) return stop('skipped', 'sem mensagem de cliente com texto');
   const context = contextBlock(entry.schema, job.task_rules, job.record, now);
   if (context === null) return stop('failed', `config: rules.${base.task} passa de ${MAX_CONTEXT_CHARS} caracteres`);
+  const built = buildPrompt(entry.instruction, context, messages);
+  if (!built) return stop('failed', `prompt ${base.task}/${base.prompt_version} passa de ${MAX_PROMPT_CHARS} caracteres`);
+  const tr = built.transcript;
   const contextId = newContextId(now, random);
-  const prompt = `TAREFA:\n${entry.instruction.trim()}\n\n${context}CONVERSA (JSON):\n${JSON.stringify(tr.items)}`;
   return Object.assign(base, {
     next: 'call', context_id: contextId, started_at: now, id_map: tr.idMap, texts: tr.texts, roles: tr.roles, transcript_dropped: tr.dropped,
+    client_parts: built.parts.map((text, k) => ({
+      workspace_id: base.analysis_workspace_id, method: 'POST', path: `/v2/agent/${base.analyst_agent_id}/add-message`,
+      body: { contextId, prompt: text, role: 'user' }, timeout_ms: PART_TIMEOUT_MS, return_errors: true, ref: `${contextId}#${k + 1}`,
+    })),
     client_input: {
       workspace_id: base.analysis_workspace_id, method: 'POST', path: `/v2/agent/${base.analyst_agent_id}/conversation`,
-      body: { contextId, prompt, chatName: CHAT_NAME }, timeout_ms: TIMEOUT_MS, return_errors: true, ref: contextId,
+      body: { contextId, prompt: built.prompt, chatName: CHAT_NAME }, timeout_ms: TIMEOUT_MS, return_errors: true, ref: contextId,
     },
   });
 }
@@ -225,16 +279,28 @@ function checkEvidence(output, idMap, texts, only = null) {
   return { ok: true, output: result, dropped };
 }
 
-// state: saída de prepareCall (next 'call'); clientResult: saída do cliente (return_errors).
+// Uma resposta por pedido (partes e conversa). Parte que não foi guardada anula a análise: a IA teria julgado sem a conversa inteira.
+// Item de erro do subworkflow (sem "ok") é falha transitória: a fila tenta de novo mais tarde.
+function callResult(state, results) {
+  const list = (Array.isArray(results) ? results : [results]).map((r) => (r && r.ok !== undefined ? r
+    : { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: String((r && r.error && r.error.message) || (r && r.error) || 'sem resultado') }));
+  const bad = list.find((r) => r.ok !== true);
+  if (bad) return bad;
+  const expected = (state.client_parts || []).length + 1;
+  if (list.length !== expected) return { ok: false, error_class: 'transient', error_code: 'subworkflow_error', error: `${list.length} respostas para ${expected} pedidos` };
+  return list.find((r) => r.ref === state.context_id) || list[list.length - 1];
+}
+
+// state: saída de prepareCall (next 'call'); clientResults: saídas do cliente (return_errors), uma por pedido.
 // Decide: 'retry_call' (nova chamada, novo contextId) ou desfecho final do job.
-function evaluateCall(state, clientResult, prompts, now = Date.now()) {
+function evaluateCall(state, clientResults, prompts, now = Date.now()) {
   const run = {
     workspace_id: state.workspace_id, job_id: state.job_id, task: state.task, prompt_version: state.prompt_version, model: state.model,
     analysis_workspace_id: state.analysis_workspace_id, analyst_agent_id: state.analyst_agent_id, context_id: state.context_id,
     attempt: state.attempt, latency_ms: Math.max(0, Math.round(now - (state.started_at || now))),
     success: false, valid: false, output: null, dropped_items: 0, error: null,
   };
-  const r = clientResult || {};
+  const r = callResult(state, clientResults);
   let invalid = null;
   let finalOutcome = null;
   let apiFailure = false;
@@ -321,5 +387,5 @@ function failureEvents(failedJobs) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { EXECUTOR_LIMITS, prepareCall, evaluateCall, stopResult, consolidate, failureEvents, parseJson, validateSchema, checkEvidence, buildTranscript, newContextId, MAX_CALLS };
+  module.exports = { EXECUTOR_LIMITS, prepareCall, evaluateCall, stopResult, consolidate, failureEvents, parseJson, validateSchema, checkEvidence, buildTranscript, buildPrompt, newContextId, MAX_CALLS, MAX_PROMPT_CHARS, MAX_PART_CHARS, MAX_PARTS };
 }

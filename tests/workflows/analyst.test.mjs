@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const A = require('../../workflows/core/src/analyst.js');
@@ -69,12 +69,92 @@ test('sem chamada: config ausente, prompt desconhecido, conversa sem texto do cl
   assert.equal(A.stopResult(empty).runs.length, 0);
 });
 
-test('transcrição longa corta as mensagens mais antigas', () => {
-  const many = Array.from({ length: 80 }, (_, i) => ({ id: `M${i}`, role: 'user', text: 'x'.repeat(1500), sent_at: `2026-12-18T10:${String(i).padStart(2, '0')}:00Z` }));
-  const tr = A.buildTranscript(many);
-  assert.equal(tr.dropped > 0, true);
-  assert.equal(JSON.stringify(tr.items).length <= 60000, true);
-  assert.equal(tr.idMap[tr.items.at(-1).id], 'M79');
+// --- Limite de 4.196 caracteres por texto no GPT Maker (D-077) ---
+const talk = (n, size, make = (k) => 'x'.repeat(size)) => Array.from({ length: n }, (_, k) => ({ id: `M${k}`, role: k % 2 ? 'assistant' : 'user', type: 'TEXT', text: make(k), sent_at: new Date(1797600000000 + k * 60000).toISOString() }));
+const textsOf = (s) => [...s.client_parts, s.client_input].map((c) => c.body.prompt);
+const partsOf = (s, what) => s.client_parts.map((c) => c.body.prompt).filter((p) => p.split(':\n')[0].includes(what)).map((p) => p.slice(p.indexOf('\n') + 1));
+
+test('conversa curta vai num texto só; longa vai em partes guardadas antes, inteiras e na ordem', () => {
+  assert.deepEqual(A.prepareCall(JOB, PROMPTS).client_parts, []);
+  for (const [n, size] of [[8, 500], [40, 300], [30, 1200], [200, 120], [3, 2000]]) {
+    const messages = talk(n, size, (k) => `${k} `.padEnd(size, 'y')), s = A.prepareCall({ ...JOB, messages }, PROMPTS);
+    assert.ok(s.client_parts.length > 0 && s.client_parts.length <= 12, `${n}x${size}: ${s.client_parts.length}`);
+    assert.ok(textsOf(s).every((p) => p.length <= 4000), `${n}x${size}`);
+    assert.deepEqual(partsOf(s, 'CONVERSA').flatMap((p) => JSON.parse(p)).map((m) => m.text), messages.map((m) => m.text), 'nada se perde nem troca de lugar');
+    const total = s.client_parts.length;
+    s.client_parts.forEach((c, k) => {
+      assert.ok(c.body.prompt.startsWith(`PARTE ${k + 1} DE ${total} DA CONVERSA (JSON):\n[`));
+      assert.deepEqual([c.method, c.path, c.return_errors, c.workspace_id], ['POST', '/v2/agent/AGANALISTA1/add-message', true, 'WSANALISE']);
+      assert.deepEqual(Object.keys(c.body).sort(), ['contextId', 'prompt', 'role']);
+      assert.deepEqual([c.body.contextId, c.body.role], [s.context_id, 'user']);
+    });
+    assert.equal(new Set(s.client_parts.map((c) => c.ref).concat(s.client_input.ref)).size, total + 1);
+    assert.match(s.client_input.body.prompt, total === 1 ? /na parte já enviada\.$/ : new RegExp(`nas ${total} partes já enviadas\\.$`));
+    assert.match(s.client_input.body.prompt, /^TAREFA:/);
+  }
+});
+
+test('acima de 12 partes saem só as mensagens mais antigas, e o analista é avisado', () => {
+  const messages = talk(80, 1500), s = A.prepareCall({ ...JOB, messages }, PROMPTS);
+  const kept = partsOf(s, 'CONVERSA').flatMap((p) => JSON.parse(p));
+  assert.equal(s.client_parts.length, 12);
+  assert.ok(s.transcript_dropped > 0);
+  assert.equal(kept.length + s.transcript_dropped, 80);
+  assert.equal(s.id_map[kept.at(-1).id], 'M79');
+  assert.equal(s.id_map[kept[0].id], `M${s.transcript_dropped}`);
+  assert.equal(Object.keys(s.id_map).length, kept.length, 'evidência só do que o analista recebeu');
+  assert.ok(s.client_input.body.prompt.endsWith(`as ${s.transcript_dropped} mensagens mais antigas ficaram de fora.`));
+});
+
+test('mensagem que incha no JSON (quebras de linha, aspas, emoji) ainda cabe numa parte', () => {
+  for (const make of [() => '\n'.repeat(2000), () => '"'.repeat(2000), () => '\u0001'.repeat(2000), () => '😀'.repeat(1500)]) {
+    const s = A.prepareCall({ ...JOB, messages: [...talk(3, 10), { ...talk(1, 0, make)[0], id: 'GRANDE', sent_at: '2027-01-01T00:00:00Z' }] }, PROMPTS);
+    assert.ok(textsOf(s).every((p) => p.length <= 4000));
+    const all = s.client_parts.length ? partsOf(s, 'CONVERSA') : [s.client_input.body.prompt.split('CONVERSA (JSON):\n')[1]]; // já reduzida, pode caber num texto só
+    const last = all.flatMap((p) => JSON.parse(p)).at(-1);
+    assert.equal(s.id_map[last.id], 'GRANDE');
+    assert.ok(last.text.length > 400 && last.text.isWellFormed(), 'corta sem partir o emoji');
+  }
+});
+
+test('dados do cliente que não cabem com a tarefa também vão em partes, antes da conversa', () => {
+  const products = Array.from({ length: 200 }, (_, k) => `Produto número ${k} 😀`);
+  const s = A.prepareCall({ ...INTENT, task_rules: { products }, messages: talk(60, 900) }, PROMPTS);
+  const heads = s.client_parts.map((c) => c.body.prompt.split(':\n')[0]);
+  const data = partsOf(s, 'DADOS DO CLIENTE');
+  assert.ok(data.length >= 2 && heads.slice(0, data.length).every((h) => h.includes('DADOS DO CLIENTE')) && heads.slice(data.length).every((h) => h.includes('CONVERSA')));
+  assert.deepEqual(JSON.parse(data.join('')), { products });
+  assert.ok(s.client_parts.length <= 12 && textsOf(s).every((p) => p.length <= 4000 && p.isWellFormed()));
+  assert.match(s.client_input.body.prompt, new RegExp(`DADOS DO CLIENTE \\(JSON\\): nas ${data.length} partes já enviadas\\.\\n\\nCONVERSA \\(JSON\\): nas ${s.client_parts.length - data.length} partes`));
+});
+
+test('instrução que não cabe falha sem chamar; toda instrução versionada cabe com folga', () => {
+  const big = { teste_infra: { v1: { ...PROMPTS.teste_infra.v1, instruction: 'x'.repeat(4000) } } };
+  const s = A.prepareCall(JOB, big);
+  assert.deepEqual([s.outcome, /passa de 4000/.test(s.error)], ['failed', true]);
+  const dir = new URL('../../workflows/prompts/', import.meta.url);
+  for (const task of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+    for (const f of readdirSync(new URL(`${task.name}/`, dir)).filter((x) => /^v\d+\.md$/.test(x))) {
+      const text = read(`${task.name}/${f}`).replaceAll('\r\n', '\n').trim();
+      assert.ok(A.buildPrompt(text, 'y'.repeat(8000), talk(200, 2000)), `${task.name}/${f}: ${text.length}`);
+    }
+  }
+});
+
+test('parte que não foi guardada anula a análise, mesmo com resposta válida', () => {
+  const s = A.prepareCall({ ...JOB, messages: [...MESSAGES, ...talk(20, 900)] }, PROMPTS);
+  const n = s.client_parts.length, good = [...s.client_parts.map((c) => ({ ok: true, ref: c.ref, data: { success: true } })), { ...ok(GOOD), ref: s.context_id }];
+  assert.ok(n >= 4);
+  const done = A.evaluateCall(s, good, PROMPTS);
+  assert.deepEqual([done.outcome, done.runs.length, done.valid_context_id], ['done', 1, s.context_id]);
+  const swap = (k, r) => good.map((x, i) => (i === k ? r : x));
+  for (const r of [A.evaluateCall(s, swap(1, { ok: false, error_class: 'transient', error_code: 'transient_exhausted', error: 'HTTP 503' }), PROMPTS),
+    A.evaluateCall(s, swap(n - 1, { error: { message: 'subworkflow parou' } }), PROMPTS), A.evaluateCall(s, good.slice(1), PROMPTS), A.evaluateCall(s, [], PROMPTS)]) {
+    assert.deepEqual([r.outcome, r.output, r.valid_context_id], ['retry', null, null]);
+  }
+  assert.equal(A.evaluateCall(s, swap(0, { ok: false, error_class: 'permanent', error_code: 'write_not_allowed', error: 'x' }), PROMPTS).outcome, 'failed');
+  const again = A.prepareCall(A.evaluateCall(s, swap(n, { ...ok('lixo'), ref: s.context_id }), PROMPTS), PROMPTS);
+  assert.ok(again.context_id !== s.context_id && again.client_parts.length === n && again.client_parts.every((c) => c.body.contextId === again.context_id), 'nova tentativa guarda tudo de novo em outro contexto');
 });
 
 test('resposta válida: done, IDs reais na evidência, um registro de chamada', () => {

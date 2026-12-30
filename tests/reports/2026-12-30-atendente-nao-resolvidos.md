@@ -41,7 +41,7 @@ Data: 2026-12-30. Tipo: mock (lógica), integração local (banco descartável) 
 - **O GPT Maker cortou 6 dos 18 pedidos em 4.196 caracteres** (`GET` nas conversas sintéticas). Num deles só se perdeu a data da última mensagem. Nos outros 5 a IA não viu o final: `transferido-e-resolvido` (a única falha: não viu "Pronto, alterado"), `voltou-com-o-mesmo-problema`, `voltou-com-outro-assunto`, `reclamou-mas-resolveu` e `reclama-de-terceiro`. Os quatro últimos deram certo sem a conversa inteira e não contam como prova.
 - Nos 13 atendimentos que chegaram com o conteúdo inteiro: 13 certos, inclusive "obrigado" sem solução, ameaça de cancelar, situação grave definida pelo cliente, instrução escondida, venda que esfriou e pedido retirado.
 - Testes anteriores do mesmo dia (radar, CRM e recuperador): maior pedido com 3.600 caracteres, nenhum cortado. Os resultados continuam valendo, mas só para conversas curtas.
-- Repetir os 18 depois de resolver o limite.
+- Corrigido no repositório com o envio em partes (`2026-12-30-analista-partes.md`). Repetir o teste, agora com 20 atendimentos (dois longos), depois de republicar o `GPTMAKER | CLIENTE`.
 
 ## Limites
 - Os rótulos dos 18 atendimentos fictícios do teste real são do agente, não do usuário.
