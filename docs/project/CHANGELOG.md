@@ -5,6 +5,7 @@
 - Módulo `workflows/vendedor/` com `IDENTIDADE | VINCULO`, não ativado; aba "Identidade" em `sheets.js`.
 - Testes: unitários 146/146, banco 11/11 e n8n 10/10 com Google falso.
 - Com autorização: `IDENTIDADE | VINCULO` ativado; `APROVACAO | LEITURA` e `CREDITOS | RELATORIO` republicados (aba nova em `sheets.js`). Os 12 workflows ativos conferidos iguais ao repositório.
+- Renovação automática do acesso ao Google confirmada; Fase 2 concluída.
 
 ## 2026-12-30 — Planilha com o Google real (2.6b, D-071)
 - Credencial do Google Sheets criada pelo usuário (app em modo pessoal). Planilha do sandbox criada pelo novo `GPTM | CORE | PLANILHA | CRIAR`; id na versão 5 da configuração, só no banco local.

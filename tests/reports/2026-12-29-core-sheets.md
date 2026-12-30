@@ -34,4 +34,6 @@ Dados de teste removidos do banco ao fim de cada cenário.
 | Linhas de teste removidas da planilha e do banco | Passou |
 | Relatório real de créditos, duas vezes | Uma linha: semana de 21 a 27/12, 234 créditos; a repetição não mudou nada |
 
-Ainda não verificado: renovação do acesso depois de 1 hora (o teste rodou logo após o login), aparência das abas na tela e uma decisão feita por uma pessoa pela lista.
+Renovação do acesso: o login foi às 15:38 UTC; às 16:39 UTC o n8n renovou o acesso sozinho, numa leitura agendada, sem falha registrada até 16:47.
+
+Ainda não verificado: aparência das abas na tela e uma decisão feita por uma pessoa pela lista.
