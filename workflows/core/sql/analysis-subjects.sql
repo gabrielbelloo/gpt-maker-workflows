@@ -1,7 +1,7 @@
 -- Para cada job reivindicado: configuração do analista e da tarefa, e as últimas mensagens do assunto.
 -- $1 jobs (JSON: job_id, workspace_id, job_type, subject_type, subject_id); $2 máximo de mensagens por assunto.
 -- Atendimento: mensagens do chat entre o início e o fim do atendimento (com 1 min de folga).
--- Tarefas comerciais (intent, crm_extract): só mensagens depois da última oportunidade fechada do chat; a compra
+-- Tarefas comerciais (intent, crm_extract, recovery_draft): só mensagens depois da última oportunidade fechada do chat; a compra
 -- já marcada como ganha ou perdida não volta a parecer uma intenção de agora (D-073).
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
@@ -24,17 +24,17 @@ SELECT x.job_id,
                   AND mm.chat_id = CASE WHEN x.subject_type = 'chat' THEN x.subject_id ELSE i.chat_id END
                   AND (x.subject_type = 'chat' OR i.start_at IS NULL OR mm.sent_at >= i.start_at - interval '1 minute')
                   AND (x.subject_type = 'chat' OR i.resolved_at IS NULL OR mm.sent_at <= i.resolved_at + interval '1 minute')
-                  AND (x.subject_type <> 'chat' OR x.job_type NOT IN ('intent', 'crm_extract')
+                  AND (x.subject_type <> 'chat' OR x.job_type NOT IN ('intent', 'crm_extract', 'recovery_draft')
                        OR mm.sent_at > COALESCE((SELECT max(o.closed_at) FROM opportunities o
                                                   WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id), '-infinity'))
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
                 LIMIT $2) m), '[]'::jsonb) AS messages,
        -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
-       -- crm_extract herda os campos de rules.intent (os produtos são os mesmos).
-       CASE WHEN x.job_type = 'crm_extract' THEN COALESCE(c.config->'rules'->'intent', '{}') || COALESCE(c.config->'rules'->'crm_extract', '{}')
+       -- crm_extract e recovery_draft herdam os campos de rules.intent (os produtos são os mesmos).
+       CASE WHEN x.job_type IN ('crm_extract', 'recovery_draft') THEN COALESCE(c.config->'rules'->'intent', '{}') || COALESCE(c.config->'rules'->x.job_type, '{}')
             ELSE c.config->'rules'->x.job_type END AS task_rules,
        -- Registro comercial atual (D-074): com ele, a IA repete o texto do que não mudou em vez de reescrever.
-       CASE WHEN x.job_type = 'crm_extract' THEN (
+       CASE WHEN x.job_type IN ('crm_extract', 'recovery_draft') THEN (
          SELECT jsonb_object_agg(f.field, f.value) FROM commercial_fields f
            JOIN opportunities o ON o.workspace_id = f.workspace_id AND o.id = f.opportunity_id
           WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id AND o.status = 'open' AND f.value IS NOT NULL) END AS record

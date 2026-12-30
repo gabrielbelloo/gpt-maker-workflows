@@ -86,7 +86,7 @@ Uma análise de um job (D-053). **Não é publicado**: o EXECUTOR o embute no bu
 
 | Item | Descrição |
 |---|---|
-| Entrada | Um job: `job_id`, `workspace_id`, `job_type` (tarefa), `prompt_version`, `analysis_workspace_id`, `analyst_agent_id`, `model`, `messages` e `task_rules` (de `analysis-subjects.sql`; nas tarefas `intent` e `crm_extract`, só as mensagens depois da última oportunidade fechada da conversa, D-073) |
+| Entrada | Um job: `job_id`, `workspace_id`, `job_type` (tarefa), `prompt_version`, `analysis_workspace_id`, `analyst_agent_id`, `model`, `messages` e `task_rules` (de `analysis-subjects.sql`; nas tarefas `intent`, `crm_extract` e `recovery_draft`, só as mensagens depois da última oportunidade fechada da conversa, D-073) |
 | Pedido | Prompt = instrução versionada (`workflows/prompts/<tarefa>/vN.md`) + transcrição JSON com IDs curtos (`m1`, `m2`…; os IDs reais não vão ao modelo) e o dia de cada mensagem (`date`, fuso do Brasil), mais os campos das regras do cliente que o schema pede (`x-context`, até 8.000 caracteres), até 2.000 caracteres por mensagem e 60 mil no total (corta as mais antigas); `contextId` `gptm-analyst-` + 20 hex novo por chamada; chamada pelo cliente CORE com `return_errors` |
 | Validação | Mensagem não vazia; JSON (aceita cerca ```` ```json ```` e texto em volta); schema da versão (`vN.schema.json`, só chaves próprias: nomes como `constructor` não passam); toda evidência com ID da transcrição e trecho literal de pelo menos 3 caracteres (espaços, aspas e caixa ignorados). Evidência inválida na raiz ou num objeto fora de lista invalida a resposta; itens de listas com evidência ausente, vazia ou inexistente são descartados (`dropped_items`). Com `x-evidence-role` no schema, evidência de outro papel é ignorada. IDs curtos trocados pelos reais e trechos gravados com e-mail/telefone mascarados |
 | Nova tentativa | Mensagem vazia, JSON ou schema inválido, evidência inexistente → **uma** nova chamada com outro `contextId`; persistindo → `failed` sem saída. `success:false` repetido (crédito, indisponibilidade) e falha transitória (5xx, timeout) → `retry` (a fila espera); permanente (4xx, agente não analista, cliente sem credencial) → `failed` |
@@ -128,12 +128,15 @@ Executa ações aprovadas **uma única vez** (D-047, D-056). Ativo no n8n local 
 | Item | Descrição |
 |---|---|
 | Gatilho | A cada minuto (e "Entrada de teste") |
-| Antes de reivindicar | `action-expire.sql`: `sending` com a trava vencida (envio começou) → `uncertain` (registrada; nunca repetida sozinha); `executing` com a trava vencida (nunca chegou a enviar) → volta para `approved`, até 3 tentativas, depois `failed`; pendente ou aprovada fora do prazo → `expired` |
+| Antes de reivindicar | `action-expire.sql`: `sending` com a trava vencida (envio começou) → `uncertain` (registrada; nunca repetida sozinha); `executing` com a trava vencida (nunca chegou a enviar) → volta para `approved`, até 3 tentativas, depois `failed`; pendente ou aprovada fora do prazo → `expired`; com `cancel_if_customer_after` e mensagem mais nova do cliente no banco, ou para quem pediu para não ser contatado → `cancelled` (D-075) |
 | Fila | `action-claim.sql`: até `ACTION_LIMITS.batch` (5) ações `approved`, no prazo, de clientes ativos; `FOR UPDATE SKIP LOCKED`; trava 10 min e `claim_token` novo. "Entrada de teste" aceita `only_workspace` (os testes nunca tocam ações de outros clientes) |
+| Conferência | Ação com `cancel_if_customer_after`: lê as 100 mensagens mais novas da conversa na API antes de enviar. Cliente escreveu depois → `cancelled`, sem envio. Leitura com erro, vazia ou estranha → não envia: volta para a fila quando a trava vence (até 3 vezes) e registra `not_checked` |
 | Execução | Uma por vez: chama o cliente CORE por ID com `action_id` e `claim_token` (o pedido vem do banco), grava o desfecho logo depois (`action-finish.sql`: fecha `executing`/`sending`, e também `uncertain` por trava vencida se o resultado chegar depois; senão devolve `not_recorded`, registrado como falha) |
 | Desfecho | Sucesso → `executed` (resposta resumida: status e IDs, sem dados pessoais). Recusa antes do HTTP ou pelo serviço (4xx incluindo 429, `success:false`) → `failed`. Timeout, 5xx, falha de rede ou erro do subworkflow → `uncertain`: pode ter acontecido, uma pessoa confere (RUNBOOK) |
 | Falhas | `failed` e `uncertain` vão para `processing_failures` pelo tratamento de erros, com o cliente e mascarados |
 | Dados de execução | Não guarda execuções; tempo-limite 600 s |
+
+Teste da conferência sem rede: `GPTM | CORE | TESTES | CONFERENCIA` (`gptmTestConfer01`) roda o EXECUTOR versionado com o cliente da API trocado pelo `CLIENTE FALSO` no build (`@@include-cliente-falso:…@@`; o build recusa o arquivo se sobrar alguma chamada ao cliente real).
 
 Decisões humanas (aprovar/rejeitar) entram por `action-decide.sql`, com código de conferência = 8 primeiros caracteres do `payload_hash`; duas decisões para a mesma ação: vale a rejeição; responsável `policy:…` é recusado (e o banco só aceita `policy:` em alerta). O responsável é texto informado por quem edita a planilha, não uma identidade autenticada (D-058). A leitura da planilha é o `APROVACAO | LEITURA`, abaixo.
 
@@ -142,7 +145,7 @@ Lê ou grava uma aba da planilha do cliente (D-070). Subworkflow de um item por 
 
 | Item | Descrição |
 |---|---|
-| Entradas | `workspace_id`, `tab` (`approvals`, `credits`, `identity` ou `opportunities`), `mode` (`read`/`write`), `rows` (até 500, com a coluna-chave), `delete_keys`, `delete_duplicates`, `insert_only` (colunas que não mudam depois de criadas) |
+| Entradas | `workspace_id`, `tab` (`approvals`, `credits`, `identity`, `opportunities`, `crm` ou `recovery`), `mode` (`read`/`write`), `rows` (até 500, com a coluna-chave), `delete_keys`, `delete_duplicates`, `insert_only` (colunas que não mudam depois de criadas) |
 | Planilha | Sempre `sheets.spreadsheet_id` da configuração do cliente; quem chama não escolhe. O id não sai no resultado |
 | Abas e colunas | `SHEET_TABS` em `src/sheets.js`. A aba é criada na primeira gravação, com cabeçalho, lista de opções e aviso ao editar coluna do sistema. É achada pelo `sheetId` fixo ou pelo título; a coluna, pelo cabeçalho (pode mudar de lugar) |
 | Idempotência | Toda gravação relê a aba e envia só a diferença, num único `spreadsheets.batchUpdate` (tudo ou nada, documentado). Repetir não duplica; resposta perdida se resolve na próxima leitura |

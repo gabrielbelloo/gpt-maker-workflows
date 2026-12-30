@@ -55,6 +55,14 @@ const SHEET_TABS = {
       human('decisao', 'Decisão', 120, ['ACEITAR', 'RECUSAR', 'CORRIGIR', 'APAGAR']), human('valor_correto', 'Valor correto', 220), human('responsavel', 'Responsável', 130),
       human('observacao', 'Observação', 220), sys('aviso', 'Aviso', 300)],
   },
+  recovery: {
+    sheet_id: 1000103, title: 'Recuperação', key: 'attempt_id',
+    mark: { key: 'criada_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('attempt_id', 'ID', 60), sys('criada_em', 'Criada em', 130), sys('cliente', 'Cliente', 260), sys('ultima_mensagem', 'Última mensagem do cliente', 170),
+      sys('nota', 'Nota', 60), sys('etapa', 'Etapa', 150), sys('tentativa', 'Tentativa', 80), sys('mensagem', 'Mensagem proposta', 420), sys('motivo', 'Motivo', 300),
+      sys('situacao', 'Situação', 260), sys('contatar', 'Pode contatar?', 220),
+      human('decisao', 'Decisão', 140, ['NÃO CONTATAR', 'LIBERAR']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220), sys('aviso', 'Aviso', 300)],
+  },
 };
 const SHEET_LIMITS = { rows: 500, cell: 49000, grid: 1000 };
 const SPREADSHEET_ID = /^[A-Za-z0-9_-]{20,100}$/;

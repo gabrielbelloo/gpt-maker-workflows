@@ -89,7 +89,8 @@ function alertActions(input, config) {
 }
 
 // Mensagem a um chat de cliente: sempre com aprovação (automação 2). input: {workspace_id, source,
-// idempotency_key, chat_id, message, summary?, expires_minutes?}.
+// idempotency_key, chat_id, message, summary?, expires_minutes?}. Quem grava a ação põe cancel_if_customer_after quando a
+// mensagem perde o sentido se o cliente responder.
 function messageAction(input) {
   if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');
   if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');
@@ -144,6 +145,26 @@ function executionRequest(action) {
     ref: `action:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };
 }
 
+// Conferência antes do envio (D-075): as mensagens mais novas da conversa, lidas na API (página 1 = mais novas).
+function customerCheckRequest(action) {
+  return { workspace_id: action.workspace_id, method: 'GET', path: `/v2/chat/${encodeURIComponent(String(action.chat_id || ''))}/messages`, paginate: true, page_size: 100, max_pages: 1,
+    return_errors: true, ref: `check:${action.action_id}`, timeout_ms: ACTION_LIMITS.timeout_ms };
+}
+
+// Devolve {next: 'send' | 'cancel' | 'retry'}. Só envia com a conversa lida de verdade: sem resposta, vazia ou sem data, a ação
+// fica reivindicada e volta para a fila quando a trava vence (até 3 vezes; depois falha sem ter enviado).
+function customerCheck(action, r) {
+  const id = Number(action.action_id), since = new Date(action.cancel_if_customer_after).getTime();
+  const retry = (why) => ({ next: 'retry', outcomes: [], problems: [{ action_id: id, workspace_id: action.workspace_id, action_type: action.action_type, outcome: 'not_checked', error: `não foi possível conferir a conversa: ${why}` }] });
+  if (Number.isNaN(since)) return retry('limite inválido');
+  if (!isObj(r) || r.ok !== true) return retry(isObj(r) && r.error_code ? r.error_code : 'sem resultado do cliente');
+  const rows = Array.isArray(r.data) ? r.data.filter(isObj) : [];
+  if (!rows.length || rows.some((m) => typeof m.role !== 'string' || !Number.isFinite(Number(m.time)) || Number(m.time) <= 0)) return retry('resposta inesperada');
+  // Folga de 1 minuto: a hora da mesma mensagem pode mudar um pouco entre o webhook e a API.
+  if (rows.some((m) => m.role === 'user' && Number(m.time) > since + 60000)) return { next: 'cancel', outcomes: [{ action_id: id, outcome: 'cancelled', result: null, error: 'customer_replied' }], problems: [] };
+  return { next: 'send', outcomes: [], problems: [] };
+}
+
 // Resposta do serviço guardada sem dados pessoais: status e campos simples conhecidos.
 function resultSummary(r) {
   const out = { status: r.status ?? null };
@@ -177,11 +198,11 @@ function actionFailureEvents(problems) {
   return (Array.isArray(list) ? list : []).map((p) => ({
     workspace_id: p.workspace_id || null, workflow: { name: 'GPTM | CORE | ACAO | EXECUTOR' },
     execution: { id: `action:${p.action_id}`, lastNodeExecuted: 'Executar acao',
-      error: { message: actionMask(`ACAO permanent ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },
+      error: { message: actionMask(`ACAO ${p.outcome === 'not_checked' ? 'transient' : 'permanent'} ${p.outcome} ${p.action_type} ${p.action_id}: ${p.error || ''}`).slice(0, 500) } },
   }));
 }
 
 if (typeof module !== 'undefined') {
   module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,
-    parseDecisions, executionRequest, executionOutcome, actionFailureEvents };
+    parseDecisions, executionRequest, customerCheckRequest, customerCheck, executionOutcome, actionFailureEvents };
 }

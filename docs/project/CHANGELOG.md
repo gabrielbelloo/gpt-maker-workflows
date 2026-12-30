@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-30 — Automação 2: recuperador de oportunidades (Fase 4, D-075)
+- Migração `0013` (`recovery_attempts`, `contact_opt_outs`, visão `chat_people`, `external_actions.cancel_if_customer_after` e situação `cancelled`), aplicada no banco local.
+- Tarefa `recovery_draft` v1 em `workflows/prompts/`; o analista recebe também a data de hoje.
+- `GPTM | VENDEDOR | RECUPERADOR | SELECAO`, não ativado; aba "Recuperação" em `sheets.js`.
+- `ACAO | EXECUTOR` relê a conversa na API antes de enviar mensagem que perde o sentido se o cliente responder, e nenhuma automação envia para quem pediu para não ser contatado. **A versão ativa ainda é a anterior** (republicar exige autorização e vem antes de ativar o recuperador).
+- `build.py`: `@@include-cliente-falso:…@@` testa workflows com a API do GPT Maker trocada por respostas fictícias.
+- Retenção apaga também rascunhos e trechos de pedidos de não contato.
+- Testes: 203/203 unitários, 18/18 de banco, 10/10 e 8/8 no n8n, sem envio nem chamada externa.
+
 ## 2026-12-30 — Automação 16: registro comercial (Fase 4, D-074)
 - Migração `0012` (`commercial_fields`, `commercial_field_changes`, `commercial_suggestions`), aplicada no banco local.
 - Tarefa `crm_extract` v1, agendada só com oportunidade aberta (gatilho novo `opportunity_open`); o analista recebe também o registro atual.

@@ -37,7 +37,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 | Treinamentos | `GET /v2/agent/{agentId}/trainings`; `POST` (criar) | doc | 9, 24 (POST com aprovação) |
 | Chats | `GET /v2/workspace/{workspaceId}/chats?agentId&page&pageSize&query` | doc | Histórico, 2, 4, 7, 21 |
 | Mensagens do chat | `GET /v2/chat/{chatId}/messages?page&pageSize` | doc | Histórico, todas as análises |
-| Enviar mensagem | `POST /v2/chat/{chatId}/send-message` (`message`, mídia, `replyMessageId`) → `success`, `messageId` | doc | 2 (com aprovação) |
+| Enviar mensagem | `POST /v2/chat/{chatId}/send-message` (`message`, mídia, `replyMessageId`) → `success`, `messageId`. A documentação (relida em 2026-12-30) não fala da janela de 24 h do WhatsApp oficial nem de como a recusa aparece: **limitação** | doc | 2 (com aprovação) |
 | Atendimentos | `GET /v2/workspace/{workspaceId}/interactions?agentId&page&pageSize` → `status` RUNNING/WAITING/RESOLVED, `startAt`, `transferAt`, `resolvedAt`, `chatId` | doc | 4, 18 |
 | Mensagens do atendimento | `GET /v2/interaction/{interactionId}/messages` | doc | 4 |
 | Canais | `GET /v2/workspace/{workspaceId}/channels`, `GET /v2/channel/{channelId}/config` | doc | Cadastro, tipo de canal |

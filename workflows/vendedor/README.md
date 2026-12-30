@@ -74,3 +74,28 @@ Para saber a pessoa de um contato, as outras automações usam `identity_links.p
 - `GPTM | VENDEDOR | TESTES | CRM` (`gptmTestCrm00001`): dois clientes fictícios, Google falso, sem chamada externa.
 - `GPTM | VENDEDOR | TESTES | CRM REAL` (`gptmTestCrmRea01`): **chama o analista real do sandbox** (14 conversas fictícias, 1 a 2 créditos cada, cria chats sintéticos; exige autorização). Não grava no banco.
 - `tests/workflows/crm.test.mjs`; `tests/db/test_crm.py` (aceita nomes de testes, para rodar partes ao mesmo tempo).
+
+## Automação 2 — Recuperador inteligente de oportunidades (D-075)
+
+### GPTM | VENDEDOR | RECUPERADOR | SELECAO (`gptmVenRecSel01`)
+
+| Item | Descrição |
+|---|---|
+| Gatilho | A cada 5 minutos e "Entrada de teste" (`only_workspace` limita a um cliente). A escolha do dia acontece a partir das 08h00; as outras rodadas avaliam rascunhos, cancelam o que perdeu o sentido e leem a planilha |
+| Depende de | Automação 1 (oportunidades), planilha configurada e tarefa `recovery_draft` ligada |
+| Quem entra | Oportunidade aberta com nota a partir de 50 (a nota já considera a última mensagem), 3 dias sem mensagem do cliente nem da empresa e no máximo 30 dias parada. Até 10 por dia, uma conversa por pessoa, as de maior nota primeiro |
+| Tentativas | 2 por oportunidade, com 7 dias entre elas. Mensagem cancelada não conta; vencida sem decisão só abre o intervalo |
+| Rascunho | A IA decide enviar, esperar ou parar. Rascunho com número, link, promoção ou urgência que não está na conversa, no registro ou nas regras do cliente é recusado |
+| Para a fila de aprovação | Só com `shadow_mode` desligado, `send_enabled` ligado e canal com envio automático. Nos outros casos, o texto fica na aba "Recuperação" como modo sombra ou abordagem manual |
+| Aprovar | Na aba "Aprovações", como qualquer mensagem (vence em 3 dias). Quem envia é o `ACAO \| EXECUTOR`, que relê a conversa antes |
+| Cancela sozinho | O cliente escreveu (em qualquer conversa dele), pediu para não ser contatado ou a oportunidade foi fechada |
+| Não contatar | Pedido do cliente (regra fixa ou IA) ou `NÃO CONTATAR` na aba "Recuperação". Vale para a pessoa inteira e para mensagens de qualquer automação, até alguém marcar `LIBERAR` |
+| Efeitos | Banco local, aba "Recuperação" e pedidos de envio sem aprovação. Nada é enviado por este workflow |
+| Idempotência | Um rascunho em andamento por oportunidade; avaliação e pedido na mesma transação; chave do envio `recovery:<retomada>` |
+| Falhas | Planilha fora do ar: escolha e avaliação seguem, decisões esperam. Tudo vai para `processing_failures`, no máximo uma vez por hora |
+| Estado | **Não ativado** (exige autorização; republicar antes o `ACAO \| EXECUTOR`, ver RUNBOOK) |
+
+### Testes
+- `GPTM | VENDEDOR | TESTES | RECUPERADOR` (`gptmTestRecup001`): dois clientes fictícios, Google falso, nenhum envio.
+- `GPTM | VENDEDOR | TESTES | RECUPERADOR REAL` (`gptmTestRecRea01`): **chama o analista real do sandbox** (15 conversas fictícias, 1 a 2 créditos cada, cria chats sintéticos; exige autorização). Não grava no banco nem envia.
+- `tests/workflows/recovery.test.mjs`; `tests/db/test_recovery.py` (aceita nomes de testes). Conferência antes do envio: `GPTM | CORE | TESTES | CONFERENCIA`.

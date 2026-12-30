@@ -63,7 +63,7 @@ function radarCaseJobs(base, nowMs, cases = RADAR_CASES) {
       messages.push({ id: `${c.id}-${messages.length + 1}`, role: line[0] === 'C' ? 'user' : 'assistant', type: 'TEXT', text: line.slice(2),
         sent_at: new Date(nowMs - days * 86400000 - (c.talk.length - messages.length) * 60000).toISOString() });
     }
-    return Object.assign({ job_id: k + 1, job_type: 'intent', task_enabled: true, analysis_allowed: true, task_rules: { products: TEST_PRODUCTS }, record: c.record || null, messages }, base);
+    return Object.assign({ job_id: k + 1, job_type: 'intent', task_enabled: true, analysis_allowed: true, task_rules: Object.assign({ products: TEST_PRODUCTS }, c.rules), record: c.record || null, messages }, base);
   });
 }
 
