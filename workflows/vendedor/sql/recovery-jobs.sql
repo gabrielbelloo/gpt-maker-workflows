@@ -1,5 +1,6 @@
 -- Rascunhos que a IA já terminou (ou desistiu de escrever) e ainda não foram avaliados (automação 2, D-075).
 -- $1: só este workspace, ou vazio/NULL para todos os clientes ativos; $2: máximo por rodada.
+-- Falha transitória: a fila fecha a análise como 'skipped' e cria outra para a mesma conversa; vale sempre a mais nova.
 -- messages: as últimas 200 da conversa depois da última oportunidade fechada, para conferir o rascunho e procurar pedido de não contato.
 -- revoked: mensagens que uma pessoa já liberou (não valem de novo como pedido).
 SELECT r.id AS attempt_id, r.workspace_id, j.status AS job_status, n.output, c.config->'rules' AS rules, c.config->'shadow_mode' AS shadow_mode, o.chat_id, h.chat_type,
@@ -15,7 +16,8 @@ SELECT r.id AS attempt_id, r.workspace_id, j.status AS job_status, n.output, c.c
   JOIN tenant_configs c ON c.workspace_id = r.workspace_id AND c.active
   JOIN opportunities o ON o.workspace_id = r.workspace_id AND o.id = r.opportunity_id
   JOIN chats h ON h.workspace_id = o.workspace_id AND h.chat_id = o.chat_id
-  LEFT JOIN analysis_jobs j ON j.workspace_id = r.workspace_id AND j.id = r.job_id
+  LEFT JOIN LATERAL (SELECT z.id, z.status, z.result_run_id FROM analysis_jobs z WHERE z.workspace_id = r.workspace_id AND z.job_type = 'recovery_draft'
+                        AND z.subject_type = 'chat' AND z.subject_id = o.chat_id AND z.id >= r.job_id ORDER BY z.id DESC LIMIT 1) j ON true
   LEFT JOIN analyst_runs n ON n.workspace_id = r.workspace_id AND n.id = j.result_run_id
  WHERE r.status = 'drafting' AND (j.id IS NULL OR j.status IN ('done', 'failed', 'skipped')) AND (NULLIF($1::text, '') IS NULL OR r.workspace_id = $1::text)
  ORDER BY r.id

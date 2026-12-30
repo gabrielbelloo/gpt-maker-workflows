@@ -264,6 +264,32 @@ class RecoveryTest(unittest.TestCase):
         sql("DELETE FROM analysis_jobs")
         self.assertEqual([r["status"] for r in evaluate()], ["failed"], "análise que sumiu não trava a retomada")
 
+    def test_transient_failure_waits_for_the_new_analysis(self):
+        """A fila fecha a análise como 'skipped' e cria outra (analysis-finish.sql): a retomada espera a resposta da nova."""
+        def fail(outcome="retry"):
+            sql("UPDATE analysis_jobs SET status = 'running', attempts = attempts + 1 WHERE status = 'pending'")
+            job = sql("SELECT id FROM analysis_jobs WHERE status = 'running'")
+            call(CORE / "analysis-finish.sql", "runs done retry failed skipped failed_jobs requeued", [], [{"job_id": int(job), "outcome": outcome, "error": "HTTP 503", "valid_context_id": None}], "5")
+        sql(chat())
+        select()
+        fail()
+        self.assertEqual((evaluate(), sql("SELECT status FROM recovery_attempts")), ([], "drafting"), "a nova tentativa ainda vai responder")
+        draft()
+        self.assertEqual([r["status"] for r in evaluate()], ["proposed"])
+        self.assertEqual(sql("SELECT count(*) FROM analysis_jobs WHERE status = 'done' AND consumed_at IS NULL"), "0")
+        self.setUp()
+        sql(chat())
+        select()
+        fail()
+        says()
+        self.assertEqual(cancel(), [1, 1, 0], "cancelar alcança a análise nova, que ainda não gastou crédito")
+        self.setUp()
+        sql(chat())
+        select()
+        fail()
+        fail("failed")
+        self.assertEqual([r["status"] for r in evaluate()], ["failed"], "sem mais tentativas")
+
     def test_customer_asked_to_stop(self):
         sql(chat())
         select()
