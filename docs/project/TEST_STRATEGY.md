@@ -58,7 +58,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
-| 2026-12-30 | 1 — radar de intenção | Mock, integração local, n8n com Google falso e integração real (analista) | 174/174 unitários (total), 16/16 de banco, 10/10 no n8n; analista real com a v1: 16/18 conversas, 66/69 critérios, 18 créditos (execução 4733) | `tests/reports/2026-12-30-vendedor-radar.md` |
+| 2026-12-30 | 1 — radar de intenção | Mock, integração local, n8n com Google falso e integração real (analista) | 174/174 unitários (total), 16/16 de banco, 10/10 no n8n; analista real: v1 16/18 conversas (execução 4733), v2 20/22 conversas e 91/93 critérios (execução 5207) | `tests/reports/2026-12-30-vendedor-radar.md` |
 | 2026-12-30 | 15 — identidade única | Mock, integração local e n8n com Google falso | 17/17 unitários, 11/11 de banco, 10/10 no n8n (execução 4203) | `tests/reports/2026-12-30-vendedor-identity.md` |
 | 2026-12-30 | 2.6b — planilha com o Google real | Homologação (linhas fictícias na planilha real) + relatório real | 9/9 no n8n (execução 3982): textos preservados, decisões digitadas, linha adulterada recusada, repetição sem efeito, linhas de teste removidas | `tests/reports/2026-12-29-core-sheets.md` |
 | 2026-12-29 | 2.6b — planilha e aprovações | Mock (Google falso) + integração local (dados fictícios) | 129/129 unitários; 7/7 e 10/10 de banco; 8/8 e 8/8 no n8n; Google real não testado | `tests/reports/2026-12-29-core-sheets.md` |

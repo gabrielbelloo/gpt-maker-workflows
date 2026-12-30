@@ -7,7 +7,8 @@
 - Decisões em planilha viram código comum (`core/src/decisions.js`); a identidade passa a usá-lo, sem mudar de comportamento.
 - Retenção apaga também o valor e o trecho dos sinais. **A versão ativa ainda é a anterior** (republicar exige autorização).
 - Testes: 174/174 unitários, 16/16 de banco e 10/10 no n8n, sem chamada externa.
-- Com autorização: 18 conversas fictícias no analista real, 16 certas (18 créditos). Instruções `intent` v2 e 4 conversas novas, ainda não testadas no analista real.
+- Com autorização: 18 conversas fictícias no analista real com as instruções v1, 16 certas; 22 com a v2, 20 certas. A v2 é a versão a usar.
+- Encontrada uma ação de inatividade no analista, criada em 28/12 fora do projeto, que dobra o custo das análises. Ainda não retirada.
 
 ## 2026-12-30 — Automação 15: identidade única (Fase 4, D-072)
 - Migração `0010` (`identity_links`, `identity_reviews`, `identity_link_changes`), aplicada no banco local.
