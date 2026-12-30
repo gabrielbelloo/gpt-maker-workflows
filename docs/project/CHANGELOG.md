@@ -8,6 +8,7 @@
 - `build.py`: `@@include-cliente-falso:…@@` testa workflows com a API do GPT Maker trocada por respostas fictícias.
 - Retenção apaga também rascunhos e trechos de pedidos de não contato.
 - Testes: 203/203 unitários, 18/18 de banco, 10/10 e 8/8 no n8n, sem envio nem chamada externa.
+- Com autorização: 15 conversas fictícias no analista real (`GPTM | VENDEDOR | TESTES | RECUPERADOR REAL`), 15 certas, 15 créditos.
 
 ## 2026-12-30 — Automação 16: registro comercial (Fase 4, D-074)
 - Migração `0012` (`commercial_fields`, `commercial_field_changes`, `commercial_suggestions`), aplicada no banco local.
