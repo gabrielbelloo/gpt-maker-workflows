@@ -80,7 +80,7 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 | Nº | Workflow(s) | Fluxo |
 |---|---|---|
 | 14 | `GPTM \| ESTRATEGICO \| CREDITOS \| COLETA`, `… \| RELATORIO` | Diário: saldo do workspace + consumo por agente/dia/modelo → `credit_balance_snapshots`/`daily_credit_usages`; anomalia = dia > 2× mediana de 14 dias → alerta; projeção = saldo ÷ média de 14 dias; relatório semanal |
-| 15 | `GPTM \| VENDEDOR \| IDENTIDADE \| VINCULO` | Na normalização de contato: telefone E.164 e e-mail minúsculo; coincidência exata → vínculo automático; nome parecido → fila de revisão; vínculo reversível |
+| 15 | `GPTM \| VENDEDOR \| IDENTIDADE \| VINCULO` ✅ | A cada 15 min, contatos novos ou alterados: telefone E.164 e e-mail minúsculo; coincidência exata → vínculo automático; nome parecido → fila de revisão; vínculo reversível |
 | 1 | `GPTM \| VENDEDOR \| RADAR DE INTENCAO \| ANALISE` | Job `intent` → oportunidade (nota, etapa, sinais com evidência) + histórico; cruzou a nota de corte → planilha + alerta (uma vez por oportunidade e etapa) |
 | 16 | `GPTM \| VENDEDOR \| CRM AUTOMATICO \| EXTRACAO`, `… \| SINCRONIZACAO` | Job `crm_extract` → campos com confiança; regra: humano nunca sobrescrito, ≥0,8 substitui, abaixo vira sugestão; histórico; adaptador envia ao CRM configurado |
 | 2 | `GPTM \| VENDEDOR \| RECUPERADOR \| SELECAO`, `… \| ENVIO` | Diário: nota ≥50, 3 dias sem mensagem do cliente, <2 tentativas, ≥7 dias da última, sem opt-out → rascunho (IA) → aprovação → `send-message` uma vez; falha de janela → "abordagem manual" |
