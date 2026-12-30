@@ -5,6 +5,7 @@
 - Teste real `GPTM | CORE | TESTES | PLANILHA REAL`: 9/9 (execução 3982). Nada ativado.
 - Aba "Créditos" com a primeira linha real: semana de 21 a 27/12, 234 créditos.
 - Coleta de créditos: primeiro disparo agendado confirmado (08h00), com 2 alertas de anomalia enviados.
+- Com autorização: `APROVACAO | LEITURA` e `CREDITOS | RELATORIO` ativados e `ERROS | TRATAMENTO` republicado. Os 11 workflows ativos conferidos iguais ao repositório; 1ª leitura agendada sem falha.
 
 ## 2026-12-29 — Planilha: aprovações e relatório semanal (2.6b, D-070)
 - Novos, não ativados: `GPTM | CORE | SAIDA | SHEETS` e `GPTM | CORE | APROVACAO | LEITURA`. `CREDITOS | RELATORIO` passa a gravar uma linha por semana e a verificar todo dia às 08h30.

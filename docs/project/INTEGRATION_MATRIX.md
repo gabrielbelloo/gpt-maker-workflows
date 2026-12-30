@@ -12,7 +12,7 @@ Estado em 2026-12-18. "Confirmado" só após teste registrado.
 | Node `@gptmaker/n8n-nodes-gptmaker` | Operações GPT Maker no n8n | Instalado 1.0.5, 42 operações confirmadas; faltam start-conversation e mensagens do atendimento | Credencial com o token |
 | PostgreSQL (`gptm_intel`) | Persistência | Criado e testado (PG 18.3, 127.0.0.1:5434) | — |
 | Cloudflare Tunnel | URL pública | A configurar | Domínio (opcional) |
-| Google Sheets | Filas, aprovações, relatórios | Testado com o Google real em 2026-12-30 (D-070, D-071); não ativado | Autorização para ativar |
+| Google Sheets | Filas, aprovações, relatórios | Ativo desde 2026-12-30 (D-070, D-071) | — |
 | WhatsApp via canal GPT Maker | Alertas internos | Criado (`GPTM \| ALERTAS`), desconectado | Número dedicado; autorização |
 | WAHA | Alternativa de alertas | No ar (2026.9.2), protegido; credencial n8n atualizada; sessão WhatsApp desconectada | QR code do usuário, se for usado |
 | HubSpot (gratuito) | Adaptador de referência de CRM | Não criado | Conta do usuário |

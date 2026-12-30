@@ -1,6 +1,6 @@
 # Workflows ESTRATÉGICO
 
-Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Ativa no n8n local: só a `COLETA`, desde 2026-12-22 (autorizada). Reimportar despublica; publicar de novo exige autorização.
+Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`. Ativos no n8n local (autorizados): `COLETA` desde 2026-12-22 e `RELATORIO` desde 2026-12-30. Reimportar despublica; publicar de novo exige autorização.
 
 ## Automação 14 — controle de consumo de créditos (D-067)
 
@@ -26,7 +26,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Relatório | Um item por cliente com a última semana fechada (segunda a domingo): total, variação sobre a semana anterior (nula se não houver dados dela), por dia, agente e modelo, anomalias, projeção e situação do plano |
 | Efeitos | Uma linha por semana na aba "Créditos" (chave = segunda-feira), pelo `SAIDA \| SHEETS` embutido. Saldo, média, dias restantes e plano ficam como estavam quando a linha foi criada |
 | Falhas | Gravação recusada vai para `processing_failures` |
-| Estado | Testado com o Google real em 2026-12-30; não ativado (exige autorização) |
+| Estado | Ativo desde 2026-12-30 (autorizado); primeiro disparo agendado em 2026-12-31, 08h30 |
 
 ### Testes
 - `GPTM | ESTRATEGICO | TESTES | CREDITOS` (`gptmTestCredit01`): cenário fictício; a credencial do cliente de teste não existe, então nada sai para a API; a planilha usa o Google falso.

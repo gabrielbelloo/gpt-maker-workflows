@@ -164,7 +164,8 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
 - Login: abrir o n8n por `http://localhost:5678`. Por `127.0.0.1` o retorno do Google falha com "Unauthorized" (a sessão fica presa ao outro endereço). `invalid_client`: chave secreta errada; gerar outra.
 - Id da planilha: `sheets.spreadsheet_id` na versão 5 da configuração do sandbox, só no banco local. Não reaplicar `db/seeds/0002` ou `0003`.
 - Cliente novo: `PLANILHA | CRIAR` e depois uma versão nova da configuração com o id.
-- Falta, com autorização: republicar `GPTM | CORE | ERROS | TRATAMENTO` (lê a classe das falhas de planilha) e ativar `APROVACAO | LEITURA` e `CREDITOS | RELATORIO`.
+- `GPTM | CORE | APROVACAO | LEITURA` (a cada 5 minutos) e `GPTM | ESTRATEGICO | CREDITOS | RELATORIO` (todo dia às 08h30) ativos desde 2026-12-30 (autorizado). **Mensagem aprovada na planilha é enviada pelo `ACAO | EXECUTOR`.** Para parar: `docker exec -u node n8n-waha-local-n8n-1 n8n unpublish:workflow --id=gptmCoreAprLei01` e `--id=gptmEstCredRel1`.
+- Conferir falhas: `SELECT created_at, workflow, error_message FROM processing_failures WHERE error_message LIKE 'SHEETS%' ORDER BY id DESC LIMIT 10;`
 - Falha `google_auth` no registro de falhas: abrir a credencial e entrar de novo.
 
 ## Retenção de dados (2.7, testado em 2026-12-21)
