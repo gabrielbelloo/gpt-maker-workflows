@@ -90,6 +90,13 @@ const SHEET_TABS = {
       sys('sem_pessoa', 'Sem ninguém assumir', 150), sys('encerrados', 'Encerrados', 100), sys('duracao', 'Duração (min)', 110), sys('duracao_limite', 'Normal até (duração)', 150),
       sys('horarios', 'Horários com mais espera', 280), sys('atendentes', 'Por atendente', 280), sys('agentes', 'Por agente', 320), sys('acima', 'Acima do normal', 420)],
   },
+  origins: {
+    sheet_id: 1000008, title: 'Origem dos contatos', key: 'linha',
+    columns: [sys('linha', 'ID', 60), sys('mes', 'Mês de chegada', 120), sys('situacao', 'Situação do mês', 130), sys('recorte', 'Recorte', 150), sys('nome', 'Nome', 260), sys('detalhe', 'Detalhe', 200),
+      sys('contatos', 'Contatos novos', 120), sys('percentual', '% do mês', 90), sys('voltaram', 'Voltaram em outro dia', 150), sys('pessoa', 'Atendidos por pessoa', 150),
+      sys('interesse', 'Com intenção de compra', 160), sys('provaveis', 'Provável ganho (sugestão da IA)', 210), sys('ganhos', 'Ganhos', 80), sys('perdidos', 'Perdidos', 80),
+      sys('abertos', 'Em aberto', 90), sys('conversao', '% de ganhos', 100)],
+  },
   opportunities: {
     sheet_id: 1000101, title: 'Oportunidades', key: 'opportunity_id',
     mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
