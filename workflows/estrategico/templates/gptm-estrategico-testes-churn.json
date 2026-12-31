@@ -1,0 +1,500 @@
+{
+  "id": "gptmTestChurn001",
+  "name": "GPTM | ESTRATEGICO | TESTES | CHURN",
+  "nodes": [
+    {
+      "id": "21300000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM external_actions WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM case_changes WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM cases WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM messages WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM interactions WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM chats WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM contacts WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM agents WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM tenants WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSCHURNTESTE', 'Churn (ficticio)'), ('WSCHURNSEMALERTA', 'Sem alerta (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSCHURNTESTE', 1, true, $c${\"shadow_mode\": true, \"analysis\": {\"tasks\": {\"churn\": {\"trigger\": \"conversation_idle\", \"idle_minutes\": 60, \"prompt_version\": \"v1\"}}}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {\"provider\": \"gptmaker\", \"channel_id\": \"CANALFICTICIO\", \"shadow_recipients\": [\"5500900000000\"], \"max_per_hour\": 1}, \"sheets\": {\"spreadsheet_id\": \"planilha-ficticia-0001\"}, \"google_falso\": {\"id\": \"planilha-ficticia-0001\", \"sheets\": []}}$c$, 'teste'), ('WSCHURNSEMALERTA', 1, true, $c${\"shadow_mode\": true, \"analysis\": {\"tasks\": {\"churn\": {\"trigger\": \"conversation_idle\", \"idle_minutes\": 60, \"prompt_version\": \"v1\"}}}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"alerts\": {}, \"sheets\": {}}$c$, 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('WSCHURNTESTE', 'AGFICTICIO', 'Suporte Teste', 'analyzed');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNTESTE', 'CT-SAIR', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNTESTE', 'CH-SAIR', 'CT-SAIR', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNTESTE', 'CT-PENSA', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNTESTE', 'CH-PENSA', 'CT-PENSA', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNTESTE', 'CT-COBRA', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNTESTE', 'CH-COBRA', 'CT-COBRA', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNTESTE', 'CT-VELHO', 'Rita Teste', '+5511900001237');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNTESTE', 'CH-VELHO', 'CT-VELHO', 'Z_API', 'AGFICTICIO');\nINSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('WSCHURNSEMALERTA', 'AGFICTICIO', 'Suporte Teste', 'analyzed');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNSEMALERTA', 'CT-SAIR', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNSEMALERTA', 'CH-SAIR', 'CT-SAIR', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNSEMALERTA', 'CT-PENSA', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNSEMALERTA', 'CH-PENSA', 'CT-PENSA', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNSEMALERTA', 'CT-COBRA', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNSEMALERTA', 'CH-COBRA', 'CT-COBRA', 'Z_API', 'AGFICTICIO');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSCHURNSEMALERTA', 'CT-VELHO', 'Rita Teste', '+5511900001237');\nINSERT INTO chats (workspace_id, chat_id, contact_id, chat_type, agent_id) VALUES ('WSCHURNSEMALERTA', 'CH-VELHO', 'CT-VELHO', 'Z_API', 'AGFICTICIO');\n-- Um alerta já contado na última hora, com limite 1: os alertas do teste nascem suppressed e nenhum executor os envia.\nINSERT INTO external_actions (workspace_id, action_type, source, idempotency_key, payload, payload_hash, requires_approval, status, approved_by, approved_at, executed_at, expires_at) VALUES ('WSCHURNTESTE', 'alert', 'teste', 'teste:limite', '{\"method\": \"POST\", \"path\": \"/v2/channel/CANALFICTICIO/start-conversation\", \"body\": {}}', repeat('a', 64), false, 'executed', 'policy:alert', now(), now(), now());\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSCHURNTESTE', 'SAIR-1', 'CH-SAIR', 'user', 'TEXT', 'texto ficticio', now() - interval '90 minutes', 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCHURNTESTE', 'churn', 'v1', 'WSCHURNTESTE', 'AGFICTICIO', 'gptm-analyst-churn-SAIR', 1, true, true, $o${\"relationship\": \"customer\", \"signals\": [{\"type\": \"leaving\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"SAIR-1\", \"quote\": \"quero cancelar minha conta\"}]}], \"mood_before\": null, \"reason\": \"Preço alto\", \"justification\": \"O cliente falou de: Preço alto.\"}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSCHURNTESTE', 'churn', 'chat', 'CH-SAIR', now() - interval '90 minutes', now(), 'done', id, now() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSCHURNTESTE', 'PENSA-1', 'CH-PENSA', 'user', 'TEXT', 'texto ficticio', now() - interval '80 minutes', 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCHURNTESTE', 'churn', 'v1', 'WSCHURNTESTE', 'AGFICTICIO', 'gptm-analyst-churn-PENSA', 1, true, true, $o${\"relationship\": \"customer\", \"signals\": [{\"type\": \"thinking\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"PENSA-1\", \"quote\": \"estou pensando em trocar\"}]}], \"mood_before\": null, \"reason\": \"Agente parado\", \"justification\": \"O cliente falou de: Agente parado.\"}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSCHURNTESTE', 'churn', 'chat', 'CH-PENSA', now() - interval '80 minutes', now(), 'done', id, now() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSCHURNTESTE', 'COBRA-1', 'CH-COBRA', 'user', 'TEXT', 'texto ficticio', now() - interval '70 minutes', 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCHURNTESTE', 'churn', 'v1', 'WSCHURNTESTE', 'AGFICTICIO', 'gptm-analyst-churn-COBRA', 1, true, true, $o${\"relationship\": \"customer\", \"signals\": [{\"type\": \"billing\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"COBRA-1\", \"quote\": \"cobraram duas vezes\"}]}], \"mood_before\": null, \"reason\": \"Cobrança em dobro\", \"justification\": \"O cliente falou de: Cobrança em dobro.\"}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSCHURNTESTE', 'churn', 'chat', 'CH-COBRA', now() - interval '70 minutes', now(), 'done', id, now() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSCHURNTESTE', 'VELHO-1', 'CH-VELHO', 'user', 'TEXT', 'texto ficticio', now() - interval '7200 minutes', 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCHURNTESTE', 'churn', 'v1', 'WSCHURNTESTE', 'AGFICTICIO', 'gptm-analyst-churn-VELHO', 1, true, true, $o${\"relationship\": \"customer\", \"signals\": [{\"type\": \"leaving\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"VELHO-1\", \"quote\": \"quero cancelar minha conta\"}]}], \"mood_before\": null, \"reason\": \"Preço alto\", \"justification\": \"O cliente falou de: Preço alto.\"}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSCHURNTESTE', 'churn', 'chat', 'CH-VELHO', now() - interval '7200 minutes', now(), 'done', id, now() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSCHURNSEMALERTA', 'SAIR-1', 'CH-SAIR', 'user', 'TEXT', 'texto ficticio', now() - interval '90 minutes', 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCHURNSEMALERTA', 'churn', 'v1', 'WSCHURNSEMALERTA', 'AGFICTICIO', 'gptm-analyst-churn-SAIR', 1, true, true, $o${\"relationship\": \"customer\", \"signals\": [{\"type\": \"leaving\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"SAIR-1\", \"quote\": \"quero cancelar minha conta\"}]}], \"mood_before\": null, \"reason\": \"Preço alto\", \"justification\": \"O cliente falou de: Preço alto.\"}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSCHURNSEMALERTA', 'churn', 'chat', 'CH-SAIR', now() - interval '90 minutes', now(), 'done', id, now() FROM r;\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000003",
+      "name": "Escopo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCHURNTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000004",
+      "name": "Churn",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-churn-avaliacao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000005",
+      "name": "Ler planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config->'google_falso' AS state FROM tenant_configs WHERE workspace_id = 'WSCHURNTESTE' AND active;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000006",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que uma pessoa faria na planilha entre as execuções.\nconst step = $runIndex + 1;\nlet state = $input.first().json.state;\nif (typeof state === 'string') state = JSON.parse(state);\nif (step === 2) {\n  const rows = state.sheets.find((s) => s.rows[0].some((c) => c.v === 'Risco')).rows, col = (t) => rows[0].findIndex((c) => c.v === t);\n  const set = (r, t, v) => { while (r.length <= col(t)) r.push({}); r[col(t)] = Object.assign({}, r[col(t)], { v }); };\n  const row = (name) => rows.find((r) => String((r[col('Cliente')] || {}).v).startsWith(name));\n  set(row('Maria'), 'Status', 'EM CONTATO'); set(row('Maria'), 'Responsável', 'Pessoa Teste');\n  set(row('Rita'), 'Status', 'PERDIDO'); set(row('Rita'), 'Responsável', 'Pessoa Teste');\n}\nreturn [{ json: { state: JSON.stringify(state), step } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000007",
+      "name": "Guardar planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tenant_configs SET config = jsonb_set(config, '{google_falso}', $1::jsonb) WHERE workspace_id = 'WSCHURNTESTE' AND active;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.state ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000008",
+      "name": "Fatos do passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que outra automação grava antes da próxima execução.\nconst steps = {\"1\": \"INSERT INTO interactions (workspace_id, interaction_id, chat_id, agent_id, status, start_at, resolved_at) VALUES ('WSCHURNTESTE', 'IPENSA', 'CH-PENSA', 'AGFICTICIO', 'RESOLVED', now() - interval '30 minutes', now() - interval '20 minutes');\\nINSERT INTO cases (workspace_id, case_type, subject_type, subject_id, chat_id, severity, signals, topic, justification, analyst_run_id) SELECT 'WSCHURNTESTE', 'unresolved', 'interaction', 'IPENSA', 'CH-PENSA', 'high', '{unanswered}', 'Agente parado', 'Parou.', max(id) FROM analyst_runs WHERE workspace_id = 'WSCHURNTESTE';\\n\", \"2\": \"\", \"3\": \"\"};\nconst step = $('Pessoa edita').first(0, $runIndex).json.step;\nreturn [{ json: { step, sql: steps[step] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000009",
+      "name": "Gravar fatos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000010",
+      "name": "Proximo passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { step: $('Fatos do passo').first(0, $runIndex).json.step, only_workspace: 'WSCHURNTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000011",
+      "name": "Acabou",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.step <= 3 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000012",
+      "name": "Escopo sem alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCHURNSEMALERTA' } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000013",
+      "name": "Sem alerta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-churn-avaliacao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000014",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('chat', chat_id, 'status', status, 'severity', severity, 'signals', to_jsonb(signals), 'by', decided_by, 'alerted', alerted_at IS NOT NULL) ORDER BY id) FROM cases WHERE workspace_id = 'WSCHURNTESTE' AND case_type = 'churn') AS cases,\n (SELECT jsonb_agg(jsonb_build_object('status', status, 'text', payload->'body'->>'message') ORDER BY id) FROM external_actions WHERE workspace_id = 'WSCHURNTESTE' AND source = 'a21:churn') AS alerts,\n (SELECT count(*) FROM external_actions WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA') AND action_type <> 'alert') AS other_actions,\n (SELECT config->'google_falso' FROM tenant_configs WHERE workspace_id = 'WSCHURNTESTE' AND active) AS google,\n (SELECT count(*) FROM cases WHERE workspace_id = 'WSCHURNSEMALERTA' AND alerted_at IS NULL) AS noalert_open,\n (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSCHURNSEMALERTA' AND error_message LIKE '%Pedir alerta%') AS noalert_failures;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000015",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const c = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst k = j(c.cases), a = j(c.alerts) || [], g = j(c.google), r = [0, 1, 2, 3].map((i) => $('Churn').all(0, i)[0].json), x = $('Sem alerta').first().json;\nconst of = (who) => k.find((q) => q.chat === `CH-${who}`) || {}, rows = g.sheets.find((s) => s.rows[0].some((q) => q.v === 'Risco')).rows;\nconst v = (name, t) => ((rows.find((q) => String((q[rows[0].findIndex((z) => z.v === 'Cliente')] || {}).v).startsWith(name)) || [])[rows[0].findIndex((q) => q.v === t)] || {}).v;\nconst checks = [\n  ['primeira execucao: 4 clientes, 3 casos (so cobranca nao abre), 3 linhas', r[0].people === 4 && r[0].opened === 3 && r[0].rows_added === 3 && r[0].failures === 0 && !of('COBRA').chat, r[0]],\n  ['so o risco alto e recente avisa', r[0].alerts_asked === 1 && of('SAIR').alerted && !of('VELHO').alerted, { r: r[0], k }],\n  ['caso da automacao 4 faz o risco subir e gera o alerta', r[1].raised === 1 && r[1].opened === 0 && r[1].alerts_asked === 1 && r[1].rows_updated >= 1 && of('PENSA').severity === 'high' && of('PENSA').signals.includes('open_case'), { r: r[1], v: of('PENSA') }],\n  ['alerta em modo sombra, com motivo e sem telefone', a.length === 2 && a[0].text.startsWith('[GPTM | MODO SOMBRA] ') && a[0].text.includes('Motivo: Preço alto') && a[0].text.includes('final 1234') && !a[0].text.includes('90000') && a[1].text.includes('Problema sem solução'), a],\n  ['nenhum alerta foi liberado para envio e nada foi pedido para o cliente', a.every((q) => q.status === 'suppressed') && Number(c.other_actions) === 0, { a: a.map((q) => q.status), o: c.other_actions }],\n  ['pessoa marca dois casos na planilha', r[2].decisions === 2 && of('SAIR').status === 'in_progress' && of('VELHO').status === 'lost' && of('VELHO').by === 'Pessoa Teste' && r[2].alerts_asked === 0, { r: r[2], k }],\n  ['repetir nao muda nada, nem reabre o cliente perdido', r[3].opened + r[3].updated + r[3].raised + r[3].alerts_asked + r[3].decisions + r[3].rows_added + r[3].rows_updated + r[3].rows_deleted + r[3].failures === 0 && k.length === 3, { r: r[3], k }],\n  ['linha mostra risco, situacao e trecho', v('Maria', 'Situação') === 'Em contato, por Pessoa Teste' && v('Joao', 'Risco') === 'Alto' && v('Joao', 'Situação') === 'Na fila de retenção' && v('Rita', 'Trechos do cliente') === '\"quero cancelar minha conta\"', rows.map((q) => q.map((z) => z.v))],\n  ['cliente sem alerta nem planilha: abre o caso, registra a falha e nao marca como avisado', x.opened === 1 && x.failures === 1 && Number(c.noalert_open) === 1 && Number(c.noalert_failures) === 1, { x, c: [c.noalert_open, c.noalert_failures] }],\n];\nconst failed = checks.filter((q) => !q[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000016",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3300,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM external_actions WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM case_changes WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM cases WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM messages WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM interactions WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM chats WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM contacts WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM agents WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nDELETE FROM tenants WHERE workspace_id IN ('WSCHURNTESTE', 'WSCHURNSEMALERTA');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "21300000-0000-4000-8000-000000000017",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo": {
+      "main": [
+        [
+          {
+            "node": "Churn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Churn": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Guardar planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Fatos do passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fatos do passo": {
+      "main": [
+        [
+          {
+            "node": "Gravar fatos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar fatos": {
+      "main": [
+        [
+          {
+            "node": "Proximo passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proximo passo": {
+      "main": [
+        [
+          {
+            "node": "Acabou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acabou": {
+      "main": [
+        [
+          {
+            "node": "Churn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escopo sem alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo sem alerta": {
+      "main": [
+        [
+          {
+            "node": "Sem alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sem alerta": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

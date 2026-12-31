@@ -3,7 +3,7 @@
 Última atualização: 2026-12-31
 
 ## Fase atual
-**Fase 6 — Estratégico: Em desenvolvimento** (autorizada em 2026-12-31, uma automação por vez; a 18 e a 7 construídas, não ativadas). **Fase 5 — Atendente: Em desenvolvimento** (autorizada em 2026-12-30; a 4 construída, não ativada). **Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30; as quatro automações construídas, só a 15 ativa). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
+**Fase 6 — Estratégico: Em desenvolvimento** (autorizada em 2026-12-31, uma automação por vez; a 18, a 7 e a 21 construídas, não ativadas). **Fase 5 — Atendente: Em desenvolvimento** (autorizada em 2026-12-30; a 4 construída, não ativada). **Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30; as quatro automações construídas, só a 15 ativa). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
 Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
@@ -61,8 +61,9 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 4 — Detector de problemas não resolvidos | **Em desenvolvimento** — sinais, casos, alerta de caso grave, aba "Não resolvidos" e resumo semanal prontos e testados com dados fictícios, sem nenhum envio. Analista real (autorizado, 2026-12-30): 20 de 20 atendimentos fictícios, dois deles longos, com a conversa enviada em partes (D-077). Não depende do radar. **Não ativado.** Falta: um agente de atendimento real (workspace do piloto), ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-30-atendente-nao-resolvidos.md |
 | 18 — Detector de gargalos operacionais | **Em desenvolvimento** — indicadores por dia, limite de 4 semanas, alerta e aba "Gargalos" prontos e testados com dados fictícios, sem nenhum envio; pedidos de pessoa de uma conversa real de 22/12 conferidos em banco descartável. Sem IA e sem crédito. **Não ativado.** Falta: republicar `SINCRONIZACAO \| WORKSPACE`, um agente de atendimento real com 4 semanas de histórico e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-gargalos.md |
 | 7 — Voice of Customer | **Em desenvolvimento** — menções com evidência, sugestão e aprovação de assuntos, relatório semanal com tendência e recorrência e aba de falas prontos e testados com dados fictícios. Sem alerta. Analista real (autorizado, 2026-12-31): 15 de 16 conversas fictícias e 32 de 33 critérios com as instruções v1. **Não ativado.** Falta: lista inicial de categorias a partir de conversas reais, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-voc.md |
+| 21 — Alerta antecipado de churn | **Em desenvolvimento** — risco por pessoa com pontos fixos, alerta de risco alto ao responsável e aba "Retenção de clientes" prontos e testados com dados fictícios, sem nenhum envio. Não depende do radar; usa os casos da 4 e as reclamações da 7. **Não ativado.** Falta: teste das instruções com o analista real, confirmação dos pontos (D-080), workspace do piloto, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-churn.md |
 
-As outras 5: **Não iniciado**.
+As outras 4: **Não iniciado**.
 
 ## Pendências do usuário
 - Fornecer depois o token do workspace real (piloto).
@@ -83,7 +84,7 @@ As outras 5: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Automação 21 (alerta antecipado de churn), a próxima da Fase 6, com autorização: usa os casos da 4 e as falas da 7. Para ativar a 4, a 7 e a 18: token do workspace do piloto e republicar os sete workflows; a 4 e a 7 precisam também do `ANALISTA | EXECUTOR` ligado. A ativação do CRM (16) e do recuperador (2) vem depois da do radar.
+Com autorização: medir as instruções da automação 21 no analista real (20 conversas fictícias) e depois começar a automação 8 (origem e conversão), a última da Fase 6. Para ativar a 4, a 7, a 18 e a 21: token do workspace do piloto e republicar os sete workflows; a 4, a 7 e a 21 precisam também do `ANALISTA | EXECUTOR` ligado. A ativação do CRM (16) e do recuperador (2) vem depois da do radar.
 
 Automação 1 (radar), com autorização: com a lista de produtos e o workspace do piloto, ativar `ANALISTA \| EXECUTOR` e `RADAR DE INTENCAO \| ANALISE` e republicar os quatro workflows que mudaram no repositório (`MANUTENCAO \| RETENCAO`, `APROVACAO \| LEITURA`, `CREDITOS \| RELATORIO`, `IDENTIDADE \| VINCULO`). O radar precisa de um agente `analyzed` e da lista real de produtos para ter efeito. 1º relatório agendado (2026-12-31, 08h30): sem falha registrada e acesso ao Google renovado às 08h30min34s, quando só ele usa a planilha; a linha na aba "Créditos" ainda não foi conferida. Confirmar os limites das D-067 e D-072.
 

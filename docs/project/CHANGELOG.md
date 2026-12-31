@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 — Automação 21: alerta antecipado de churn (Fase 6, D-080)
+- Migração `0017` (casos de churn em `cases`, com `last_signal_at` e os status `lost` e `expired`; `case_changes.severity`), aplicada no banco local depois de backup.
+- Tarefa `churn` v1 em `workflows/prompts/`; o analista recebe os últimos 30 dias da conversa. A tarefa pode ter o próprio `idle_minutes` no agendamento.
+- `GPTM | ESTRATEGICO | CHURN | AVALIACAO`, não ativado: risco por pessoa com pontos fixos, alerta de risco alto ao responsável e aba "Retenção de clientes" em `sheets.js`. Nenhuma mensagem ao cliente.
+- `GPTM | ESTRATEGICO | TESTES | CHURN REAL` preparado com 20 conversas fictícias, não executado.
+
 ## 2026-12-31 — Automação 7: voz do cliente (Fase 6, D-079)
 - Migração `0016` (`voc_categories`, `voc_items` e a visão `voc_mentions`), aplicada no banco local depois de backup.
 - Tarefa `voc` v1 em `workflows/prompts/`; gatilho novo `conversation_daily` no agendamento: uma análise por conversa e por dia. A tarefa pode ter o próprio `max_message_age_hours`, para ler o histórico.

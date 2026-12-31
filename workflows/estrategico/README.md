@@ -83,3 +83,26 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 - `GPTM | ESTRATEGICO | TESTES | VOC` (`gptmTestVoc00001`): cenário fictício com o Google falso.
 - `GPTM | ESTRATEGICO | TESTES | VOC REAL` (`gptmTestVocRea01`): 16 conversas fictícias no analista real. Gasta créditos: exige autorização. Não grava no banco.
 - `tests/workflows/voc.test.mjs` e `tests/db/test_voc.py`.
+
+## Automação 21 — alerta antecipado de churn (D-080)
+
+### GPTM | ESTRATEGICO | CHURN | AVALIACAO (`gptmEstChuAva01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | A cada 15 minutos e "Entrada de teste" (`only_workspace`). Repetir não muda nada |
+| Fonte | Análises `churn` prontas da fila do analista (uma por conversa, 60 minutos depois da última mensagem do cliente, sobre os últimos 30 dias), casos pendentes da automação 4, reclamações da 7 e os dias em que o cliente escreveu |
+| Risco | Soma fixa de pontos por pessoa (`CHURN_SIGNALS` em `src/churn.js`; `rules.churn.points` do cliente pode trocar): 3 é alto, 2 é médio, 1 não abre caso. Só sinais dos últimos 30 dias e depois da última decisão. Quem não é cliente, ou já saiu, não entra |
+| Queda de contato | `sql/churn-people.sql`: até 1/4 dos dias em que a pessoa costumava escrever, só com rotina de 8 dias em 3 das 4 quinzenas anteriores. Se todos os clientes caíram pela metade, não conta |
+| Caso | Um ativo por pessoa, com motivo, justificativa, sinais e até 5 trechos. O risco sobe sozinho e nunca desce. Médio sem sinal novo vence em 30 dias; qualquer um, em 90 |
+| Alerta | Só risco alto, uma vez por caso, chave `a21:churn` + caso, com sinal de até 72 horas (queda de contato: sempre). Só grava em `external_actions`, para o responsável; quem envia é o `ACAO \| EXECUTOR` |
+| Planilha | Aba "Retenção de clientes". Status `EM CONTATO`, `MANTIDO`, `PERDIDO`, `FALSO POSITIVO` e `ABERTO`, com Responsável |
+| Efeito no cliente | Nenhum: não escreve mensagem nem rascunho. O contato é de uma pessoa |
+| Falhas | Gravação, alerta, leitura ou decisão que falha vai para `processing_failures`, sem parar os outros clientes |
+| Dados pessoais | Nome, final do telefone e trechos mascarados. A retenção apaga motivo, justificativa e trechos depois de 12 meses |
+
+### Testes da automação 21
+- `GPTM | ESTRATEGICO | TESTES | CHURN` (`gptmTestChurn001`): cenário fictício com o Google falso e alerta que nasce `suppressed`.
+- `GPTM | ESTRATEGICO | TESTES | CHURN REAL` (`gptmTestChuRea01`): 20 conversas fictícias no analista real. Gasta créditos: exige autorização. Não grava no banco.
+- `tests/workflows/churn.test.mjs` e `tests/db/test_churn.py`.
