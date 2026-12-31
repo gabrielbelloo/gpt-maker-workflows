@@ -46,7 +46,7 @@ Coleta diária, anomalia (> 2× mediana de 14 dias), projeção de esgotamento, 
 **4** — sinais determinísticos + tarefa `unresolved`, casos, planilha com status, alerta de graves, resumo semanal.
 
 ## Fase 6 — Estratégico
-**18** ✅ construída em 2026-12-31, não ativada (indicadores, p90, D-078) → **7** (categorias após amostra real, aprovação de categorias) → **21** (sinais + tarefa `churn`, fila de retenção) → **8** (origem por webhook, marcação humana, relatório).
+**18** ✅ construída em 2026-12-31, não ativada (indicadores, p90, D-078) → **7** ✅ construída em 2026-12-31, não ativada (uma análise por conversa e dia, categorias por sugestão e aprovação, D-079; a lista inicial de categorias sai das conversas reais) → **21** (sinais + tarefa `churn`, fila de retenção) → **8** (origem por webhook, marcação humana, relatório).
 
 ## Fase 7 — Treinador
 **24** (checagens + tarefa `agent_audit`) → **9** (registro, agrupamento, rascunho com fontes, aprovação, criação de treinamento) → **10** (perguntas de referência, execução `gptm-lab-*`, regressões; só em agentes autorizados após revisão das intenções).

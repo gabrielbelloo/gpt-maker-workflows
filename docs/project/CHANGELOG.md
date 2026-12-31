@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 — Automação 7: voz do cliente (Fase 6, D-079)
+- Migração `0016` (`voc_categories`, `voc_items` e a visão `voc_mentions`), aplicada no banco local depois de backup.
+- Tarefa `voc` v1 em `workflows/prompts/`; gatilho novo `conversation_daily` no agendamento: uma análise por conversa e por dia. A tarefa pode ter o próprio `max_message_age_hours`, para ler o histórico.
+- `GPTM | ESTRATEGICO | VOC | CLASSIFICACAO` e `| RELATORIO`, não ativados; abas "Categorias", "Voz do cliente" e "Falas de clientes" em `sheets.js`.
+- A retenção apaga resumo e trecho das falas depois de 12 meses. **A versão ativa ainda é a anterior.**
+- `GPTM | ESTRATEGICO | TESTES | VOC REAL` pronto, não executado.
+
 ## 2026-12-31 — Automação 18: gargalos operacionais (Fase 6, D-078)
 - Migração `0015` (`messages.notification_type` e `attendants`), aplicada no banco local depois de backup.
 - `GPTM | ESTRATEGICO | GARGALOS | INDICADORES`, não ativado: 1ª resposta, espera por pessoa, duração e transferências por dia, alerta acima do p90 de 4 semanas e aba "Gargalos".
