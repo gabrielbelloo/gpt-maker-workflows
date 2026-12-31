@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "x-context": ["record"],
+  "x-evidence-role": "user",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "required": ["kind", "category", "summary", "confidence", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["complaint", "difficulty", "need", "praise"] },
+          "category": { "type": "string", "maxLength": 100 },
+          "summary": { "type": "string", "maxLength": 200 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

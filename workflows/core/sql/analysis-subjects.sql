@@ -3,6 +3,7 @@
 -- Atendimento: mensagens do chat entre o início e o fim do atendimento (com 1 min de folga).
 -- Tarefas comerciais (intent, crm_extract, recovery_draft): só mensagens depois da última oportunidade fechada do chat; a compra
 -- já marcada como ganha ou perdida não volta a parecer uma intenção de agora (D-073).
+-- Voz do cliente (voc, D-079): só o que chegou depois da última análise pronta da conversa, com os 3 dias anteriores de contexto.
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
        c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
@@ -27,6 +28,9 @@ SELECT x.job_id,
                   AND (x.subject_type <> 'chat' OR x.job_type NOT IN ('intent', 'crm_extract', 'recovery_draft')
                        OR mm.sent_at > COALESCE((SELECT max(o.closed_at) FROM opportunities o
                                                   WHERE o.workspace_id = x.workspace_id AND o.chat_id = x.subject_id), '-infinity'))
+                  AND (x.job_type <> 'voc' OR mm.sent_at > COALESCE((SELECT max(d.covered_until) FROM analysis_jobs d
+                                                  WHERE d.workspace_id = x.workspace_id AND d.job_type = x.job_type AND d.subject_type = x.subject_type
+                                                    AND d.subject_id = x.subject_id AND d.status = 'done') - interval '3 days', '-infinity'))
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
                 LIMIT $2) m), '[]'::jsonb) AS messages,
        -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
@@ -49,7 +53,16 @@ SELECT x.job_id,
                    JOIN analysis_jobs k ON k.workspace_id = v.workspace_id AND k.job_type = 'unresolved' AND k.subject_type = 'interaction' AND k.subject_id = v.interaction_id AND k.status = 'done'
                    JOIN analyst_runs r ON r.workspace_id = k.workspace_id AND r.id = k.result_run_id AND r.output->>'outcome' <> 'no_request'
                   WHERE me.workspace_id = i.workspace_id AND me.chat_id = i.chat_id
-                  ORDER BY v.resolved_at DESC LIMIT 10) p) END AS record
+                  ORDER BY v.resolved_at DESC LIMIT 10) p)
+       -- Voz do cliente (D-079): as categorias aprovadas e as que esperam aprovação, para a IA reaproveitar o nome em vez de criar outro.
+       WHEN x.job_type = 'voc' THEN (
+         SELECT jsonb_build_object('categories', COALESCE(jsonb_agg(k.name ORDER BY k.name) FILTER (WHERE k.status = 'approved'), '[]'::jsonb),
+                                   'suggested', COALESCE(jsonb_agg(k.name ORDER BY k.name) FILTER (WHERE k.status = 'suggested'), '[]'::jsonb))
+           FROM (SELECT v.name, v.status, row_number() OVER (PARTITION BY v.status ORDER BY u.said DESC NULLS LAST, v.category_id) AS n
+                   FROM voc_categories v
+                   LEFT JOIN (SELECT i.category_id, count(*) AS said FROM voc_items i WHERE i.workspace_id = x.workspace_id GROUP BY i.category_id) u ON u.category_id = v.category_id
+                  WHERE v.workspace_id = x.workspace_id AND v.status IN ('approved', 'suggested')) k
+          WHERE k.n <= CASE k.status WHEN 'approved' THEN 80 ELSE 30 END) END AS record
 FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
 LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
 LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;

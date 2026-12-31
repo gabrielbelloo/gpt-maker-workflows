@@ -52,6 +52,28 @@ const SHEET_TABS = {
       sys('semana_anterior', 'Casos na semana anterior', 160), sys('graves', 'Graves', 80), sys('medios', 'Médios', 80), sys('leves', 'Leves', 80), sys('sinais', 'Por sinal', 300),
       sys('assuntos', 'Assuntos mais comuns', 300), sys('pendentes', 'Ainda pendentes', 120), sys('resolvidos', 'Resolvidos', 100), sys('falsos', 'Falsos positivos', 120)],
   },
+  voc_categories: {
+    sheet_id: 1000071, title: 'Categorias', key: 'category_id',
+    mark: { key: 'criada_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('category_id', 'ID', 60), sys('criada_em', 'Criada em', 130), sys('categoria', 'Categoria', 220), sys('clientes', 'Clientes (28 dias)', 130),
+      sys('reclamacoes', 'Reclamações', 100), sys('dificuldades', 'Dificuldades', 100), sys('necessidades', 'Necessidades', 110), sys('elogios', 'Elogios', 80),
+      sys('exemplos', 'Exemplos', 360), sys('situacao', 'Situação', 220),
+      human('decisao', 'Decisão', 120, ['APROVAR', 'JUNTAR', 'RECUSAR']), human('nome_final', 'Nome final', 220), human('responsavel', 'Responsável', 130),
+      human('observacao', 'Observação', 220), sys('aviso', 'Aviso', 300)],
+  },
+  voc_weeks: {
+    sheet_id: 1000007, title: 'Voz do cliente', key: 'linha',
+    columns: [sys('linha', 'ID', 60), sys('semana', 'Semana', 100), sys('periodo', 'Período', 120), sys('categoria', 'Categoria', 220), sys('clientes', 'Clientes', 80),
+      sys('percentual', '% dos clientes', 110), sys('antes', '% nas 4 semanas anteriores', 170), sys('tendencia', 'Tendência', 110), sys('recorrente', 'Problema recorrente', 200),
+      sys('reclamacoes', 'Reclamações', 100), sys('dificuldades', 'Dificuldades', 100), sys('necessidades', 'Necessidades', 110), sys('elogios', 'Elogios', 80),
+      sys('analisados', 'Clientes analisados', 140), sys('fora', 'Menções fora das categorias aprovadas', 240)],
+  },
+  voc_items: {
+    sheet_id: 1000072, title: 'Falas de clientes', key: 'item_id',
+    mark: { key: 'dito_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('item_id', 'ID', 60), sys('dito_em', 'Dito em', 130), sys('cliente', 'Cliente', 260), sys('categoria', 'Categoria', 220), sys('tipo', 'Tipo', 110),
+      sys('resumo', 'Resumo', 300), sys('trecho', 'Trecho do cliente', 360), sys('agente', 'Agente', 150)],
+  },
   bottlenecks: {
     sheet_id: 1000018, title: 'Gargalos', key: 'dia',
     columns: [sys('dia', 'Dia', 100), sys('atendimentos', 'Atendimentos', 110), sys('resposta', '1ª resposta (min)', 120), sys('resposta_limite', 'Normal até (1ª resposta)', 150),

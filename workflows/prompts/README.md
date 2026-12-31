@@ -9,7 +9,7 @@ Regras comuns (todas as tarefas):
 - Resposta só em JSON, com `confidence` (0–1) e `evidence` (lista de `{message_id, quote}`).
 - `message_id` é o identificador curto da mensagem na transcrição (`m1`, `m2`…); `quote` é trecho **literal** da mensagem.
 - Evidência inexistente invalida a resposta (no nível raiz) ou descarta o item (em listas).
-- `x-context` no schema: campos de `config.rules.<tarefa>` que vão no prompt, em DADOS DO CLIENTE (até 8.000 caracteres). O que não estiver ali não chega ao modelo. `record` (o que o banco já sabe: registro comercial da oportunidade ou, em `unresolved`, os atendimentos da pessoa nos 7 dias anteriores) e `today` (data de hoje no fuso do Brasil) são reservados.
+- `x-context` no schema: campos de `config.rules.<tarefa>` que vão no prompt, em DADOS DO CLIENTE (até 8.000 caracteres). O que não estiver ali não chega ao modelo. `record` (o que o banco já sabe: registro comercial da oportunidade; em `unresolved`, os atendimentos da pessoa nos 7 dias anteriores; em `voc`, as categorias aprovadas e sugeridas) e `today` (data de hoje no fuso do Brasil) são reservados.
 - `x-evidence-role` no schema: só mensagens desse papel valem como evidência; as outras são ignoradas.
 - Cada mensagem da transcrição leva `date` (dia no fuso do Brasil).
 - Versão nova = arquivo novo; nunca editar uma versão já usada em produção (`analyst_runs.prompt_version` aponta para ela).
@@ -22,4 +22,5 @@ O `build.py` junta todos os prompts no registro embutido nos workflows (`@@promp
 | `crm_extract` | Automação 16: produto, necessidade, orçamento, prazo, objeções e compromissos. Usar a v1 |
 | `recovery_draft` | Automação 2: decide se retoma, espera ou para, e escreve a mensagem. Usar a v1. O texto ainda passa pelas regras fixas de `vendedor/src/recovery.js` |
 | `unresolved` | Automação 4: diz se o atendimento terminou sem solução, o que ficou pendente, a gravidade, a insatisfação e se o assunto se repetiu. Usar a v1. Os outros sinais e a abertura do caso são regra fixa em `atendente/src/unresolved.js` |
+| `voc` | Automação 7: separa o que o cliente disse em assunto e tipo, reaproveitando as categorias que a empresa já acompanha. Usar a v1. O que vira menção e o que aparece no relatório é regra fixa em `estrategico/src/voc.js` |
 | `teste_infra` | Só testes da infraestrutura do analista (não é automação de negócio; nunca configurada para clientes) |
