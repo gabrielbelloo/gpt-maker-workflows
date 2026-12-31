@@ -128,7 +128,8 @@ INSERT INTO cases (workspace_id, case_type, subject_type, subject_id, chat_id, s
 INSERT INTO cases (workspace_id, case_type, subject_type, subject_id, chat_id, severity, signals, topic, justification, evidence, analyst_run_id, created_at) VALUES ('{ws}', 'unresolved', 'interaction', 'I-NEW', 'C-OLD', 'low', '{{unanswered}}', 'Boleto', 'Pediu o boleto', '[{{"message_id": "M", "quote": "x"}}]', 1, {NEW});
 INSERT INTO recovery_attempts (workspace_id, opportunity_id, job_id, status, reason, message, baseline_at, created_at)
 SELECT '{ws}', o.id, 1, 'shadow', x.m, x.m, x.at, x.at FROM opportunities o, (VALUES ('Oi Fulano', {OLD}), ('Oi Ciclano', {NEW})) x(m, at) WHERE o.workspace_id = '{ws}' ORDER BY x.at;
-INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id, evidence_quote, created_by, created_at) VALUES ('{ws}', 'C-OLD', 'customer', 'M-OLD', 'pare, Fulano', 'ai', {OLD});""")
+INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id, evidence_quote, created_by, created_at) VALUES ('{ws}', 'C-OLD', 'customer', 'M-OLD', 'pare, Fulano', 'ai', {OLD});
+INSERT INTO attendants (workspace_id, human_user_id, name, last_seen_at) VALUES ('{ws}', 'U-OLD', 'Atendente Antigo', {OLD}), ('{ws}', 'U-NEW', 'Atendente Atual', {NEW});""")
 
     def test_01_migration_down_and_up(self):
         ups = [p.name for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")]
@@ -138,7 +139,7 @@ INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "11")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "17")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "18")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
@@ -147,7 +148,7 @@ INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
-        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1", "1", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, retomadas, pedidos de não contato, casos e chats sem atividade")
+        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1", "1", "1", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, retomadas, pedidos de não contato, casos, atendentes e chats sem atividade")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
@@ -156,9 +157,10 @@ INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id
         q = lambda s: sql(s.replace("WS", f"'{WS}'"))
         self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
                                            "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
-        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1", "1", "1", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais, registro comercial, retomadas e casos expurgados")
+        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1", "1", "1", "1", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais, registro comercial, retomadas e casos expurgados")
         self.assertEqual(q("SELECT subject_id || ':' || coalesce(topic, '-') || ':' || coalesce(justification, '-') || ':' || jsonb_array_length(evidence) || ':' || severity FROM cases WHERE workspace_id = WS ORDER BY id").splitlines(),
                          ["I-OLD:-:-:0:high", "I-NEW:Boleto:Pediu o boleto:1:low"], "o caso fica, sem o que foi dito")
+        self.assertEqual(q("SELECT string_agg(name, ',') FROM attendants WHERE workspace_id = WS"), "Atendente Atual", "some o nome de quem não atende há 12 meses")
         self.assertEqual(q("SELECT coalesce(message, '-') || ':' || coalesce(reason, '-') || ':' || status FROM recovery_attempts WHERE workspace_id = WS ORDER BY id").splitlines(), ["-:-:shadow", "Oi Ciclano:Oi Ciclano:shadow"])
         self.assertEqual(q("SELECT coalesce(evidence_quote, '-') || ':' || (revoked_at IS NULL) FROM contact_opt_outs WHERE workspace_id = WS"), "-:true", "o pedido de não contato continua valendo")
         self.assertEqual(q("SELECT field || ':' || coalesce(value, '-') || ':' || coalesce(evidence_quote, '-') FROM commercial_fields WHERE workspace_id = WS ORDER BY field").splitlines(), ["budget:-:-", "need:vender:quero vender"])
