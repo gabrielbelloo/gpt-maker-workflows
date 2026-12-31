@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 — Automação 18: gargalos operacionais (Fase 6, D-078)
+- Migração `0015` (`messages.notification_type` e `attendants`), aplicada no banco local depois de backup.
+- `GPTM | ESTRATEGICO | GARGALOS | INDICADORES`, não ativado: 1ª resposta, espera por pessoa, duração e transferências por dia, alerta acima do p90 de 4 semanas e aba "Gargalos".
+- `SINCRONIZACAO | WORKSPACE` passa a guardar o tipo das notificações da conversa e o nome de quem atende; a retenção apaga o nome depois de 12 meses. **As versões ativas ainda são as anteriores.**
+- Descoberto na API: as notificações dizem quando houve pedido de pessoa e quem assumiu; `transferAt` é a última vez que alguém assumiu, não o pedido.
+- Corrigido na automação 4 (não ativada): transferência em que ninguém assumiu não era reconhecida pela API, e assumir sem escrever contava como resposta.
+
 ## 2026-12-31 (UTC) — Automação 4 medida com a conversa inteira
 - Com autorização: `GPTM | CORE | GPTMAKER | CLIENTE` republicado (cerca de 20 s fora do ar, nenhuma falha registrada) e teste real repetido: 20 de 20 atendimentos fictícios, 20 créditos.
 
