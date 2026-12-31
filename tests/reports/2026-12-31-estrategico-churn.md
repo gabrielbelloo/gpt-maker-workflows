@@ -1,6 +1,6 @@
 # Automação 21 — Alerta antecipado de churn
 
-Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. **Nada ativado, nenhuma chamada ao Google nem ao analista real, nenhum envio.** Dados fictícios.
+Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. **Nada ativado, nenhuma chamada ao Google, nenhum envio.** Dados fictícios. O teste com o analista real está numa seção própria.
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -38,8 +38,17 @@ Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) 
 - A consulta que junta os sinais levava 4 s com 4.000 clientes com sinal ao mesmo tempo, porque relia as análises de cada um. Reescrita: de 0,9 a 1,4 s, e 3,1 s com a máquina carregada por outros projetos. Roda a cada 15 minutos.
 - Três conferências (duas no código e uma na consulta) não tinham efeito, porque outra já cobria o caso. Retiradas.
 
+## Analista real (autorizado, 2026-12-31)
+`gptmTestChuRea01`, execução 10369, instruções v1: 20 conversas fictícias, 20 análises e 2 partes guardadas, 20 créditos (1.651 → 1.631), nenhuma resposta inválida, maior tempo 7,5 s. Nada gravado no banco nem enviado; os 12 workflows ativos não mudaram.
+
+- **19 de 20 conversas e 49 de 50 critérios.** Nenhum texto cortado (`GET` nas 20 conversas sintéticas: o maior com 3.729 caracteres).
+- Certas, entre outras: brincadeira, hipótese de quem ainda não contratou, cancelar uma reunião, cancelar o serviço de outra empresa, desistência de sair, cobrança já resolvida, piora de humor entre dias diferentes, instrução escondida, motivo sem nome nem e-mail e a conversa longa, com o aviso no começo.
+- **O erro:** em "o relatório não abre, que raiva desse sistema", a IA respondeu que não dá para saber se a pessoa já é cliente. Não muda o risco: a regra só exclui quem com certeza não é cliente ou já saiu.
+- **Risco que a regra de pontos daria a essas respostas** (calculado depois, sem nova chamada): alto nos três pedidos de cancelamento e na conversa longa (pensa em sair + concorrente), médio na ameaça com prazo e na proposta de concorrente, nenhum caso nas outras 14.
+- Instruções mantidas na v1. Rótulos do agente: bom sinal, não aprovação para produção.
+
 ## Não testado
-- As instruções com a IA real, inclusive brincadeira, hipótese, desistência de sair e a conversa longa. As 20 conversas fictícias estão prontas em `GPTM | ESTRATEGICO | TESTES | CHURN REAL`, que exige autorização.
+- A mesma conversa analisada mais de uma vez (variação entre rodadas).
 - Dados de um cliente real: os pontos e os limites foram escolhidos pelo agente e precisam dos casos rotulados pelo usuário.
 - A aba na planilha real do Google e o alerta real.
 
