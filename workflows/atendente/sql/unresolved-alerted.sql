@@ -1,4 +1,4 @@
--- Marca os casos cujo alerta já foi pedido (automação 4, D-076). $1: JSON [{workspace_id, case_id}].
+-- Marca os casos cujo alerta já foi pedido (automações 4 e 21, D-076 e D-080). $1: JSON [{workspace_id, case_id}].
 WITH u AS (
     UPDATE cases c SET alerted_at = now(), updated_at = now()
       FROM jsonb_to_recordset($1::jsonb) AS x(workspace_id text, case_id bigint)

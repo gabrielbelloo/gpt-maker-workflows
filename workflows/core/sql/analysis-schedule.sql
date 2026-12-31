@@ -1,6 +1,6 @@
 -- Agenda análises de todos os clientes ativos conforme tenant_configs.config.analysis.tasks:
 --   {"<tarefa>": {"trigger": "conversation_idle" | "conversation_daily" | "interaction_finished" | "opportunity_open", "prompt_version": "vN", "enabled": true}}
--- Conversa: due_at = última mensagem do cliente + idle_minutes (padrão 15; D-040); cada mensagem nova reprograma.
+-- Conversa: due_at = última mensagem do cliente + idle_minutes (padrão 15; D-040; a tarefa pode ter o seu, D-080); cada mensagem nova reprograma.
 -- Conversa por dia (D-079): due_at = 02h00 (Brasília) do dia seguinte à primeira mensagem nova do cliente, sem reprogramar; o que
 -- chegar até lá entra na mesma análise. Não depende de o atendimento ser encerrado.
 -- Fim de atendimento: due_at = agora, assim que a sincronização leu a conversa até o fim (resposta de pessoa da empresa só chega
@@ -22,7 +22,7 @@ cfg AS (
   WHERE t.status = 'active' AND jsonb_typeof(c.config->'analysis'->'tasks') = 'object'
 ),
 tasks AS (
-  SELECT cfg.workspace_id, cfg.idle, cfg.excluded_types, cfg.excluded_prefixes, e.key AS task, e.value->>'trigger' AS trig,
+  SELECT cfg.workspace_id, LEAST(GREATEST(COALESCE((e.value->>'idle_minutes')::int, cfg.idle), 1), 1440) AS idle, cfg.excluded_types, cfg.excluded_prefixes, e.key AS task, e.value->>'trigger' AS trig,
          LEAST(GREATEST(COALESCE((e.value->>'max_message_age_hours')::int, cfg.max_age), 1), 2160) AS max_age
   FROM cfg, jsonb_each(cfg.a->'tasks') AS e
   WHERE jsonb_typeof(e.value) = 'object'

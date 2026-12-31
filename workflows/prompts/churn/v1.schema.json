@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "x-evidence-role": "user",
+  "required": ["relationship", "signals", "mood_before", "reason", "justification"],
+  "additionalProperties": false,
+  "properties": {
+    "relationship": { "type": "string", "enum": ["customer", "prospect", "former", "unclear"] },
+    "signals": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["type", "confidence", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string", "enum": ["leaving", "thinking", "competitor", "billing", "upset"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    },
+    "mood_before": { "type": ["string", "null"], "enum": ["good", "neutral", "bad", null] },
+    "reason": { "type": ["string", "null"], "maxLength": 120 },
+    "justification": { "type": "string", "maxLength": 500 }
+  }
+}

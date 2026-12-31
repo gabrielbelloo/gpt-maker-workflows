@@ -74,6 +74,15 @@ const SHEET_TABS = {
     columns: [sys('item_id', 'ID', 60), sys('dito_em', 'Dito em', 130), sys('cliente', 'Cliente', 260), sys('categoria', 'Categoria', 220), sys('tipo', 'Tipo', 110),
       sys('resumo', 'Resumo', 300), sys('trecho', 'Trecho do cliente', 360), sys('agente', 'Agente', 150)],
   },
+  churn: {
+    sheet_id: 1000021, title: 'Retenção de clientes', key: 'case_id',
+    mark: { key: 'aberto_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('case_id', 'ID', 60), sys('aberto_em', 'Aberto em', 130), sys('risco', 'Risco', 80), sys('cliente', 'Cliente', 260), sys('motivo', 'Motivo', 220),
+      sys('justificativa', 'Justificativa', 400), sys('sinais', 'Sinais', 240), sys('trechos', 'Trechos do cliente', 340), sys('ultimo_sinal', 'Último sinal em', 130), sys('agente', 'Agente', 150),
+      sys('situacao', 'Situação', 190),
+      human('status', 'Status', 140, ['EM CONTATO', 'MANTIDO', 'PERDIDO', 'FALSO POSITIVO', 'ABERTO']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
   bottlenecks: {
     sheet_id: 1000018, title: 'Gargalos', key: 'dia',
     columns: [sys('dia', 'Dia', 100), sys('atendimentos', 'Atendimentos', 110), sys('resposta', '1ª resposta (min)', 120), sys('resposta_limite', 'Normal até (1ª resposta)', 150),

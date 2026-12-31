@@ -4,6 +4,7 @@
 -- Tarefas comerciais (intent, crm_extract, recovery_draft): só mensagens depois da última oportunidade fechada do chat; a compra
 -- já marcada como ganha ou perdida não volta a parecer uma intenção de agora (D-073).
 -- Voz do cliente (voc, D-079): só o que chegou depois da última análise pronta da conversa, com os 3 dias anteriores de contexto.
+-- Churn (D-080): os 30 dias até agora, inteiros: a análise mais nova vale no lugar das anteriores.
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
        c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
@@ -31,6 +32,7 @@ SELECT x.job_id,
                   AND (x.job_type <> 'voc' OR mm.sent_at > COALESCE((SELECT max(d.covered_until) FROM analysis_jobs d
                                                   WHERE d.workspace_id = x.workspace_id AND d.job_type = x.job_type AND d.subject_type = x.subject_type
                                                     AND d.subject_id = x.subject_id AND d.status = 'done') - interval '3 days', '-infinity'))
+                  AND (x.job_type <> 'churn' OR mm.sent_at > now() - interval '30 days')
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
                 LIMIT $2) m), '[]'::jsonb) AS messages,
        -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
