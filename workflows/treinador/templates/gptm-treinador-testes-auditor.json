@@ -1,0 +1,534 @@
+{
+  "id": "gptmTestAudit001",
+  "name": "GPTM | TREINADOR | TESTES | AUDITOR",
+  "nodes": [
+    {
+      "id": "24300000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM audit_recommendations WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM agent_snapshots WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM analyst_runs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM analysis_jobs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM external_actions WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM agents WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM tenants WHERE workspace_id = 'WSAUDTESTE';\nINSERT INTO tenants (workspace_id, name) VALUES ('WSAUDTESTE', 'Auditor (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSAUDTESTE', 1, true, $c${\"shadow_mode\": true, \"analysis\": {\"tasks\": {\"agent_audit\": {\"trigger\": \"agent_changed\", \"prompt_version\": \"v1\"}}}, \"alerts\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"sheets\": {\"spreadsheet_id\": \"planilha-ficticia-0001\"}, \"google_falso\": {\"id\": \"planilha-ficticia-0001\", \"sheets\": []}, \"cliente_falso\": {\"calls\": [], \"reads\": {\"/v2/agent/AGAUDITADO\": {\"status\": 200, \"data\": {\"id\": \"AGAUDITADO\", \"name\": \"AGAUDITADO\", \"status\": \"ACTIVE\", \"type\": \"SUPPORT\", \"communicationType\": \"FORMAL\", \"jobName\": \"Loja Teste\", \"jobDescription\": \"Loja de roupas.\", \"behavior\": \"Você atende os clientes da Loja Teste.\\nEm caso de reclamação, transfira para um atendente.\\nInforme sempre o prazo de troca quando perguntarem.\"}}, \"/v2/agent/AGAUDITADO/settings\": {\"status\": 200, \"data\": {\"prefferModel\": \"GPT_6_LUNA\", \"enabledHumanTransfer\": false, \"enabledEmoji\": true, \"enabledReminder\": false, \"maxDailyMessages\": null, \"maxDailyMessagesLimitAction\": null}}, \"/v2/agent/AGAUDITADO/intentions\": {\"status\": 200, \"data\": [{\"id\": \"I1\", \"type\": \"WEBHOOK\", \"active\": true, \"description\": \"Consultar pedido\", \"instructions\": \"Quando o cliente perguntar do pedido\", \"url\": \"\", \"headers\": [{\"name\": \"Authorization\", \"value\": \"SEGREDO-FICTICIO\"}], \"fields\": []}]}, \"/v2/agent/AGAUDITADO/trainings\": {\"status\": 200, \"data\": [{\"id\": \"T1\", \"type\": \"TEXT\", \"text\": \"O frete para a capital custa 20 reais e leva 3 dias.\"}, {\"id\": \"T2\", \"type\": \"TEXT\", \"text\": \"O frete para a capital custa 35 reais e leva 3 dias.\"}, {\"id\": \"T3\", \"type\": \"TEXT\", \"text\": \"Atendemos de segunda a sexta, das 9h às 18h.\"}, {\"id\": \"T4\", \"type\": \"TEXT\", \"text\": \"A loja funciona todos os dias, das 8h às 22h.\"}]}, \"/v2/agent/AGAUDITADO/idle-actions\": {\"status\": 200, \"data\": {\"actions\": [], \"finishAction\": null}}, \"/v2/agent/AGCOMFALHA\": {\"status\": 200, \"data\": {\"id\": \"AGCOMFALHA\", \"name\": \"AGCOMFALHA\", \"status\": \"ACTIVE\", \"type\": \"SUPPORT\", \"communicationType\": \"FORMAL\", \"jobName\": \"Loja Teste\", \"jobDescription\": \"Loja de roupas.\", \"behavior\": \"Você atende os clientes da Loja Teste.\\nEm caso de reclamação, transfira para um atendente.\\nInforme sempre o prazo de troca quando perguntarem.\"}}, \"/v2/agent/AGCOMFALHA/settings\": {\"status\": 200, \"data\": {\"prefferModel\": \"GPT_6_LUNA\", \"enabledHumanTransfer\": false, \"enabledEmoji\": true, \"enabledReminder\": false, \"maxDailyMessages\": null, \"maxDailyMessagesLimitAction\": null}}, \"/v2/agent/AGCOMFALHA/intentions\": {\"status\": 200, \"data\": []}, \"/v2/agent/AGCOMFALHA/trainings\": {\"status\": 503}, \"/v2/agent/AGCOMFALHA/idle-actions\": {\"status\": 200, \"data\": {\"actions\": [], \"finishAction\": null}}, \"/v2/agent/AGSUMIU\": {\"status\": 404}}}}$c$, 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, role, api_status) VALUES ('WSAUDTESTE', 'AGAUDITADO', 'Atendente Teste', 'analyzed', 'ACTIVE'), ('WSAUDTESTE', 'AGCOMFALHA', 'Vendedor Teste', 'analyzed', 'INACTIVE'), ('WSAUDTESTE', 'AGSUMIU', 'Antigo Teste', 'analyzed', 'ACTIVE'), ('WSAUDTESTE', 'AGANALISTA', 'Analista Teste', 'analyst', 'ACTIVE');\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000003",
+      "name": "Fatos antes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sql = {\"0\": \"\", \"1\": \"\", \"2\": \"UPDATE agent_snapshots SET checked_at = checked_at - interval '8 days', changed_at = changed_at - interval '8 days' WHERE workspace_id = 'WSAUDTESTE';\\nUPDATE audit_recommendations SET decided_at = decided_at - interval '4 days' WHERE workspace_id = 'WSAUDTESTE' AND decided_at IS NOT NULL;\\nUPDATE tenant_configs SET config = jsonb_set(config, '{cliente_falso,reads,/v2/agent/AGAUDITADO/trainings}', $r${\\\"status\\\": 200, \\\"data\\\": [{\\\"id\\\": \\\"T2\\\", \\\"type\\\": \\\"TEXT\\\", \\\"text\\\": \\\"O frete para a capital custa 35 reais e leva 3 dias.\\\"}, {\\\"id\\\": \\\"T3\\\", \\\"type\\\": \\\"TEXT\\\", \\\"text\\\": \\\"Atendemos de segunda a sexta, das 9h às 18h.\\\"}]}$r$::jsonb) WHERE workspace_id = 'WSAUDTESTE' AND active;\\nUPDATE tenant_configs SET config = jsonb_set(config, '{cliente_falso,reads,/v2/agent/AGCOMFALHA/trainings}', $r${\\\"status\\\": 200, \\\"data\\\": []}$r$::jsonb) WHERE workspace_id = 'WSAUDTESTE' AND active;\\n\", \"3\": \"\"};\nreturn [{ json: { sql: sql[String($runIndex)] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000004",
+      "name": "Gravar antes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000005",
+      "name": "Escopo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSAUDTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000006",
+      "name": "Auditar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-cliente-falso:treinador/gptm-treinador-auditor-analise.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000007",
+      "name": "Fatos entre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sql = {\"0\": \"WITH s AS (SELECT * FROM agent_snapshots WHERE workspace_id = 'WSAUDTESTE' AND agent_id = 'AGAUDITADO'), r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSAUDTESTE', 'agent_audit', 'v1', 'WSAUDTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, $o${\\\"findings\\\": [{\\\"kind\\\": \\\"contradiction\\\", \\\"priority\\\": \\\"high\\\", \\\"confidence\\\": 0.9, \\\"finding\\\": \\\"Há dois horários diferentes.\\\", \\\"recommendation\\\": \\\"Confirme e corrija.\\\", \\\"evidence\\\": [{\\\"message_id\\\": \\\"training:T3\\\", \\\"quote\\\": \\\"de segunda a sexta, das 9h às 18h\\\"}, {\\\"message_id\\\": \\\"training:T4\\\", \\\"quote\\\": \\\"todos os dias, das 8h às 22h\\\"}]}, {\\\"kind\\\": \\\"gap\\\", \\\"priority\\\": \\\"medium\\\", \\\"confidence\\\": 0.9, \\\"finding\\\": \\\"O prazo de troca não está em nenhum texto.\\\", \\\"recommendation\\\": \\\"Confirme e corrija.\\\", \\\"evidence\\\": [{\\\"message_id\\\": \\\"behavior\\\", \\\"quote\\\": \\\"Informe sempre o prazo de troca\\\"}]}, {\\\"kind\\\": \\\"contradiction\\\", \\\"priority\\\": \\\"high\\\", \\\"confidence\\\": 0.9, \\\"finding\\\": \\\"Contradição sem o outro lado.\\\", \\\"recommendation\\\": \\\"Confirme e corrija.\\\", \\\"evidence\\\": [{\\\"message_id\\\": \\\"behavior\\\", \\\"quote\\\": \\\"transfira para um atendente\\\"}]}]}$o$::jsonb) RETURNING id) INSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSAUDTESTE', 'agent_audit', 'agent', 'AGAUDITADO', s.changed_at, now(), 'done', r.id, now() FROM s, r;\\n\", \"1\": \"\", \"2\": \"WITH s AS (SELECT * FROM agent_snapshots WHERE workspace_id = 'WSAUDTESTE' AND agent_id = 'AGAUDITADO'), r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSAUDTESTE', 'agent_audit', 'v1', 'WSAUDTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, $o${\\\"findings\\\": []}$o$::jsonb) RETURNING id) INSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSAUDTESTE', 'agent_audit', 'agent', 'AGAUDITADO', s.changed_at, now(), 'done', r.id, now() FROM s, r;\\n\", \"3\": \"\"};\nreturn [{ json: { sql: sql[String($runIndex)] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000008",
+      "name": "Gravar entre",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000009",
+      "name": "Escopo de novo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSAUDTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000010",
+      "name": "Recomendar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:treinador/gptm-treinador-auditor-recomendacoes.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000011",
+      "name": "Ler planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config->'google_falso' AS state FROM tenant_configs WHERE workspace_id = 'WSAUDTESTE' AND active;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000012",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que uma pessoa faria na planilha depois de cada passada.\nconst step = $runIndex;\nlet state = $input.first().json.state;\nif (typeof state === 'string') state = JSON.parse(state);\nif (step === 0) {\n  const rows = state.sheets.find((s) => s.rows[0].some((c) => c.v === 'O que foi encontrado')).rows, col = (t) => rows[0].findIndex((c) => c.v === t);\n  const set = (r, t, v) => { while (r.length <= col(t)) r.push({}); r[col(t)] = Object.assign({}, r[col(t)], { v }); };\n  const row = (text) => rows.find((r) => String((r[col('O que foi encontrado')] || {}).v).includes(text));\n  set(row('dois horários'), 'Status', 'APLICADA'); set(row('dois horários'), 'Responsável', 'Pessoa Teste');\n  set(row('transferência'), 'Status', 'APLICADA'); set(row('transferência'), 'Responsável', 'Pessoa Teste');\n  set(row('endereço'), 'Status', 'DESCARTADA'); set(row('endereço'), 'Responsável', 'Pessoa Teste');\n  set(row('prazo de troca'), 'Status', 'DESCARTADA');\n}\nreturn [{ json: { state: JSON.stringify(state), step } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000013",
+      "name": "Guardar planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tenant_configs SET config = jsonb_set(config, '{google_falso}', $1::jsonb) WHERE workspace_id = 'WSAUDTESTE' AND active;",
+        "options": {
+          "queryReplacement": "={{ [ $json.state ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000014",
+      "name": "Acabou",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $runIndex < 3 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000015",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3080,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('agent', agent_id, 'print', fingerprint, 'source', source, 'status', status, 'by', decided_by, 'back', reopened_at IS NOT NULL) ORDER BY id) FROM audit_recommendations WHERE workspace_id = 'WSAUDTESTE') AS recs,\n (SELECT jsonb_object_agg(agent_id, jsonb_build_object('items', jsonb_array_length(items), 'removed', removed, 'secret', items::text ~ 'SEGREDO')) FROM agent_snapshots WHERE workspace_id = 'WSAUDTESTE') AS snaps,\n (SELECT config->'cliente_falso'->'calls' FROM tenant_configs WHERE workspace_id = 'WSAUDTESTE' AND active) AS calls, (SELECT count(*) FROM external_actions WHERE workspace_id = 'WSAUDTESTE') AS actions,\n (SELECT config->'google_falso' FROM tenant_configs WHERE workspace_id = 'WSAUDTESTE' AND active) AS google, (SELECT count(*) FROM processing_failures WHERE workspace_id = 'WSAUDTESTE' AND error_message LIKE '%AGCOMFALHA%') AS failures;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000016",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const c = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst recs = j(c.recs), snaps = j(c.snaps), calls = j(c.calls), g = j(c.google), a = [0, 1, 2, 3].map((i) => $('Auditar').all(0, i)[0].json), r = [0, 1, 2, 3].map((i) => $('Recomendar').all(0, i)[0].json);\nconst of = (agent, start) => recs.find((q) => q.agent === agent && q.print.startsWith(start)) || {}, OK = 'AGAUDITADO';\nconst table = (title) => { const [head, ...rows] = (g.sheets.find((s) => s.rows[0].some((q) => q.v === title)) || { rows: [[]] }).rows; return rows.map((q) => Object.fromEntries(head.map((t, k) => [t.v, (q[k] || {}).v]))); };\nconst list = table('O que foi encontrado'), agents = table('Textos mudaram em'), row = (text) => list.find((q) => q.Agente === 'Atendente Teste' && String(q['O que foi encontrado']).includes(text)) || {};\nconst checks = [\n  ['primeira passada: 3 agentes, um falha, 3 regras no agente lido', a[0].agents === 3 && a[0].checked === 2 && a[0].opened === 3 && a[0].failures === 1 && Number(c.failures) >= 1, a[0]],\n  ['analise da IA abre 2 e descarta a contradicao de um lado so', r[0].analyses === 1 && r[0].opened === 2 && r[0].failures === 0 && r[0].rows_added === 5 + 2, r[0]],\n  ['segunda passada: so o que falhou e lido de novo; status sem responsavel nao vale', a[1].agents === 1 && a[1].failures === 1 && r[1].decisions === 3 && r[1].analyses === 0, { a: a[1], r: r[1] }],\n  ['uma semana depois: o corrigido some, a transferencia volta, a descartada fica', a[2].agents === 3 && a[2].checked === 3 && of(OK, 'rule:training_numbers').status === 'gone' && of(OK, 'rule:transfer_off').status === 'open' && of(OK, 'rule:transfer_off').back && of(OK, 'rule:intention_url').status === 'dismissed', { a: a[2], recs }],\n  ['horario marcado como aplicado some na analise nova', of(OK, 'ai:training:T3').status === 'gone' && of(OK, 'ai:training:T3').by === 'Pessoa Teste' && String(row('dois horários')['Situação']).startsWith('Resolvida: não aparece mais'), { v: of(OK, 'ai:training:T3'), l: row('dois horários') }],\n  ['agente que voltou a responder e verificado e mostra a lacuna', of('AGCOMFALHA', 'rule:no_knowledge').status === 'open' && snaps.AGCOMFALHA.items > 0, { snaps }],\n  ['agente apagado no GPT Maker nao e falha', snaps.AGSUMIU.removed === true && (agents.find((q) => q.Agente === 'Antigo Teste') || {})['Situação'] === 'Não existe mais no GPT Maker', { snaps, agents }],\n  ['repetir nao muda nada', a[3].agents === 0 && r[3].analyses + r[3].opened + r[3].reopened + r[3].gone + r[3].decisions + r[3].rows_added + r[3].rows_updated + r[3].rows_deleted + r[3].failures === 0, { a: a[3], r: r[3] }],\n  ['marcacao antiga e limpa quando a recomendacao volta', row('transferência')['Situação'] === 'Voltou a aparecer' && !row('transferência').Status && String(row('transferência').Aviso).startsWith('A linha mudou'), row('transferência')],\n  ['so GET na API, nada pedido a ninguem, analista de fora e segredo da intencao nunca guardado', calls.length > 0 && calls.every((q) => q.startsWith('GET /v2/agent/') && !q.includes('AGANALISTA')) && Number(c.actions) === 0 && !Object.values(snaps).some((q) => q.secret) && !JSON.stringify(g).includes('SEGREDO'), { calls }],\n];\nconst failed = checks.filter((q) => !q[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000017",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3520,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM audit_recommendations WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM agent_snapshots WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM analyst_runs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM analysis_jobs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM external_actions WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM agents WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSAUDTESTE';\nDELETE FROM tenants WHERE workspace_id = 'WSAUDTESTE';\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24300000-0000-4000-8000-000000000018",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Fatos antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fatos antes": {
+      "main": [
+        [
+          {
+            "node": "Gravar antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar antes": {
+      "main": [
+        [
+          {
+            "node": "Escopo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo": {
+      "main": [
+        [
+          {
+            "node": "Auditar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auditar": {
+      "main": [
+        [
+          {
+            "node": "Fatos entre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fatos entre": {
+      "main": [
+        [
+          {
+            "node": "Gravar entre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar entre": {
+      "main": [
+        [
+          {
+            "node": "Escopo de novo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo de novo": {
+      "main": [
+        [
+          {
+            "node": "Recomendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recomendar": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Guardar planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Acabou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acabou": {
+      "main": [
+        [
+          {
+            "node": "Fatos antes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -35,4 +35,4 @@ Estado em 2026-12-18. "Confirmado" só após teste registrado.
 | 21 | onNewMessage, onFinishInteraction | mensagens | sim | sim | sim | — |
 | 9 | onLackKnowLedge | treinamentos, POST treinamento | sim | sim (aprovação) | — | — |
 | 10 | — | conversa, treinamentos | sim (avaliação) | sim | — | — |
-| 24 | — | agentes, settings, intenções, treinamentos | sim | sim | — | — |
+| 24 | — | agente, settings, intenções, treinamentos, idle-actions (só `GET`) | sim | sim | — | status da recomendação (aba "Auditoria de agentes") |

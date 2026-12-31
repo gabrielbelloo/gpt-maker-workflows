@@ -28,7 +28,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 | Agentes | `GET /v2/workspace/{workspaceId}/agents`, `GET /v2/agent/{agentId}` | doc | 24, cadastro |
 | Config. agente | `GET /v2/agent/{agentId}/settings` (inclui `prefferModel`, `enabledHumanTransfer`, `maxDailyMessages`…) | doc | 24, analistas |
 | Config. agente (escrita) | `PUT /v2/agent/{agentId}/settings` | doc | Analistas (com autorização) |
-| Ações de inatividade | `GET`/`POST`/`PUT`/`DELETE /v2/agent/{agentId}/idle-actions` → `actions[]{seconds, type, instructions}`, `finishAction{seconds}` | doc | Conferir o analista (só `GET`; escrita com autorização) |
+| Ações de inatividade | `GET`/`POST`/`PUT`/`DELETE /v2/agent/{agentId}/idle-actions` → `actions[]{seconds, type, instructions}`, `finishAction{seconds}` | doc | 24 e conferência do analista (só `GET`; escrita com autorização) |
 | Criar agente | `POST /v2/workspace/{workspaceId}/agents` (name, behavior, communicationType, type, job*) | doc | PoC analista (autorizada) |
 | Webhooks agente | `GET`/`PUT /v2/agent/{agentId}/webhooks` (uma URL por evento) | doc | Ingestão (PUT com autorização) |
 | Conversa | `POST /v2/agent/{agentId}/conversation` (`contextId`, `prompt`, opcional `callbackUrl`, `chatName`, `phone`…) → `message`, `images`, `audios`, `documents` | doc | Analistas IA, 10 |
@@ -58,8 +58,9 @@ Modelos (`prefferModel`) incluem `CLAUDE_5_5_HAIKU`, `CLAUDE_5_5_SONNET`, `CLAUD
 | `GET /v2/agent/{id}/settings` | 200 | Chaves extras não documentadas: `enabledContactFields`, `resumeTransferHumanAI` |
 | `GET /v2/agent/{id}/idle-actions` | 200 | Cada `SEND_MESSAGE` disparada manda uma mensagem do agente e gasta 1 crédito, também em chat criado pela API (2026-12-30). Não aparece em `/settings` nem em `/agent/{id}`. `PUT` com `actions: []` e `finishAction` retira as ações e mantém o encerramento (confirmado por teste, 2026-12-30) |
 | `GET /v2/agent/{id}/webhooks` | 200 | Objeto com as 8 chaves de evento; todas `null` quando não configuradas |
-| `GET /v2/agent/{id}/intentions` | 200, `{data:[], count}` | Intenção = chamada HTTP configurada (`url`, `httpMethod`, `requestBody`, `instructions`…) |
-| `GET /v2/agent/{id}/trainings` | 200, `{data:[], count}` | Tipos observados: só `TEXT` |
+| `GET /v2/agent/{id}/intentions` | 200, `{data:[], count}` | Aceita `page`/`pageSize`; página vazia ao passar do fim (teste, 2026-12-31). `description` = nome, `instructions` = quando usar, `details`, `fields[]`, `active`, `type`: `WEBHOOK` (chamada HTTP: `url`, `httpMethod`, `headers`, `params`, `requestBody`) ou `INSTRUCTIONS` (observado, não documentado: `url` vazia é normal). Endereço e cabeçalhos podem conter chave de acesso |
+| `GET /v2/agent/{id}/trainings` | 200, `{data:[], count}` | Aceita `page`/`pageSize`; página vazia ao passar do fim (teste, 2026-12-31). Tipos observados: só `TEXT`. `WEBSITE`, `VIDEO` e `DOCUMENT` são documentados, mas sem campo com o conteúdo lido (**limitação** para a 9 e a 24) |
+| Regras de transferência | — | **Limitação**: a documentação só traz a criação (`POST`), sem leitura; a 24 não as confere |
 | `GET /v2/agent/{id}/credits-spent?year&month` | 200 | `{total, data:[{year,month,day,model,credits}]}` — consumo por dia **e por modelo**. Dia em horário de Brasília (inferido por teste, 2026-12-22); `year` obrigatório (400 sem ele); sem consumo → `data: []`; agente inexistente → 400 com corpo vazio |
 | `GET /v2/workspace/{id}/chats` | 200, **lista direta** (sem `data`) | `page`/`pageSize` aceitos; página vazia ao passar do fim. Campos extras: `contactId`, `channelId`, `type` (API/WIDGET/Z_API), `conversationType`, `lastMessageMetadata`… |
 | `GET /v2/chat/{id}/messages` | 200, lista | `role`: user/assistant/system; `type`: TEXT/NOTIFICATION; `time` epoch ms; `metadata.protocol` |

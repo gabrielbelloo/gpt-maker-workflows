@@ -1,5 +1,5 @@
 -- Agenda análises de todos os clientes ativos conforme tenant_configs.config.analysis.tasks:
---   {"<tarefa>": {"trigger": "conversation_idle" | "conversation_daily" | "interaction_finished" | "opportunity_open", "prompt_version": "vN", "enabled": true}}
+--   {"<tarefa>": {"trigger": "conversation_idle" | "conversation_daily" | "interaction_finished" | "opportunity_open" | "agent_changed", "prompt_version": "vN", "enabled": true}}
 -- Conversa: due_at = última mensagem do cliente + idle_minutes (padrão 15; D-040; a tarefa pode ter o seu, D-080); cada mensagem nova reprograma.
 -- Conversa por dia (D-079): due_at = 02h00 (Brasília) do dia seguinte à primeira mensagem nova do cliente, sem reprogramar; o que
 -- chegar até lá entra na mesma análise. Não depende de o atendimento ser encerrado.
@@ -10,6 +10,8 @@
 -- não reagenda o que um job já cobre (covered_until).
 -- Oportunidade aberta: due_at = agora, uma vez por mensagem nova do cliente que o radar já analisou (D-074). Conversa sem
 -- oportunidade não gasta crédito; os filtros de agente, canal e tráfego sintético já valeram para o radar.
+-- Agente mudou: due_at = agora, uma vez por versão dos textos do agente (agent_snapshots.changed_at, D-082). Texto igual não gasta
+-- crédito; análise que falhou é tentada de novo depois da próxima verificação semanal.
 WITH
 cfg AS (
   SELECT t.workspace_id, c.config->'analysis' AS a,
@@ -26,7 +28,7 @@ tasks AS (
          LEAST(GREATEST(COALESCE((e.value->>'max_message_age_hours')::int, cfg.max_age), 1), 2160) AS max_age
   FROM cfg, jsonb_each(cfg.a->'tasks') AS e
   WHERE jsonb_typeof(e.value) = 'object'
-    AND e.value->>'trigger' IN ('conversation_idle', 'conversation_daily', 'interaction_finished', 'opportunity_open')
+    AND e.value->>'trigger' IN ('conversation_idle', 'conversation_daily', 'interaction_finished', 'opportunity_open', 'agent_changed')
     AND COALESCE(e.value->>'enabled', 'true') <> 'false'
     AND e.key ~ '^[a-z][a-z0-9_]{0,39}$'
 ),
@@ -110,8 +112,24 @@ opp_up AS (
     SET covered_until = EXCLUDED.covered_until, updated_at = now()
     WHERE EXCLUDED.covered_until > j.covered_until
   RETURNING (xmax = 0) AS inserted
+),
+agent_up AS (
+  INSERT INTO analysis_jobs AS j (workspace_id, job_type, subject_type, subject_id, covered_until, due_at)
+  SELECT tk.workspace_id, tk.task, 'agent', s.agent_id, s.changed_at, now()
+  FROM tasks tk
+  JOIN agent_snapshots s ON s.workspace_id = tk.workspace_id AND s.items <> '[]'::jsonb
+  JOIN agents ag ON ag.workspace_id = s.workspace_id AND ag.agent_id = s.agent_id AND ag.role = 'analyzed'
+  WHERE tk.trig = 'agent_changed'
+    AND NOT EXISTS (SELECT 1 FROM analysis_jobs x
+                     WHERE x.workspace_id = s.workspace_id AND x.job_type = tk.task AND x.subject_type = 'agent' AND x.subject_id = s.agent_id
+                       AND x.covered_until >= s.changed_at AND (x.status IN ('running', 'done') OR (x.status <> 'pending' AND x.finished_at > s.checked_at)))
+  ON CONFLICT (workspace_id, job_type, subject_type, subject_id) WHERE status = 'pending' DO UPDATE
+    SET covered_until = EXCLUDED.covered_until, updated_at = now()
+    WHERE EXCLUDED.covered_until > j.covered_until
+  RETURNING (xmax = 0) AS inserted
 )
 SELECT (SELECT count(*) FROM conv_up WHERE inserted) + (SELECT count(*) FROM day_up WHERE inserted) AS conversation_jobs_created,
        (SELECT count(*) FROM conv_up WHERE NOT inserted) + (SELECT count(*) FROM day_up WHERE NOT inserted) AS conversation_jobs_rescheduled,
        (SELECT count(*) FROM fin_up) AS interaction_jobs_created,
-       (SELECT count(*) FROM opp_up WHERE inserted) AS opportunity_jobs_created;
+       (SELECT count(*) FROM opp_up WHERE inserted) AS opportunity_jobs_created,
+       (SELECT count(*) FROM agent_up WHERE inserted) AS agent_jobs_created;

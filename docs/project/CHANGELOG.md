@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 — Automação 24: auditor de agentes (Fase 7, D-082)
+- Migração `0018` (`agent_snapshots`, `audit_recommendations` e o assunto `agent` em `analysis_jobs`), aplicada no banco local depois de backup.
+- `GPTM | TREINADOR | AUDITOR | ANALISE` e `| RECOMENDACOES`, não ativados: leitura semanal de cada agente (só `GET`), regras fixas, recomendações na aba "Auditoria de agentes" e situação de cada agente em "Agentes verificados". Nada é alterado no GPT Maker.
+- Tarefa `agent_audit` v1 em `workflows/prompts/` e gatilho `agent_changed` no agendamento: a IA só lê o agente quando os textos mudam.
+- `GPTM | TREINADOR | TESTES | AUDITOR REAL` pronto e não executado: 16 agentes fictícios para o analista real, com autorização.
+- API: paginação de intenções e treinamentos confirmada; conteúdo de site, vídeo e documento e regras de transferência não podem ser lidos.
+
 ## 2026-12-31 — Automação 8: origem e conversão (Fase 6, D-081)
 - `GPTM | ESTRATEGICO | ORIGEM | RELATORIO`, não ativado: contatos novos por mês de chegada, com origem informada pelo GPT Maker, anúncio, canal, agente, comportamento e resultado marcado por pessoa. Aba "Origem dos contatos" em `sheets.js`.
 - Sem migração: a tabela `contact_origins` e o workflow `ATRIBUICAO`, previstos na Fase 1, não foram necessários.

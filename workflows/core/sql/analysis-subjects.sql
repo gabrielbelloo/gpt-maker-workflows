@@ -5,6 +5,8 @@
 -- já marcada como ganha ou perdida não volta a parecer uma intenção de agora (D-073).
 -- Voz do cliente (voc, D-079): só o que chegou depois da última análise pronta da conversa, com os 3 dias anteriores de contexto.
 -- Churn (D-080): os 30 dias até agora, inteiros: a análise mais nova vale no lugar das anteriores.
+-- Agente (agent_audit, D-082): não há conversa; cada texto da última verificação do agente entra como uma mensagem, sem data e na
+-- ordem gravada (se não couber tudo, saem os primeiros, que são os treinamentos).
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
        c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
@@ -18,7 +20,11 @@ SELECT x.job_id,
        COALESCE(c.config->'analysis'->>'workspace_id' = x.workspace_id
         OR EXISTS (SELECT 1 FROM tenants h WHERE h.workspace_id = c.config->'analysis'->>'workspace_id'
                      AND h.analysis_host AND h.status = 'active'), false) AS analysis_allowed,
-       COALESCE((
+       COALESCE(CASE WHEN x.subject_type = 'agent' THEN (
+         SELECT jsonb_agg(jsonb_build_object('id', e.item->>'id', 'role', 'user', 'type', e.item->>'type', 'text', e.item->>'text', 'sent_at', NULL) ORDER BY e.n)
+           FROM agent_snapshots s, jsonb_array_elements(s.items) WITH ORDINALITY AS e(item, n)
+          WHERE s.workspace_id = x.workspace_id AND s.agent_id = x.subject_id)
+       ELSE (
          SELECT jsonb_agg(jsonb_build_object('id', m.message_id, 'role', m.role, 'type', m.message_type, 'text', m.text,
                                              'sent_at', m.sent_at) ORDER BY m.sent_at, m.sequence NULLS LAST, m.message_id)
          FROM (SELECT mm.* FROM messages mm
@@ -34,7 +40,7 @@ SELECT x.job_id,
                                                     AND d.subject_id = x.subject_id AND d.status = 'done') - interval '3 days', '-infinity'))
                   AND (x.job_type <> 'churn' OR mm.sent_at > now() - interval '30 days')
                 ORDER BY mm.sent_at DESC, mm.sequence DESC NULLS LAST
-                LIMIT $2) m), '[]'::jsonb) AS messages,
+                LIMIT $2) m) END, '[]'::jsonb) AS messages,
        -- Regras do cliente para a tarefa; ao modelo só vão os campos que o prompt pede (x-context do schema).
        -- crm_extract e recovery_draft herdam os campos de rules.intent (os produtos são os mesmos).
        CASE WHEN x.job_type IN ('crm_extract', 'recovery_draft') THEN COALESCE(c.config->'rules'->'intent', '{}') || COALESCE(c.config->'rules'->x.job_type, '{}')

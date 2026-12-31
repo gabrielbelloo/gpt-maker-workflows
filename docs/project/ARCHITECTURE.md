@@ -94,7 +94,7 @@ Workflows são versionados como JSON em `workflows/<modulo>/`, importados no n8n
 | 8 | `GPTM \| ESTRATEGICO \| ORIGEM \| RELATORIO` ✅ | Todo dia às 09h10 e 15h10: contatos novos por mês de chegada (o atual e os 3 anteriores), por origem informada no webhook, anúncio, canal e agente, com comportamento e resultado marcado por pessoa → aba "Origem dos contatos", só contagens. Sem IA e sem alerta (D-081) |
 | 9 | `GPTM \| TREINADOR \| CONHECIMENTO \| REGISTRO`, `… \| SUGESTAO` | `onLackKnowLedge` → pergunta; semanal: agrupamento (IA) → causa (treinamento ausente, confuso, comportamento) com base nos treinamentos e docs públicas → rascunho com fontes → aprovação → `POST` treinamento |
 | 10 | `GPTM \| TREINADOR \| LABORATORIO \| EXECUCAO` | Semanal e após mudança de treinamento: perguntas de referência aprovadas → `/conversation` no agente com `gptm-lab-*` → critérios determinísticos + nota do analista → regressão comparada à execução anterior |
-| 24 | `GPTM \| TREINADOR \| AUDITOR \| ANALISE` | Semanal: configuração, comportamento, intenções e treinamentos → checagens determinísticas (duplicatas, campos vazios, intenção sem URL…) + análise de contradições (IA) → recomendações priorizadas; nunca aplica |
+| 24 | `GPTM \| TREINADOR \| AUDITOR \| ANALISE` ✅, `… \| RECOMENDACOES` ✅ | Uma vez por semana e por agente: leitura (só `GET`) de configurações, comportamento, intenções e treinamentos → regras fixas; textos que mudaram → tarefa `agent_audit` (IA). A cada 30 minutos: recomendações priorizadas na aba "Auditoria de agentes", com status de uma pessoa; nunca aplica (D-082) |
 
 ## 6. Contrato canônico de CRM
 
