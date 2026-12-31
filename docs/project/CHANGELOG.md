@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-31 (UTC) — Automação 4 medida com a conversa inteira
+- Com autorização: `GPTM | CORE | GPTMAKER | CLIENTE` republicado (cerca de 20 s fora do ar, nenhuma falha registrada) e teste real repetido: 20 de 20 atendimentos fictícios, 20 créditos.
+
 ## 2026-12-30 — Conversas longas no analista (D-077)
 - Com autorização, no analista do sandbox: 20 textos guardados com `add-message` (0 crédito) e 4 análises (4 créditos). A IA leu conversas de 3 e de 12 partes por inteiro.
 - `ANALISTA | CHAMADA`: pedido acima de 4.000 caracteres vai em partes; parte que falha anula a resposta. `GPTMAKER | CLIENTE`: aceita `add-message` só para analista e recusa texto acima de 4.196 caracteres. **A versão ativa do cliente ainda é a anterior.**

@@ -20,6 +20,6 @@ Limite autorizado: 20 `add-message`, 8 análises e 30 créditos. Usado: 20, 4 e 
 - Regressão no n8n: `gptmTestAnalis01` 10/10 (6987), `gptmTestConfer01` 8/8 (6998) e `gptmTestGptmCli1` 8/8 (7011, só leituras no sandbox).
 
 ## Limites
-- Dados do cliente em partes (lista grande de produtos, por exemplo) só foram testados sem a IA real.
+- Dados do cliente em partes: com a IA real, só listas pequenas (os atendimentos anteriores dos dois casos "voltou", lidos certo). Uma lista grande de produtos ainda não foi testada com ela.
 - Acima de 12 partes não foi testado: as mensagens mais antigas ficam de fora.
-- O caminho completo (n8n → cliente publicado → GPT Maker) só pode ser testado depois de republicar o `GPTMAKER | CLIENTE`.
+- Caminho completo (n8n → cliente publicado → GPT Maker) testado em 2026-12-31 (UTC), depois de republicar o `GPTMAKER | CLIENTE`: 20 atendimentos, 19 deles em partes, nenhum cortado (execução 7144 da automação 4).
