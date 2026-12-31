@@ -53,3 +53,33 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 ### Testes da automação 18
 - `GPTM | ESTRATEGICO | TESTES | GARGALOS` (`gptmTestGarga001`): cenário fictício, Google falso, alerta que nasce `suppressed`.
 - `tests/workflows/bottlenecks.test.mjs` e `tests/db/test_bottlenecks.py`.
+
+## Automação 7 — voz do cliente (D-079)
+
+### GPTM | ESTRATEGICO | VOC | CLASSIFICACAO (`gptmEstVocCla01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | A cada 15 minutos e "Entrada de teste" (`only_workspace`) |
+| Fonte | Análises `voc` prontas da fila do analista: uma por conversa e por dia em que o cliente escreveu (`conversation_daily`), com ou sem atendimento encerrado |
+| Menções | Tipo, assunto, resumo de até 200 caracteres e a mensagem do cliente que comprova. Confiança mínima 0,6; sem evidência, descarta. Fala já contada numa análise anterior não conta de novo |
+| Categorias | Assunto que não existe entra como sugestão. Aba "Categorias": sugeridas por pelo menos 2 clientes (`rules.voc.min_people`), aprovadas, e recusadas ou juntadas nos últimos 30 dias. Decisões `APROVAR`, `JUNTAR` e `RECUSAR`, com Responsável. No máximo 80 aprovadas: é o que vai no pedido à IA |
+| Falhas | Gravação, leitura ou decisão que falha vai para `processing_failures`, sem parar os outros clientes. Decisão não aplicada fica na planilha com o motivo em "Aviso" |
+| Dados pessoais | Assunto, resumo e trecho mascarados (telefone e e-mail). A retenção apaga resumo e trecho depois de 12 meses |
+
+### GPTM | ESTRATEGICO | VOC | RELATORIO (`gptmEstVocRel01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | Todo dia às 09h00 e 15h00 (Brasília) e "Entrada de teste". Refaz as 4 últimas semanas fechadas com as categorias de agora; repetir não muda nada |
+| Aba "Voz do cliente" | Uma linha por semana com o total e uma por categoria aprovada: clientes diferentes, proporção, reclamações, dificuldades, necessidades, elogios, tendência e problema recorrente. Só contagens. "Menções fora das categorias aprovadas" mostra o que ainda espera decisão |
+| Tendência | Proporção da semana contra a das 4 anteriores juntas: 1,5× ou mais é "Subindo", 0,5× ou menos é "Caindo", sempre com pelo menos 3 clientes de diferença. Menos de 20 clientes antes: "Sem histórico" |
+| Problema recorrente | Reclamação ou dificuldade em pelo menos 3 das últimas 4 semanas, com 3 clientes ou mais |
+| Aba "Falas de clientes" | As falas dos últimos 28 dias (até 500), com cliente, assunto, trecho e agente. A linha sai da aba depois disso |
+
+### Testes da automação 7
+- `GPTM | ESTRATEGICO | TESTES | VOC` (`gptmTestVoc00001`): cenário fictício com o Google falso.
+- `GPTM | ESTRATEGICO | TESTES | VOC REAL` (`gptmTestVocRea01`): 16 conversas fictícias no analista real. Gasta créditos: exige autorização. Não grava no banco.
+- `tests/workflows/voc.test.mjs` e `tests/db/test_voc.py`.

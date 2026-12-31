@@ -1,0 +1,665 @@
+{
+  "id": "gptmTestVoc00001",
+  "name": "GPTM | ESTRATEGICO | TESTES | VOC",
+  "nodes": [
+    {
+      "id": "7a300000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM voc_items WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM voc_categories WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM messages WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM chats WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM contacts WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM agents WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM tenants WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nINSERT INTO tenants (workspace_id, name) VALUES ('WSVOCTESTE', 'Voz do cliente (ficticio)'), ('WSVOCSEMPLAN', 'Sem planilha (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSVOCTESTE', 1, true, $c${\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"sheets\": {\"spreadsheet_id\": \"planilha-ficticia-0001\"}, \"google_falso\": {\"id\": \"planilha-ficticia-0001\", \"sheets\": []}}$c$, 'teste'), ('WSVOCSEMPLAN', 1, true, $c${\"shadow_mode\": true, \"analysis\": {}, \"alerts\": {}, \"crm\": {}, \"rules\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"sheets\": {}}$c$, 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('WSVOCTESTE', 'AGFICTICIO', 'Suporte Teste', 'analyzed');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCTESTE', 'CT-A', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCTESTE', 'CH-A', 'CT-A', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCTESTE', 'CT-B', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCTESTE', 'CH-B', 'CT-B', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCTESTE', 'CT-C', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCTESTE', 'CH-C', 'CT-C', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCTESTE', 'CT-D', 'Rui Teste', '+5511900001237');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCTESTE', 'CH-D', 'CT-D', 'AGFICTICIO', 'Z_API');\nINSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('WSVOCSEMPLAN', 'AGFICTICIO', 'Suporte Teste', 'analyzed');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCSEMPLAN', 'CT-A', 'Maria Teste', '+5511900001234');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCSEMPLAN', 'CH-A', 'CT-A', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCSEMPLAN', 'CT-B', 'Joao Teste', '+5511900001235');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCSEMPLAN', 'CH-B', 'CT-B', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCSEMPLAN', 'CT-C', 'Ana Teste', '+5511900001236');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCSEMPLAN', 'CH-C', 'CT-C', 'AGFICTICIO', 'Z_API');\nINSERT INTO contacts (workspace_id, contact_id, name, phone_e164) VALUES ('WSVOCSEMPLAN', 'CT-D', 'Rui Teste', '+5511900001237');\nINSERT INTO chats (workspace_id, chat_id, contact_id, agent_id, chat_type) VALUES ('WSVOCSEMPLAN', 'CH-D', 'CT-D', 'AGFICTICIO', 'Z_API');\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-A1', 'CH-A', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-A1', 1, true, true, $o${\"items\": [{\"kind\": \"complaint\", \"category\": \"Conexão do WhatsApp\", \"summary\": \"O WhatsApp desconecta toda semana\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-A1\", \"quote\": \"cai toda semana\"}]}, {\"kind\": \"need\", \"category\": \"Preço dos planos\", \"summary\": \"Perguntou o preço do plano anual\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-A1\", \"quote\": \"quanto custa o anual\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-A', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-C1', 'CH-C', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '40 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-C1', 1, true, true, $o${\"items\": [{\"kind\": \"difficulty\", \"category\": \"Conexão do WhatsApp\", \"summary\": \"O QR code não aparece\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-C1\", \"quote\": \"cadê o qr code\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-C', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '40 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-B1', 'CH-B', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '50 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-B1', 1, true, true, $o${\"items\": [{\"kind\": \"complaint\", \"category\": \"WhatsApp caindo\", \"summary\": \"O canal caiu ontem\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-B1\", \"quote\": \"caiu ontem\"}]}, {\"kind\": \"complaint\", \"category\": \"Preço dos planos\", \"summary\": \"Achou o plano caro\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-B1\", \"quote\": \"tá caro\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-B', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '50 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-D1', 'CH-D', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (1 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-D1', 1, true, true, $o${\"items\": [{\"kind\": \"complaint\", \"category\": \"WhatsApp caindo\", \"summary\": \"O canal cai à noite\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-D1\", \"quote\": \"cai de noite\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-D', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (1 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-D2', 'CH-D', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '60 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-D2', 1, true, true, $o${\"items\": []}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-D', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '60 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nINSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCSEMPLAN', 'M-A1', 'CH-A', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCSEMPLAN', 'voc', 'v1', 'WSVOCSEMPLAN', 'AGFICTICIO', 'gptm-analyst-A1', 1, true, true, $o${\"items\": [{\"kind\": \"complaint\", \"category\": \"Conexão do WhatsApp\", \"summary\": \"O WhatsApp desconecta\", \"confidence\": 0.9, \"evidence\": [{\"message_id\": \"M-A1\", \"quote\": \"cai toda semana\"}]}]}$o$::jsonb) RETURNING id)\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCSEMPLAN', 'voc', 'chat', 'CH-A', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '30 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000003",
+      "name": "Escopo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSVOCTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000004",
+      "name": "Classificacao",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-voc-classificacao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000005",
+      "name": "Ler planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config->'google_falso' AS state FROM tenant_configs WHERE workspace_id = 'WSVOCTESTE' AND active;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000006",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que uma pessoa faria na aba Categorias entre as execuções.\nconst step = $runIndex + 1;\nlet state = $input.first().json.state;\nif (typeof state === 'string') state = JSON.parse(state);\nconst rows = state.sheets.find((s) => s.rows[0].some((c) => c.v === 'Nome final')).rows, col = (t) => rows[0].findIndex((c) => c.v === t);\nconst fill = (name, values) => { const r = rows.find((x) => (x[col('Categoria')] || {}).v === name); for (const [t, v] of Object.entries(values)) { while (r.length <= col(t)) r.push({}); r[col(t)] = Object.assign({}, r[col(t)], { v }); } };\nif (step === 1) {\n  fill('Conexão do WhatsApp', { 'Decisão': 'APROVAR', 'Nome final': 'Conexão com o WhatsApp', 'Responsável': 'Pessoa Teste' });\n  fill('Preço dos planos', { 'Decisão': 'APROVAR' }); // sem Responsável: não vale\n}\nif (step === 2) {\n  fill('WhatsApp caindo', { 'Decisão': 'JUNTAR', 'Nome final': 'conexao com o whatsapp', 'Responsável': 'Pessoa Teste' });\n  fill('Preço dos planos', { 'Decisão': 'RECUSAR', 'Responsável': 'Pessoa Teste' });\n}\nreturn [{ json: { state: JSON.stringify(state), step } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000007",
+      "name": "Guardar planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tenant_configs SET config = jsonb_set(config, '{google_falso}', $1::jsonb) WHERE workspace_id = 'WSVOCTESTE' AND active;\n",
+        "options": {
+          "queryReplacement": "={{ [ $json.state ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000008",
+      "name": "Conversas do passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Conversas fictícias analisadas antes da próxima execução.\nconst steps = {\"2\": \"INSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, text, sent_at, source) VALUES ('WSVOCTESTE', 'M-A2', 'CH-A', 'user', 'TEXT', 'texto ficticio', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '70 hours') AT TIME ZONE 'America/Sao_Paulo'), 'api');\\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSVOCTESTE', 'voc', 'v1', 'WSVOCTESTE', 'AGFICTICIO', 'gptm-analyst-A2', 1, true, true, $o${\\\"items\\\": [{\\\"kind\\\": \\\"complaint\\\", \\\"category\\\": \\\"CONEXÃO COM O WHATSAPP\\\", \\\"summary\\\": \\\"Caiu de novo\\\", \\\"confidence\\\": 0.9, \\\"evidence\\\": [{\\\"message_id\\\": \\\"M-A2\\\", \\\"quote\\\": \\\"caiu de novo\\\"}]}]}$o$::jsonb) RETURNING id)\\nINSERT INTO analysis_jobs (workspace_id, job_type, subject_type, subject_id, covered_until, due_at, status, result_run_id, finished_at) SELECT 'WSVOCTESTE', 'voc', 'chat', 'CH-A', ((date_trunc('week', now() AT TIME ZONE 'America/Sao_Paulo') - (0 + 1) * interval '7 days' + interval '70 hours') AT TIME ZONE 'America/Sao_Paulo'), now(), 'done', id, clock_timestamp() FROM r;\\n\"};\nconst step = $('Pessoa edita').first(0, $runIndex).json.step;\nreturn [{ json: { step, sql: steps[step] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000009",
+      "name": "Gravar conversas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000010",
+      "name": "Proximo passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { step: $('Conversas do passo').first(0, $runIndex).json.step, only_workspace: 'WSVOCTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000011",
+      "name": "Acabou",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.step <= 4 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000012",
+      "name": "Escopo sem planilha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSVOCSEMPLAN' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000013",
+      "name": "Sem planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-voc-classificacao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000014",
+      "name": "Escopo do relatorio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSVOCTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000015",
+      "name": "Relatorio",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3080,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-voc-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000016",
+      "name": "Escopo repetido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSVOCTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000017",
+      "name": "Relatorio repetido",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-voc-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000018",
+      "name": "Escopo final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSVOCSEMPLAN' } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000019",
+      "name": "Relatorio sem planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3960,
+        400
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:estrategico/gptm-estrategico-voc-relatorio.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000020",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4180,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('name', c.name, 'status', c.status, 'by', c.decided_by, 'into', d.name) ORDER BY c.category_id) FROM voc_categories c LEFT JOIN voc_categories d ON d.workspace_id = c.workspace_id AND d.category_id = c.merged_into WHERE c.workspace_id = 'WSVOCTESTE') AS categories,\n (SELECT jsonb_agg(jsonb_build_object('message', message_id, 'category', category_name, 'status', category_status) ORDER BY id) FROM voc_mentions WHERE workspace_id = 'WSVOCTESTE') AS mentions,\n (SELECT config->'google_falso' FROM tenant_configs WHERE workspace_id = 'WSVOCTESTE' AND active) AS google,\n (SELECT count(*) FROM analysis_jobs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN') AND consumed_at IS NULL) AS waiting,\n (SELECT count(*) FROM voc_items WHERE workspace_id = 'WSVOCSEMPLAN') AS nosheet_items,\n (SELECT count(*) FROM processing_failures WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN')) AS failures;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000021",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const c = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst cats = j(c.categories), m = j(c.mentions), g = j(c.google), r = [0, 1, 2, 3, 4].map((i) => $('Classificacao').all(0, i)[0].json), x = $('Sem planilha').first().json, w = [$('Relatorio').first().json, $('Relatorio repetido').first().json], nw = $('Relatorio sem planilha').first().json;\nconst of = (n) => cats.find((q) => q.name === n) || {}, sheet = (h) => (g.sheets.find((s) => s.rows[0].some((q) => q.v === h)) || { rows: [[]] }).rows;\nconst list = (h) => { const [head, ...rows] = sheet(h); return rows.map((q) => Object.fromEntries(head.map((t, k) => [t.v, (q[k] || {}).v]))); };\nconst tab = list('Nome final'), week = list('Tendência'), talks = list('Trecho do cliente'), last = week.filter((q) => q['Categoria'] === 'Conexão com o WhatsApp'), total = week.filter((q) => q['Categoria'] === 'TODOS OS ASSUNTOS');\nconst checks = [\n  ['primeira execucao: 5 analises, 6 mencoes, 3 assuntos sugeridos na planilha', r[0].analyses === 5 && r[0].items === 6 && r[0].suggested === 3 && r[0].rows_added === 3 && r[0].failures === 0, r[0]],\n  ['so vale a decisao com responsavel, e o assunto ganha o nome novo', r[1].decisions === 1 && of('Conexão com o WhatsApp').status === 'approved' && of('Conexão com o WhatsApp').by === 'Pessoa Teste', { r: r[1], cats }],\n  ['junta um assunto e recusa outro', r[2].decisions === 2 && of('WhatsApp caindo').status === 'merged' && of('WhatsApp caindo').into === 'Conexão com o WhatsApp' && of('Preço dos planos').status === 'rejected', { r: r[2], cats }],\n  ['fala nova usa o assunto aprovado, sem criar outro', r[2].items === 1 && r[2].suggested === 0 && cats.length === 3 && m.filter((q) => q.category === 'Conexão com o WhatsApp' && q.status === 'approved').length === 5, { r: r[2], m }],\n  ['o aviso de decisao aplicada sai na rodada seguinte, e repetir nao muda nada', r[3].rows_updated === 2 && r[3].decisions === 0 && r[4].analyses + r[4].items + r[4].decisions + r[4].rows_added + r[4].rows_updated + r[4].rows_deleted + r[4].failures === 0 && Number(c.waiting) === 0, r.slice(3)],\n  ['decisao aplicada sai da planilha e a situacao fica', tab.length === 3 && tab.every((q) => !q['Decisão']) && tab.some((q) => q['Situação'] === 'Juntada a \"Conexão com o WhatsApp\", por Pessoa Teste'), tab],\n  ['relatorio: 3 dos 4 clientes na ultima semana, 1 na anterior, sem o assunto recusado', w[0].week_rows === 4 && w[0].weeks_added === 4 && w[0].failures === 0 && last.map((q) => Number(q['Clientes'])).sort().join() === '1,3' && last.some((q) => Number(q['% dos clientes']) === 75) && total.some((q) => Number(q['Menções fora das categorias aprovadas']) === 2) && !week.some((q) => /Preço/.test(q['Categoria'])), { w: w[0], week }],\n  ['falas rastreaveis, sem telefone inteiro', w[0].items_added === 7 && talks.length === 7 && talks.some((q) => /Maria Teste · WhatsApp · final 1234/.test(q['Cliente']) && q['Trecho do cliente'] === '\"caiu de novo\"') && !/90000/.test(JSON.stringify(g)), talks],\n  ['relatorio repetido nao muda nada', w[1].weeks_added + w[1].weeks_updated + w[1].weeks_deleted + w[1].items_added + w[1].items_updated + w[1].items_deleted + w[1].failures === 0, w[1]],\n  ['cliente sem planilha: guarda as falas e nao falha', x.items === 1 && x.failures === 0 && Number(c.nosheet_items) === 1 && nw.clients === 0 && nw.failures === 0 && Number(c.failures) === 0, { x, nw, c: [c.nosheet_items, c.failures] }],\n];\nconst failed = checks.filter((q) => !q[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000022",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4620,
+        400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM voc_items WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM voc_categories WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM analyst_runs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM analysis_jobs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM messages WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM chats WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM contacts WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM agents WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM tenant_configs WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nDELETE FROM tenants WHERE workspace_id IN ('WSVOCTESTE', 'WSVOCSEMPLAN');\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a300000-0000-4000-8000-000000000023",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Escopo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo": {
+      "main": [
+        [
+          {
+            "node": "Classificacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificacao": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Guardar planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Conversas do passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversas do passo": {
+      "main": [
+        [
+          {
+            "node": "Gravar conversas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar conversas": {
+      "main": [
+        [
+          {
+            "node": "Proximo passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proximo passo": {
+      "main": [
+        [
+          {
+            "node": "Acabou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acabou": {
+      "main": [
+        [
+          {
+            "node": "Classificacao",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escopo sem planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo sem planilha": {
+      "main": [
+        [
+          {
+            "node": "Sem planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sem planilha": {
+      "main": [
+        [
+          {
+            "node": "Escopo do relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo do relatorio": {
+      "main": [
+        [
+          {
+            "node": "Relatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio": {
+      "main": [
+        [
+          {
+            "node": "Escopo repetido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo repetido": {
+      "main": [
+        [
+          {
+            "node": "Relatorio repetido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio repetido": {
+      "main": [
+        [
+          {
+            "node": "Escopo final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo final": {
+      "main": [
+        [
+          {
+            "node": "Relatorio sem planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relatorio sem planilha": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

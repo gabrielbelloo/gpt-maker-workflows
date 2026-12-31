@@ -251,7 +251,7 @@ class Bottlenecks(unittest.TestCase):
     def test_z_down_and_up(self):
         cols = "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_name = 'messages' AND column_name = 'notification_type') || ':' || (to_regclass('attendants') IS NOT NULL)"
         self.assertEqual(sql(cols), "1:true")
-        self.migrate("down")
+        self.migrate("down", "--steps", str(len([p for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql") and p.name >= "0015"])))
         self.assertEqual(sql(cols), "0:false")
         self.migrate("up")
         self.assertEqual(sql(cols), "1:true")
