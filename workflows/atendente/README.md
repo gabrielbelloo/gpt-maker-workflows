@@ -11,7 +11,7 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 | Gatilho | A cada 5 minutos e "Entrada de teste" (`only_workspace` limita a um cliente) |
 | Entrada | Análises prontas da tarefa `unresolved` (até 50 por rodada). O `ANALISTA \| EXECUTOR` analisa cada atendimento encerrado uma vez, depois que a sincronização leu a conversa até o fim |
 | Por que esperar a sincronização | A resposta de uma pessoa da empresa só chega por ela (27 de 27 no sandbox). Antes disso, "ninguém respondeu" poderia ser falso. O alerta sai até cerca de 1 hora depois do fim do atendimento |
-| Sinais | Regra fixa: última mensagem do cliente sem resposta, encerrado com algo pendente, transferido e nenhuma pessoa respondeu. IA: insatisfação explícita (só na voz do cliente) e volta com o mesmo assunto em até 7 dias (o atendimento anterior é conferido no banco) |
+| Sinais | Regra fixa: última mensagem do cliente sem resposta, encerrado com algo pendente, transferido e nenhuma pessoa respondeu (o pedido vem da notificação `TRANSFER_*` da conversa, porque `transferAt` só existe quando alguém assume; assumir sem escrever não é responder). IA: insatisfação explícita (só na voz do cliente) e volta com o mesmo assunto em até 7 dias (o atendimento anterior é conferido no banco) |
 | Quando vira caso | A IA diz que não foi resolvido, com trecho que comprove; ou diz que não havia pedido, mas há insatisfação, falta de resposta ou transferência sem resposta. "Resolvido" nunca vira caso |
 | Gravidade | Leve, média ou grave, pela IA. `rules.unresolved.severe_when` lista situações que o cliente considera graves |
 | Alerta | Só caso grave e ainda aberto, uma vez, se o atendimento terminou há menos de 24 horas. Em modo sombra, vai para o responsável do projeto |

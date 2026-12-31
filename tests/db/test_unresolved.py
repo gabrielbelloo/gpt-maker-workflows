@@ -140,6 +140,14 @@ class UnresolvedTest(unittest.TestCase):
             f"('{WS}', 'e2', 'onTransfer', 'X2', now() - interval '65 minutes', now()), ('{OTHER}', 'e3', 'onTransfer', 'X1', now() - interval '65 minutes', now())")
         self.assertEqual([j["transferred"] for j in jobs()], [False, True, True, True], "só o I4 teve transferência no período dele")
 
+    def test_transfer_without_webhook_and_takeover_without_reply(self):
+        """transferAt só aparece quando alguém assume: o pedido vem da notificação da conversa. Assumir sem escrever não é responder."""
+        note = lambda i, kind, person="NULL": (f"INSERT INTO messages (workspace_id, message_id, chat_id, role, message_type, notification_type, sent_at, human_user_id, source) SELECT '{WS}', '{i}-{kind}', chat_id, 'system', 'NOTIFICATION', "
+                                               f"'{kind}', resolved_at - interval '3 minutes', {person}, 'api' FROM interactions WHERE interaction_id = '{i}' AND workspace_id = '{WS}';")
+        sql(service("I1") + service("I2", "C2") + service("I3", "C3", human=True) + "".join(done(i, answer()) for i in ("I1", "I2", "I3"))
+            + note("I1", "TRANSFER_QUEUE") + note("I2", "START_INTERACTION_HUMAN", "'U1'") + note("I2", "TRANSFER_AGENT") + note("I3", "TRANSFER_QUEUE"))
+        self.assertEqual({j["customer_message_ids"][0][:2]: (j["transferred"], j["human_replied"]) for j in jobs()}, {"I1": (True, False), "I2": (False, False), "I3": (True, True)})
+
     def test_opens_once_with_history(self):
         sql(service("I1") + service("I1", ws=OTHER) + done("I1", answer()))
         self.assertEqual(run_all(), [{"consumed": "1", "opened": "1", "changes": "1"}])
