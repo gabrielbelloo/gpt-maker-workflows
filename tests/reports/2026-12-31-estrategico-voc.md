@@ -1,6 +1,6 @@
 # Automação 7 — Voz do cliente
 
-Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. **Nada ativado, nenhuma chamada ao analista real nem ao Google, nenhum crédito gasto.** Dados fictícios.
+Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com Google falso. **Nada ativado, nenhuma chamada ao Google.** Dados fictícios. O teste com o analista real está numa seção própria, no fim.
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -34,7 +34,17 @@ Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) 
 - Aprovar várias categorias na mesma rodada podia passar do limite de 80. Corrigido.
 - A consulta que monta o pedido à IA levava 4,4 s por conversa com 24 mil falas e 300 categorias, porque recontava as falas de cada uma. Agora leva 0,23 s.
 
+## Analista real (autorizado, 2026-12-31)
+`gptmTestVocRea01`, execução 9437, instruções v1: 16 conversas fictícias, 16 análises e 2 partes guardadas, 16 créditos (1.667 → 1.651), nenhuma resposta inválida, maior tempo 5,4 s. Nada gravado no banco nem enviado; os 12 workflows ativos não mudaram.
+
+- **15 de 16 conversas e 32 de 33 critérios.** Nenhum texto cortado (`GET` nas 16 conversas sintéticas: o maior com 3.712 caracteres).
+- Certas, entre outras: dois assuntos na mesma mensagem, reaproveitar assunto aprovado e sugerido, reclamação repetida contada uma vez, ironia, reclamação sobre outra empresa, conversa em que só a empresa citou o problema, instrução escondida, resumo sem nome nem e-mail e a conversa longa, com um assunto no começo e outro no fim.
+- **O erro:** "meu número desconectou de novo, como faço pra conectar?" virou dificuldade e também necessidade, no mesmo assunto. As instruções dizem que "não sabe como usar" é dificuldade e que "pergunta por informação" é necessidade: a frase cabe nas duas. Efeito: o cliente conta uma vez no total do assunto, e a tendência e o problema recorrente não mudam; a coluna "Necessidades" soma um a mais e a fala aparece em duas linhas.
+- Instruções mantidas na v1. Perguntas do tipo "como faço para…" são comuns em atendimento: conferir nas conversas reais e, se repetir, esclarecer a regra numa v2 e medir de novo.
+- Observado, sem contar como erro: "por telefone ninguém atende" entrou no assunto aprovado "Tempo de resposta do suporte". A IA tende a encaixar no assunto que já existe.
+- Rótulos do agente: bom sinal, não aprovação para produção.
+
 ## Não testado
-- A tarefa `voc` com a IA real: 16 conversas fictícias prontas em `GPTM | ESTRATEGICO | TESTES | VOC REAL`, à espera de autorização.
+- A mesma conversa analisada mais de uma vez (variação entre rodadas) e uma lista longa de assuntos aprovados com a IA real.
 - Dados de um cliente real e a lista inicial de categorias que sai deles.
 - As três abas na planilha real do Google.
