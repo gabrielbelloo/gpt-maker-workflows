@@ -3,7 +3,7 @@
 Última atualização: 2026-12-31
 
 ## Fase atual
-**Fase 6 — Estratégico: Em desenvolvimento** (autorizada em 2026-12-31, uma automação por vez; a 18, a 7 e a 21 construídas, não ativadas). **Fase 5 — Atendente: Em desenvolvimento** (autorizada em 2026-12-30; a 4 construída, não ativada). **Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30; as quatro automações construídas, só a 15 ativa). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
+**Fase 6 — Estratégico: Em desenvolvimento** (autorizada em 2026-12-31, uma automação por vez; a 18, a 7, a 21 e a 8 construídas, não ativadas). **Fase 5 — Atendente: Em desenvolvimento** (autorizada em 2026-12-30; a 4 construída, não ativada). **Fase 4 — Vendedor: Em desenvolvimento** (autorizada em 2026-12-30; as quatro automações construídas, só a 15 ativa). **Fase 3 — Automação 14: Em testes** (autorizada em 2026-12-22). **Fase 2: Concluída** em 2026-12-30, com o agendamento do backup pendente do usuário (2.1).
 Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md)). Incrementos 2.1 (banco base), 2.2 (credenciais, cliente da API, tratamento de erros) 2.3 (conversas e sincronização pela API) e 2.4 (ingestão e normalização de webhooks, com fixtures) concluídos e testados. 2.5 (agente analista) concluído e testado, inclusive com o analista real do sandbox. 2.6a (ações externas) concluído com testes sem HTTP; 2.6b depende de configuração do usuário.
 
 ## Etapas da primeira execução
@@ -62,12 +62,13 @@ Fase 1 aprovada pelo usuário em 2026-12-18 ([PHASE1_REPORT.md](PHASE1_REPORT.md
 | 18 — Detector de gargalos operacionais | **Em desenvolvimento** — indicadores por dia, limite de 4 semanas, alerta e aba "Gargalos" prontos e testados com dados fictícios, sem nenhum envio; pedidos de pessoa de uma conversa real de 22/12 conferidos em banco descartável. Sem IA e sem crédito. **Não ativado.** Falta: republicar `SINCRONIZACAO \| WORKSPACE`, um agente de atendimento real com 4 semanas de histórico e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-gargalos.md |
 | 7 — Voice of Customer | **Em desenvolvimento** — menções com evidência, sugestão e aprovação de assuntos, relatório semanal com tendência e recorrência e aba de falas prontos e testados com dados fictícios. Sem alerta. Analista real (autorizado, 2026-12-31): 15 de 16 conversas fictícias e 32 de 33 critérios com as instruções v1. **Não ativado.** Falta: lista inicial de categorias a partir de conversas reais, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-voc.md |
 | 21 — Alerta antecipado de churn | **Em desenvolvimento** — risco por pessoa com pontos fixos, alerta de risco alto ao responsável e aba "Retenção de clientes" prontos e testados com dados fictícios, sem nenhum envio. Analista real (autorizado, 2026-12-31): 19 de 20 conversas fictícias e 49 de 50 critérios com as instruções v1. Não depende do radar; usa os casos da 4 e as reclamações da 7. **Não ativado.** Falta: confirmação dos pontos (D-080), workspace do piloto, ~50 casos rotulados pelo usuário e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-churn.md |
+| 8 — Inteligência de origem e conversão | **Em desenvolvimento** — relatório por mês de chegada, com origem informada, anúncio, canal, agente, comportamento e resultado marcado por pessoa, pronto e testado com dados fictícios. Sem IA, crédito ou alerta. **Não ativado.** Falta: confirmação das regras (D-081), webhook `onNewMessage` no agente do piloto, um contato real vindo de anúncio (o formato de `referral` é hipótese), o radar (1) para os resultados e 2 semanas em modo sombra | tests/reports/2026-12-31-estrategico-origem.md |
 
-As outras 4: **Não iniciado**.
+As outras 3 (9, 10 e 24): **Não iniciado**.
 
 ## Pendências do usuário
 - Fornecer depois o token do workspace real (piloto).
-- Informar plataformas de anúncio (automação 8).
+- Informar plataformas de anúncio: só para uma integração futura da automação 8, que não depende disso para funcionar.
 - Domínio para o túnel (se houver); conta HubSpot gratuita (fase Vendedor).
 
 ## Achados que merecem atenção
@@ -84,7 +85,7 @@ As outras 4: **Não iniciado**.
 - Backups de 2026-12-17 em `..\n8n-waha-local-backups\` contêm segredos (chave de criptografia do n8n).
 
 ## Próximo passo
-Automação 8 (origem e conversão), a última da Fase 6, com autorização; o usuário precisa informar as plataformas de anúncio. Para ativar a 4, a 7, a 18 e a 21: token do workspace do piloto e republicar os sete workflows; a 4, a 7 e a 21 precisam também do `ANALISTA | EXECUTOR` ligado. A ativação do CRM (16) e do recuperador (2) vem depois da do radar.
+Fase 7 (Treinador), com autorização, pela automação 24 (auditor de agentes). Para ativar a 4, a 7, a 8, a 18 e a 21: token do workspace do piloto e republicar os sete workflows; a 4, a 7 e a 21 precisam também do `ANALISTA | EXECUTOR` ligado. A ativação do CRM (16) e do recuperador (2) vem depois da do radar.
 
 Automação 1 (radar), com autorização: com a lista de produtos e o workspace do piloto, ativar `ANALISTA \| EXECUTOR` e `RADAR DE INTENCAO \| ANALISE` e republicar os quatro workflows que mudaram no repositório (`MANUTENCAO \| RETENCAO`, `APROVACAO \| LEITURA`, `CREDITOS \| RELATORIO`, `IDENTIDADE \| VINCULO`). O radar precisa de um agente `analyzed` e da lista real de produtos para ter efeito. 1º relatório agendado (2026-12-31, 08h30): sem falha registrada e acesso ao Google renovado às 08h30min34s, quando só ele usa a planilha; a linha na aba "Créditos" ainda não foi conferida. Confirmar os limites das D-067 e D-072.
 

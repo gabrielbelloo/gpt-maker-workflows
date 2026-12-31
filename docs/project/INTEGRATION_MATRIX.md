@@ -29,7 +29,7 @@ Estado em 2026-12-18. "Confirmado" só após teste registrado.
 | 16 | onNewMessage | mensagens | sim | sim (sugestões) | — | canônico + adaptador |
 | 4 | onFinishInteraction, onTransfer | atendimentos, mensagens | sim | sim | sim | — |
 | 7 | onNewMessage | chats, mensagens | sim | sim | — | — |
-| 8 | onNewMessage, onFirstInteraction | chats | não | sim | — | status ganho/perdido |
+| 8 | onNewMessage | chats | não | sim | — | status ganho/perdido (aba "Oportunidades") |
 | 14 | — | créditos | não | sim | sim (anomalia) | — |
 | 18 | atendimento (início, transferência, humano, fim) | atendimentos | não | sim | sim | — |
 | 21 | onNewMessage, onFinishInteraction | mensagens | sim | sim | sim | — |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 — Automação 8: origem e conversão (Fase 6, D-081)
+- `GPTM | ESTRATEGICO | ORIGEM | RELATORIO`, não ativado: contatos novos por mês de chegada, com origem informada pelo GPT Maker, anúncio, canal, agente, comportamento e resultado marcado por pessoa. Aba "Origem dos contatos" em `sheets.js`.
+- Sem migração: a tabela `contact_origins` e o workflow `ATRIBUICAO`, previstos na Fase 1, não foram necessários.
+- Com isso, as cinco automações do módulo Estratégico estão construídas.
+
 ## 2026-12-31 — Automação 21: alerta antecipado de churn (Fase 6, D-080)
 - Migração `0017` (casos de churn em `cases`, com `last_signal_at` e os status `lost` e `expired`; `case_changes.severity`), aplicada no banco local depois de backup.
 - Tarefa `churn` v1 em `workflows/prompts/`; o analista recebe os últimos 30 dias da conversa. A tarefa pode ter o próprio `idle_minutes` no agendamento.
