@@ -1,0 +1,673 @@
+{
+  "id": "gptmEstVocRel01",
+  "name": "GPTM | ESTRATEGICO | VOC | RELATORIO",
+  "nodes": [
+    {
+      "id": "7a200000-0000-4000-8000-000000000001",
+      "name": "Todo dia as 09h00 e 15h00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            },
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 15,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// only_workspace: só nos testes (Entrada de teste).\nconst v = $input.first().json.only_workspace;\nreturn [{ json: { only_workspace: typeof v === 'string' && /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '' } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000004",
+      "name": "Ler semanas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/voc-weeks.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000005",
+      "name": "Montar semanas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:estrategico/src/voc.js@@\n// --- n8n ---\nconst out = $input.all().map((i) => i.json).filter((x) => x.workspace_id).map(vocWeeks).filter(Boolean);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000006",
+      "name": "Ha semana",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000007",
+      "name": "Gravar semanas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000008",
+      "name": "Ler falas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:estrategico/sql/voc-items.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000009",
+      "name": "Pedidos de leitura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().map((i) => i.json).filter((t) => t.workspace_id).map((t) => ({ workspace_id: t.workspace_id, tab: 'voc_items', mode: 'read' }));\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000010",
+      "name": "Ha planilha",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000011",
+      "name": "Ler planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000012",
+      "name": "Montar falas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:estrategico/src/voc.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst items = new Map($('Ler falas').all().map((i) => [i.json.workspace_id, j(i.json.items)])), got = $input.all().map((i) => i.json), out = [];\n$('Pedidos de leitura').all().forEach((i, k) => {\n  const ws = i.json.workspace_id, r = got[k];\n  if (!r || r.ok !== true || r.workspace_id !== ws) { out.push({ workspace_id: ws, failure: sheetFailure('GPTM | ESTRATEGICO | VOC | RELATORIO', r, Date.now(), i.json) }); return; }\n  const w = vocItemsWrite(ws, r.rows, items.get(ws));\n  if (w.rows.length || w.delete_keys.length) out.push(w);\n});\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000013",
+      "name": "Falas a gravar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().map((i) => i.json).filter((x) => x.tab);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000014",
+      "name": "Ha fala",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2640,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000015",
+      "name": "Gravar falas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        100
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000016",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:estrategico/src/voc.js@@\n// --- n8n ---\n// Nodes que não rodaram nesta execução contam como vazios.\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nconst weeks = all('Montar semanas'), wrote = all('Gravar semanas'), asked = all('Falas a gravar'), said = all('Gravar falas');\nconst check = (list, got) => list.map((a, k) => (got[k] && got[k].ok === true ? null : sheetFailure('GPTM | ESTRATEGICO | VOC | RELATORIO', got[k], Date.now(), a)));\nconst failures = [...check(weeks, wrote), ...all('Montar falas').map((x) => x.failure), ...check(asked, said)].filter(Boolean);\nreturn [{ json: { clients: weeks.length, week_rows: weeks.reduce((t, w) => t + w.rows.length, 0), weeks_added: sum(wrote, 'appended'), weeks_updated: sum(wrote, 'updated'), weeks_deleted: sum(wrote, 'deleted'),\n  items_added: sum(said, 'appended'), items_updated: sum(said, 'updated'), items_deleted: sum(said, 'deleted'), failure_events: failures } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000017",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000018",
+      "name": "Falhas novas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3520,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/sheet-failures-new.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.failure_events) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000019",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const list = $input.all().map((i) => i.json.event).filter(Boolean).map((e) => (typeof e === 'string' ? JSON.parse(e) : e));\nreturn list.length ? list.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000020",
+      "name": "Ha falha nova",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3960,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000021",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4180,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7a200000-0000-4000-8000-000000000022",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Todo dia as 09h00 e 15h00": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Ler semanas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler semanas": {
+      "main": [
+        [
+          {
+            "node": "Montar semanas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar semanas": {
+      "main": [
+        [
+          {
+            "node": "Ha semana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha semana": {
+      "main": [
+        [
+          {
+            "node": "Gravar semanas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ler falas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar semanas": {
+      "main": [
+        [
+          {
+            "node": "Ler falas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler falas": {
+      "main": [
+        [
+          {
+            "node": "Pedidos de leitura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos de leitura": {
+      "main": [
+        [
+          {
+            "node": "Ha planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha planilha": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha": {
+      "main": [
+        [
+          {
+            "node": "Montar falas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar falas": {
+      "main": [
+        [
+          {
+            "node": "Falas a gravar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falas a gravar": {
+      "main": [
+        [
+          {
+            "node": "Ha fala",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha fala": {
+      "main": [
+        [
+          {
+            "node": "Gravar falas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar falas": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Falhas novas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas novas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Ha falha nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha falha nova": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 600
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
