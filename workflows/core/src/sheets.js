@@ -52,6 +52,13 @@ const SHEET_TABS = {
       sys('semana_anterior', 'Casos na semana anterior', 160), sys('graves', 'Graves', 80), sys('medios', 'Médios', 80), sys('leves', 'Leves', 80), sys('sinais', 'Por sinal', 300),
       sys('assuntos', 'Assuntos mais comuns', 300), sys('pendentes', 'Ainda pendentes', 120), sys('resolvidos', 'Resolvidos', 100), sys('falsos', 'Falsos positivos', 120)],
   },
+  bottlenecks: {
+    sheet_id: 1000018, title: 'Gargalos', key: 'dia',
+    columns: [sys('dia', 'Dia', 100), sys('atendimentos', 'Atendimentos', 110), sys('resposta', '1ª resposta (min)', 120), sys('resposta_limite', 'Normal até (1ª resposta)', 150),
+      sys('sem_resposta', 'Sem resposta', 100), sys('pedidos', 'Pedidos de pessoa', 130), sys('espera', 'Espera por pessoa (min)', 160), sys('espera_limite', 'Normal até (espera)', 140),
+      sys('sem_pessoa', 'Sem ninguém assumir', 150), sys('encerrados', 'Encerrados', 100), sys('duracao', 'Duração (min)', 110), sys('duracao_limite', 'Normal até (duração)', 150),
+      sys('horarios', 'Horários com mais espera', 280), sys('atendentes', 'Por atendente', 280), sys('agentes', 'Por agente', 320), sys('acima', 'Acima do normal', 420)],
+  },
   opportunities: {
     sheet_id: 1000101, title: 'Oportunidades', key: 'opportunity_id',
     mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
