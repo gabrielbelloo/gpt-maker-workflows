@@ -97,6 +97,22 @@ const SHEET_TABS = {
       sys('interesse', 'Com intenção de compra', 160), sys('provaveis', 'Provável ganho (sugestão da IA)', 210), sys('ganhos', 'Ganhos', 80), sys('perdidos', 'Perdidos', 80),
       sys('abertos', 'Em aberto', 90), sys('conversao', '% de ganhos', 100)],
   },
+  audit: {
+    sheet_id: 1000024, title: 'Auditoria de agentes', key: 'recommendation_id',
+    mark: { key: 'encontrada_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('recommendation_id', 'ID', 60), sys('encontrada_em', 'Encontrada em', 130), sys('prioridade', 'Prioridade', 90), sys('agente', 'Agente', 150), sys('tipo', 'Tipo', 170),
+      sys('achado', 'O que foi encontrado', 360), sys('trechos', 'Onde aparece', 360), sys('recomendacao', 'O que fazer', 360), sys('origem', 'Como foi achado', 130), sys('verificada_em', 'Última verificação', 130),
+      sys('situacao', 'Situação', 210),
+      human('status', 'Status', 130, ['APLICADA', 'DESCARTADA', 'ABERTA']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
+  audit_agents: {
+    sheet_id: 1000241, title: 'Agentes verificados', key: 'agent_id',
+    mark: { key: 'verificado_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('agent_id', 'ID', 60), sys('agente', 'Agente', 180), sys('situacao', 'Situação', 150), sys('verificado_em', 'Verificado em', 130), sys('mudou_em', 'Textos mudaram em', 140),
+      sys('abertas', 'Recomendações abertas', 160), sys('altas', 'Prioridade alta', 110), sys('treinamentos', 'Treinamentos', 110), sys('intencoes', 'Intenções', 90),
+      sys('analise', 'Análise da IA', 220), sys('fora', 'O que não foi conferido', 360)],
+  },
   opportunities: {
     sheet_id: 1000101, title: 'Oportunidades', key: 'opportunity_id',
     mark: { key: 'aberta_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },

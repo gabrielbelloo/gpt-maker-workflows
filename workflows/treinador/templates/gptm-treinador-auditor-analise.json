@@ -1,0 +1,558 @@
+{
+  "id": "gptmTreAudAna01",
+  "name": "GPTM | TREINADOR | AUDITOR | ANALISE",
+  "nodes": [
+    {
+      "id": "24100000-0000-4000-8000-000000000001",
+      "name": "Todo dia as 09h35 e 15h35",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 35
+            },
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 15,
+              "triggerAtMinute": 35
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// only_workspace: só nos testes (Entrada de teste).\nconst v = $input.first().json.only_workspace;\nreturn [{ json: { only_workspace: typeof v === 'string' && /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '' } }];\n"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000004",
+      "name": "Agentes a verificar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/audit-due.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.only_workspace, 30 ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000005",
+      "name": "Pedidos de leitura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n// --- n8n ---\nconst out = $input.all().map((i) => i.json).filter((a) => a.agent_id).flatMap(auditRequests);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000006",
+      "name": "Ha agente",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000007",
+      "name": "Ler agente",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreGptmCli1",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000008",
+      "name": "Verificar agentes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n// --- n8n ---\nconst got = $input.all().map((i) => i.json), today = auditToday(Date.now());\nreturn $('Agentes a verificar').all().map((i) => {\n  const a = i.json, r = auditCheck(a, got, today);\n  return { json: { workspace_id: a.workspace_id, agent_id: a.agent_id, failure: r.failure || null, payload: r.payload ? JSON.stringify(r.payload) : null } };\n});\n"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000009",
+      "name": "Verificacoes a gravar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().map((i) => i.json).filter((x) => x.payload);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000010",
+      "name": "Ha verificacao",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000011",
+      "name": "Gravar verificacao",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/audit-apply.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.payload ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000012",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n// --- n8n ---\n// Nodes que não rodaram nesta execução contam como vazios.\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nconst read = all('Verificar agentes'), asked = all('Verificacoes a gravar'), saved = all('Gravar verificacao');\n// Agente que falhou continua na fila: a próxima execução tenta de novo. Uma falha registrada por agente e por hora.\nconst failures = [...read.filter((x) => x.failure).map((x) => auditFailure(x.workspace_id, `Ler agente ${x.agent_id}`, { error: x.failure }, Date.now())),\n  ...asked.map((x, k) => (saved[k] && saved[k].checked !== undefined ? null : auditFailure(x.workspace_id, `Gravar verificacao ${x.agent_id}`, saved[k], Date.now())))].filter(Boolean);\nreturn [{ json: { agents: read.length, checked: sum(saved, 'checked'), opened: sum(saved, 'opened'), reopened: sum(saved, 'reopened'), gone: sum(saved, 'gone'), failure_events: failures } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000013",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000014",
+      "name": "Falhas novas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/sheet-failures-new.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.failure_events) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000015",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const list = $input.all().map((i) => i.json.event).filter(Boolean).map((e) => (typeof e === 'string' ? JSON.parse(e) : e));\nreturn list.length ? list.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000016",
+      "name": "Ha falha nova",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3080,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000017",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3300,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "24100000-0000-4000-8000-000000000018",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Todo dia as 09h35 e 15h35": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Agentes a verificar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agentes a verificar": {
+      "main": [
+        [
+          {
+            "node": "Pedidos de leitura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos de leitura": {
+      "main": [
+        [
+          {
+            "node": "Ha agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha agente": {
+      "main": [
+        [
+          {
+            "node": "Ler agente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler agente": {
+      "main": [
+        [
+          {
+            "node": "Verificar agentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar agentes": {
+      "main": [
+        [
+          {
+            "node": "Verificacoes a gravar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificacoes a gravar": {
+      "main": [
+        [
+          {
+            "node": "Ha verificacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha verificacao": {
+      "main": [
+        [
+          {
+            "node": "Gravar verificacao",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar verificacao": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Falhas novas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas novas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Ha falha nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha falha nova": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 900
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
