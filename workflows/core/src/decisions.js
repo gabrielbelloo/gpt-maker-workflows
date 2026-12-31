@@ -87,5 +87,5 @@ function contactLabel(info) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { sheetDecisions, decisionWrite, tenantFailure, contactLabel };
+  module.exports = { CHANNEL_NAMES, sheetDecisions, decisionWrite, tenantFailure, contactLabel };
 }

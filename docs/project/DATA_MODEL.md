@@ -58,7 +58,7 @@ Funções `identity_phone_key`, `identity_email_key` e `identity_name_key`: chav
 | `recovery_attempts` ✅ (`0013`) | `workspace_id, id`; um rascunho em andamento por oportunidade | `opportunity_id`, `job_id` (análise que escreve), `status` (`drafting`/`proposed`/`manual`/`shadow`/`waiting`/`stopped`/`failed`/`cancelled`), `reason` (mascarado), `message` (rascunho), `action_id` (só em `proposed`: aprovação e envio ficam em `external_actions`), `baseline_at` (última mensagem do cliente na hora da escolha), `created_at`, `purged_at` |
 | `contact_opt_outs` ✅ (`0013`) | `workspace_id, id`; um ativo por conversa | `chat_id` (acompanha a troca da retenção), `source` (`customer`/`human`), `evidence_message_id`, `evidence_quote` (mascarado), `created_by` (`ai`, `rule` ou o responsável), `revoked_by`, `revoked_at`, `purged_at`. Vale para todas as conversas da pessoa |
 | `chat_people` ✅ (visão, `0013`) | — | `person_key` de cada conversa: pessoa de `identity_links`; sem vínculo, o contato; sem contato, a conversa |
-| `contact_origins` | `workspace_id, contact_id` | `source` (`ad`/`referral`/`channel`/`agent`/`unknown`), `detail jsonb`, `first_seen_at` |
+| ~~`contact_origins`~~ | — | Não criada (D-081): a origem é calculada de `messages.from_ad` e `messages.referral` da primeira conversa da pessoa |
 | `crm_sync_states` | `workspace_id, adapter, entity, local_id` | `remote_id`, `last_hash`, `last_synced_at` |
 
 ### Casos e análises (4, 7, 18, 21)

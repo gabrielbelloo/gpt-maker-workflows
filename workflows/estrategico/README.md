@@ -106,3 +106,24 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 - `GPTM | ESTRATEGICO | TESTES | CHURN` (`gptmTestChurn001`): cenário fictício com o Google falso e alerta que nasce `suppressed`.
 - `GPTM | ESTRATEGICO | TESTES | CHURN REAL` (`gptmTestChuRea01`): 20 conversas fictícias no analista real. Gasta créditos: exige autorização. Não grava no banco.
 - `tests/workflows/churn.test.mjs` e `tests/db/test_churn.py`.
+
+## Automação 8 — origem e conversão (D-081)
+
+### GPTM | ESTRATEGICO | ORIGEM | RELATORIO (`gptmEstOriRel01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | Todo dia às 09h10 e 15h10 e "Entrada de teste" (`only_workspace`). Repetir não muda nada |
+| Fonte | `sql/origin-months.sql`: contatos (pessoas) pelo mês em que a primeira conversa começou, o atual e os 3 anteriores |
+| Origem | O que o GPT Maker informou nas primeiras 24 horas da primeira conversa: anúncio, outra indicação, sem anúncio ou desconhecida. Só existe no webhook `onNewMessage` |
+| Anúncio | Identificado por ID, título ou endereço sem parâmetros. Até 40 por mês; o resto vai somado em "Outros" |
+| Resultado | Ganho e perdido só da marcação de uma pessoa na aba "Oportunidades". "Provável ganho" é sugestão da IA (aberta, etapa "pronto para comprar"). Sem o radar, colunas vazias |
+| Planilha | Aba "Origem dos contatos", uma linha por mês e recorte (total, origem, anúncio, canal, agente). Linha que deixou de valer sai; anotação de pessoa fica |
+| Efeitos | Só a planilha. Sem IA, crédito, alerta ou mensagem |
+| Falhas | Leitura ou gravação recusada vai para `processing_failures`, sem parar os outros clientes |
+| Dados pessoais | Nenhum: só contagens; título e endereço do anúncio passam pelo mascaramento |
+
+### Testes da automação 8
+- `GPTM | ESTRATEGICO | TESTES | ORIGEM` (`gptmTestOrigem01`): cenário fictício com o Google falso.
+- `tests/workflows/origins.test.mjs` e `tests/db/test_origins.py`.

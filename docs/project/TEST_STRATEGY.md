@@ -58,6 +58,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
+| 2026-12-31 | 8 — origem e conversão | Mock, integração local e n8n com Google falso | 262/262 unitários (total), 11/11 de banco, 10/10 no n8n (execução 11018), 13 regressões no n8n e 16 suítes de banco sem falha; contagens iguais às de um cálculo à parte | tests/reports/2026-12-31-estrategico-origem.md |
 | 2026-12-31 | 21 — alerta de churn | Mock, integração local, n8n com Google falso e integração real (analista) | 255/255 unitários (total), 17/17 de banco, 9/9 no n8n (execução 10217), 12 regressões no n8n e 15 suítes de banco sem falha no fim; analista real: 19/20 conversas e 49/50 critérios (execução 10369) | tests/reports/2026-12-31-estrategico-churn.md |
 | 2026-12-31 | 7 — voz do cliente | Mock, integração local, n8n com Google falso e integração real (analista) | 245/245 unitários (total), 15/15 de banco, 10/10 no n8n (execução 9099), 11 regressões no n8n sem falha; analista real: 15/16 conversas e 32/33 critérios (execução 9437) | tests/reports/2026-12-31-estrategico-voc.md |
 | 2026-12-31 | 18 — gargalos operacionais | Mock, integração local, n8n com Google falso e leitura (`GET`) de conversas do sandbox | 230/230 unitários (total), 10/10 de banco, 8/8 no n8n (execução 7941), 11 regressões no n8n sem falha; p90 igual ao de um cálculo independente | tests/reports/2026-12-31-estrategico-gargalos.md |
