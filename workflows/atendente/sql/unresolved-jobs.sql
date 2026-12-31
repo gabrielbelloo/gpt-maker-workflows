@@ -26,8 +26,8 @@ WITH j AS MATERIALIZED (
      GROUP BY j.id
 )
 SELECT j.id AS job_id, j.workspace_id, r.output, f.last_role, COALESCE(f.customer_ids, '[]'::jsonb) AS customer_message_ids,
-       -- onTransfer não traz o atendimento: vale o da conversa dentro do período.
-       (j.transfer_at IS NOT NULL OR EXISTS (SELECT 1 FROM interaction_events x
+       -- transferAt só aparece quando uma pessoa assume (teste): o pedido em si vem da notificação da conversa ou do webhook onTransfer.
+       (j.transfer_at IS NOT NULL OR COALESCE(f.requested, false) OR EXISTS (SELECT 1 FROM interaction_events x
           WHERE x.workspace_id = j.workspace_id AND x.event_type = 'onTransfer' AND x.context_id = j.context_id
             AND x.occurred_at BETWEEN COALESCE(j.start_at, j.resolved_at) - interval '1 minute' AND j.resolved_at + interval '1 minute')) AS transferred,
        COALESCE(f.human, false) AS human_replied, COALESCE(p.ids, '[]'::jsonb) AS previous_ids
@@ -36,7 +36,8 @@ SELECT j.id AS job_id, j.workspace_id, r.output, f.last_role, COALESCE(f.custome
   LEFT JOIN previous p ON p.id = j.id
   LEFT JOIN LATERAL (
         SELECT (array_agg(m.role ORDER BY m.sent_at DESC, m.sequence DESC NULLS LAST) FILTER (WHERE m.role IN ('user', 'assistant')))[1] AS last_role,
-               bool_or(m.human_user_id IS NOT NULL) AS human, jsonb_agg(m.message_id ORDER BY m.sent_at) FILTER (WHERE m.role = 'user') AS customer_ids
+               bool_or(m.human_user_id IS NOT NULL AND m.role = 'assistant') AS human, -- assumir não é responder
+               bool_or(m.notification_type LIKE 'TRANSFER\_%' AND m.notification_type <> 'TRANSFER_AGENT') AS requested, jsonb_agg(m.message_id ORDER BY m.sent_at) FILTER (WHERE m.role = 'user') AS customer_ids
           FROM messages m
          WHERE m.workspace_id = j.workspace_id AND m.chat_id = j.chat_id
            AND m.sent_at BETWEEN COALESCE(j.start_at, '-infinity') - interval '1 minute' AND j.resolved_at + interval '1 minute') f ON true

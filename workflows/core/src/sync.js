@@ -231,6 +231,9 @@ function normalizeMessages(requests, results) {
         text: typeof m.text === 'string' ? clean(m.text) : null, media: mediaOf(m), sent_at: toIso(m.time),
         sequence: Number.isInteger(m.sequence) ? m.sequence : null, agent_id: str(m.assistantId) || str(m.agentId),
         human_user_id: str(m.userId), has_error: typeof m.hasError === 'boolean' ? m.hasError : null,
+        // O que aconteceu no atendimento (foi para a fila, uma pessoa assumiu...): só as notificações trazem (confirmado por teste).
+        notification_type: typeof m.conversationNotificationType === 'string' && /^[A-Z_]{1,60}$/.test(m.conversationNotificationType) ? m.conversationNotificationType : null,
+        human_user_name: str(m.userId) && str(m.userName) ? clean(m.userName).trim().slice(0, 120) || null : null,
       });
     }
     const reachedStart = rows.some((m) => Number.isInteger(m.sequence) && m.sequence <= 1);

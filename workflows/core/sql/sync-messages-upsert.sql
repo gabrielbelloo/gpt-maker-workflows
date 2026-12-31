@@ -5,18 +5,29 @@
 WITH
 m AS (
   INSERT INTO messages AS t (workspace_id, message_id, chat_id, role, message_type, text, media, sent_at, sequence,
-                             agent_id, human_user_id, has_error, source)
+                             agent_id, human_user_id, has_error, notification_type, source)
   SELECT $1, x.message_id, x.chat_id, x.role, x.message_type, x.text, x.media, x.sent_at, x.sequence,
-         x.agent_id, x.human_user_id, x.has_error, 'api'
+         x.agent_id, x.human_user_id, x.has_error, x.notification_type, 'api'
   FROM jsonb_to_recordset($2::jsonb)
        AS x(message_id text, chat_id text, role text, message_type text, text text, media jsonb, sent_at timestamptz,
-            sequence integer, agent_id text, human_user_id text, has_error boolean)
+            sequence integer, agent_id text, human_user_id text, has_error boolean, notification_type text)
   ON CONFLICT (workspace_id, message_id) DO UPDATE
     SET chat_id = COALESCE(EXCLUDED.chat_id, t.chat_id), role = COALESCE(EXCLUDED.role, t.role),
         message_type = COALESCE(EXCLUDED.message_type, t.message_type), text = COALESCE(EXCLUDED.text, t.text),
         media = COALESCE(EXCLUDED.media, t.media), sent_at = COALESCE(EXCLUDED.sent_at, t.sent_at),
         sequence = COALESCE(EXCLUDED.sequence, t.sequence), agent_id = COALESCE(EXCLUDED.agent_id, t.agent_id),
-        human_user_id = COALESCE(EXCLUDED.human_user_id, t.human_user_id), has_error = COALESCE(EXCLUDED.has_error, t.has_error)
+        human_user_id = COALESCE(EXCLUDED.human_user_id, t.human_user_id), has_error = COALESCE(EXCLUDED.has_error, t.has_error),
+        notification_type = COALESCE(EXCLUDED.notification_type, t.notification_type)
+  RETURNING 1
+),
+h AS ( -- quem atende pela empresa: fica o nome da mensagem mais recente
+  INSERT INTO attendants AS t (workspace_id, human_user_id, name, last_seen_at)
+  SELECT DISTINCT ON (x.human_user_id) $1, x.human_user_id, x.human_user_name, x.sent_at
+    FROM jsonb_to_recordset($2::jsonb) AS x(human_user_id text, human_user_name text, sent_at timestamptz)
+   WHERE x.human_user_id IS NOT NULL AND x.human_user_name IS NOT NULL AND x.sent_at IS NOT NULL
+   ORDER BY x.human_user_id, x.sent_at DESC
+  ON CONFLICT (workspace_id, human_user_id) DO UPDATE SET name = EXCLUDED.name, last_seen_at = EXCLUDED.last_seen_at
+   WHERE EXCLUDED.last_seen_at >= t.last_seen_at
   RETURNING 1
 ),
 d AS (

@@ -83,6 +83,8 @@ Fatos de 2026-12-18 (teste, sandbox):
 - O status do atendimento muda (RUNNING → RESOLVED) sem mudar `startAt`: a leitura incremental relê uma janela (72 h) e todo atendimento ainda aberto.
 - **Nem chats nem mensagens trazem `fromAd`/`referral`**: origem só pelo webhook `onNewMessage` (hipótese para canais não amostrados).
 - Mensagens trazem `userId`/`userName` (remetente humano), base para medir a entrada humana (18).
+- **Notificações da conversa dizem o que aconteceu no atendimento** (2026-12-31, teste, não documentado): mensagens `role: system`, `type: NOTIFICATION`, `text` nulo, com `conversationNotificationType` e `protocol` (o do atendimento). Vistos em 21 notificações de 5 conversas: `START_INTERACTION_AGENT` (1 s antes de `startAt`), `TRANSFER_QUEUE` (pedido de pessoa; mesmo horário do webhook `onTransfer`), `START_INTERACTION_HUMAN` (uma pessoa assumiu; traz `userId`/`userName`), `TRANSFER_AGENT` (voltou ao agente), `FINISH_INTERACTION_AGENT` (cerca de 10 min depois de `resolvedAt` no encerramento automático). Outros tipos podem existir: transferência direta entre pessoas não foi vista.
+- **`transferAt` do atendimento é a última vez que uma pessoa assumiu**, não o pedido (teste, 2026-12-31): fica nulo quando o agente transfere e ninguém assume, e muda se alguém assumir de novo.
 - Webhooks não configurados agora vêm como `""` (antes `null`); tratar ambos como vazio.
 - `GET /v2/agent/{id}` com ID inexistente → **404** `{"error": "Agent not found!"}` (teste, pelo cliente CORE).
 - Atendimentos paginados com `pageSize=100`: 479 itens em 5 páginas + 1 vazia, sem IDs repetidos entre páginas (teste).

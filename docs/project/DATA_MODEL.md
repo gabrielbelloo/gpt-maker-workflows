@@ -30,8 +30,9 @@ Status: **aprovado com a Fase 2 (2026-12-18)**. Aplicado: `0001_core_base` e `00
 | `inbound_events` ✅ | `id`; único `workspace_id, dedupe_key` | `event_type`, `payload jsonb`, `headers jsonb`, `received_at`, `status` (`pending`/`processing`/`processed`/`retry`/`failed`/`rejected`), `attempts`, `next_attempt_at`, `locked_until`, `processed_at`, `error`, `duplicates` | Webhook bruto, fila de normalização, reprocessamento |
 | `contacts` ✅ | `workspace_id, contact_id` | `name`, `phone_e164`, `email`, `first_seen_at`, `last_seen_at` | 15 e todas |
 | `chats` ✅ | `workspace_id, chat_id` | `context_id`, `agent_id`, `channel_id`, `contact_id`, `chat_type`, `is_synthetic`, `human_talk`, `finished`, `created_at`, `last_message_at`, `last_message_id`, `messages_synced_at`, `messages_sync_attempts`, `messages_sync_next_at`, `anonymized_at` | Base das análises; `messages_*` controlam a busca de mensagens e a espera entre tentativas |
-| `messages` ✅ | `workspace_id, message_id` | `chat_id`, `role`, `text`, `message_type`, `media jsonb`, `sent_at`, `sequence`, `agent_id`, `human_user_id`, `has_error`, `from_ad`, `referral jsonb`, `source` (`webhook`/`api`) | Análises, 8 |
+| `messages` ✅ | `workspace_id, message_id` | `chat_id`, `role`, `text`, `message_type`, `media jsonb`, `sent_at`, `sequence`, `agent_id`, `human_user_id`, `has_error`, `notification_type` (`0015`: o que a notificação informa; automações 4 e 18), `from_ad`, `referral jsonb`, `source` (`webhook`/`api`) | Análises, 8 |
 | `interactions` ✅ | `workspace_id, interaction_id` | `chat_id`, `agent_id`, `contact_id`, `channel_type`, `protocol`, `status`, `start_at`, `transfer_at`, `resolved_at`, `human_user_id`, `category_id`, `category_name`, `observation` | 4, 18 |
+| `attendants` ✅ (`0015`) | `workspace_id, human_user_id` | `name`, `last_seen_at`. Pessoas da empresa que atendem; só para os indicadores por atendente (18). A retenção apaga quem não atende há 12 meses |
 | `interaction_events` ✅ | `id`; único `workspace_id, dedupe_key` | `inbound_event_id`, `interaction_id` (pode ser nulo em `onTransfer`), `context_id`, `agent_id`, `channel_id`, `event_type`, `occurred_at`, `received_at`, `details jsonb` (sem contato) | 4, 18, ordem dos eventos |
 | `sync_watermarks` ✅ | `workspace_id, resource` | `last_seen_at`, `last_run_at` | Sincronização incremental |
 | `sync_locks` ✅ | `workspace_id, lock_name` | `locked_until` | Uma sincronização por cliente por vez |
@@ -63,11 +64,11 @@ Funções `identity_phone_key`, `identity_email_key` e `identity_name_key`: chav
 ### Casos e análises (4, 7, 18, 21)
 | Tabela | Chave | Colunas principais |
 |---|---|---|
-| `cases` ✅ (`0014`) | `workspace_id, id`; único `workspace_id, case_type, subject_id` | `case_type` (hoje só `unresolved`; `bottleneck` e `churn` entram com as automações 18 e 21), `subject_type`/`subject_id` (atendimento), `chat_id` (acompanha a troca da retenção), `status` (`open`/`in_progress`/`resolved`/`false_positive`), `severity` (`low`/`medium`/`high`), `signals text[]`, `topic`, `justification`, `evidence jsonb`, `repeats_subject_id` (atendimento anterior com o mesmo assunto), `analyst_run_id`, `alerted_at`, `decided_by`, `decided_at`, `created_at`, `updated_at`, `purged_at`. Automação 4 (D-076) |
+| `cases` ✅ (`0014`) | `workspace_id, id`; único `workspace_id, case_type, subject_id` | `case_type` (hoje só `unresolved`; `churn` entra com a automação 21; a 18 não usa casos, D-078), `subject_type`/`subject_id` (atendimento), `chat_id` (acompanha a troca da retenção), `status` (`open`/`in_progress`/`resolved`/`false_positive`), `severity` (`low`/`medium`/`high`), `signals text[]`, `topic`, `justification`, `evidence jsonb`, `repeats_subject_id` (atendimento anterior com o mesmo assunto), `analyst_run_id`, `alerted_at`, `decided_by`, `decided_at`, `created_at`, `updated_at`, `purged_at`. Automação 4 (D-076) |
 | `case_changes` ✅ (`0014`) | `workspace_id, id` | `case_id`, `status`, `changed_by` (`ai` ou o responsável), `changed_at` |
 | `voc_categories` | `workspace_id, category_id` | `name`, `status` (`approved`/`suggested`/`rejected`) |
 | `voc_items` | `workspace_id, message_id, category_id` | `polarity`, `evidence_quote`, `confidence`, `analyst_run_id` |
-| `interaction_metrics` | `workspace_id, interaction_id` | `time_to_start_s`, `time_transfer_to_human_s`, `duration_s`, `transfer_count`, `computed_at` |
+| ~~`interaction_metrics`~~ | — | Não criada (D-078): os indicadores da 18 são calculados das mensagens a cada execução |
 
 ### Créditos (14)
 | Tabela | Chave | Colunas principais |
