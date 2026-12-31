@@ -58,6 +58,7 @@ Caminho feliz · dados incompletos/nulos · evento duplicado (inclusive concorre
 ## Evidências
 | Data | Teste | Tipo | Resultado | Evidência |
 |---|---|---|---|---|
+| 2026-12-31 | 21 — alerta de churn | Mock, integração local e n8n com Google falso | 255/255 unitários (total), 17/17 de banco, 9/9 no n8n (execução 10217), 12 regressões no n8n e 15 suítes de banco sem falha no fim | tests/reports/2026-12-31-estrategico-churn.md |
 | 2026-12-31 | 7 — voz do cliente | Mock, integração local, n8n com Google falso e integração real (analista) | 245/245 unitários (total), 15/15 de banco, 10/10 no n8n (execução 9099), 11 regressões no n8n sem falha; analista real: 15/16 conversas e 32/33 critérios (execução 9437) | tests/reports/2026-12-31-estrategico-voc.md |
 | 2026-12-31 | 18 — gargalos operacionais | Mock, integração local, n8n com Google falso e leitura (`GET`) de conversas do sandbox | 230/230 unitários (total), 10/10 de banco, 8/8 no n8n (execução 7941), 11 regressões no n8n sem falha; p90 igual ao de um cálculo independente | tests/reports/2026-12-31-estrategico-gargalos.md |
 | 2026-12-30 | 2 — recuperador | Mock, integração local, n8n com Google e API do GPT Maker falsos e integração real (analista) | 203/203 unitários (total), 18/18 de banco, 10/10 no n8n (execução 5838), conferência antes do envio 8/8 (execução 5822); analista real: 15/15 conversas e 39/39 critérios (execução 6148); `send-message` real ainda não testado | `tests/reports/2026-12-30-vendedor-recuperador.md` |

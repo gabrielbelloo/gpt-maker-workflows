@@ -23,4 +23,5 @@ O `build.py` junta todos os prompts no registro embutido nos workflows (`@@promp
 | `recovery_draft` | Automação 2: decide se retoma, espera ou para, e escreve a mensagem. Usar a v1. O texto ainda passa pelas regras fixas de `vendedor/src/recovery.js` |
 | `unresolved` | Automação 4: diz se o atendimento terminou sem solução, o que ficou pendente, a gravidade, a insatisfação e se o assunto se repetiu. Usar a v1. Os outros sinais e a abertura do caso são regra fixa em `atendente/src/unresolved.js` |
 | `voc` | Automação 7: separa o que o cliente disse em assunto e tipo, reaproveitando as categorias que a empresa já acompanha. Usar a v1. O que vira menção e o que aparece no relatório é regra fixa em `estrategico/src/voc.js` |
+| `churn` | Automação 21: lê os 30 dias da conversa e aponta o que o cliente disse sobre sair, concorrente, cobrança e irritação, se já é cliente e como estava antes. Usar a v1. Quanto pesa cada sinal, o risco e o caso são regra fixa em `estrategico/src/churn.js` |
 | `teste_infra` | Só testes da infraestrutura do analista (não é automação de negócio; nunca configurada para clientes) |
