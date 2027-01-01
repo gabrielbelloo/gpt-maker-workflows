@@ -9,7 +9,8 @@
 //   claim_token da reivindicação; a consulta ao cadastro marca a ação 'sending' de forma
 //   atômica (só uma chamada vence) e devolve método, caminho e body gravados. Tipos aceitos:
 //   alerta pelo canal de alertas do cliente a um destinatário do modo vigente (sombra ou
-//   não); mensagem com aprovação humana a um chat do próprio workspace.
+//   não); mensagem com aprovação humana a um chat do próprio workspace; treinamento de texto com aprovação
+//   humana num agente analisado do próprio workspace (D-083).
 
 const clientMask = typeof maskPersonalData === 'function' ? maskPersonalData : require('./mask.js').maskPersonalData;
 
@@ -23,6 +24,8 @@ const MAX_PROMPT_CHARS = 4196;       // acima disso o GPT Maker corta o fim sem 
 const SHADOW_PREFIX = '[GPTM | MODO SOMBRA] ';
 const ALERT_PATH = /^\/v2\/channel\/([A-Za-z0-9]{1,64})\/start-conversation$/;
 const MESSAGE_PATH = /^\/v2\/chat\/[A-Za-z0-9_-]{1,128}\/send-message$/;
+const TRAINING_PATH = /^\/v2\/agent\/[A-Za-z0-9]{1,64}\/trainings$/;
+const MAX_TRAINING_CHARS = 1000;
 const MAX_ATTEMPTS = 3;
 
 function fail(state, errorClass, code, message, status) {
@@ -197,6 +200,15 @@ function actionWrite(state, input, row) {
     if (action.chat_known !== true) return { code: 'write_not_allowed', error: 'chat não pertence a este workspace' };
     if (keys.some((k) => k !== 'message') || typeof body.message !== 'string' || !body.message.trim() || body.message.length > 4000) {
       return { code: 'invalid_input', error: 'mensagem aceita só message (até 4000)' };
+    }
+    return { id, path: payload.path, body, timeout_ms: timeoutMs };
+  }
+  if (action.action_type === 'create_training') {
+    if (!TRAINING_PATH.test(payload.path)) return { code: 'write_not_allowed', error: 'caminho de treinamento inválido' };
+    if (action.requires_approval !== true || action.human_approved !== true) return { code: 'write_not_allowed', error: 'treinamento sem aprovação humana' };
+    if (action.agent_known !== true) return { code: 'write_not_allowed', error: 'agente não cadastrado para análise neste workspace' };
+    if (keys.some((k) => !['type', 'text'].includes(k)) || body.type !== 'TEXT' || typeof body.text !== 'string' || !body.text.trim() || body.text.length > MAX_TRAINING_CHARS) {
+      return { code: 'invalid_input', error: `treinamento aceita só type TEXT e text (até ${MAX_TRAINING_CHARS})` };
     }
     return { id, path: payload.path, body, timeout_ms: timeoutMs };
   }

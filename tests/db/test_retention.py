@@ -132,7 +132,11 @@ INSERT INTO contact_opt_outs (workspace_id, chat_id, source, evidence_message_id
 INSERT INTO attendants (workspace_id, human_user_id, name, last_seen_at) VALUES ('{ws}', 'U-OLD', 'Atendente Antigo', {OLD}), ('{ws}', 'U-NEW', 'Atendente Atual', {NEW});
 WITH c AS (INSERT INTO voc_categories (workspace_id, name, name_key) VALUES ('{ws}', 'Preço', 'preco') RETURNING category_id)
 INSERT INTO voc_items (workspace_id, chat_id, message_id, category_id, kind, summary, evidence_quote, confidence, said_at, analyst_run_id)
-SELECT '{ws}', 'C-OLD', x.m, c.category_id, 'complaint', x.s, x.s, 0.9, x.at, 1 FROM c, (VALUES ('M-OLD', 'achou caro', {OLD}), ('M-NEW', 'quer desconto', {NEW})) x(m, s, at) ORDER BY x.at;""")
+SELECT '{ws}', 'C-OLD', x.m, c.category_id, 'complaint', x.s, x.s, 0.9, x.at, 1 FROM c, (VALUES ('M-OLD', 'achou caro', {OLD}), ('M-NEW', 'quer desconto', {NEW})) x(m, s, at) ORDER BY x.at;
+INSERT INTO agents (workspace_id, agent_id, name, role) VALUES ('{ws}', 'AG', 'Loja', 'analyzed');
+WITH g AS (INSERT INTO question_groups (workspace_id, agent_id, label) VALUES ('{ws}', 'AG', 'Mista'), ('{ws}', 'AG', 'Velha') RETURNING id, label)
+INSERT INTO unanswered_questions (workspace_id, agent_id, event_id, question, question_norm, asked_at, group_id)
+SELECT '{ws}', 'AG', x.e, x.q, x.q, x.at, g.id FROM g JOIN (VALUES ('Mista', 1, 'mista antiga', {OLD}), ('Mista', 2, 'mista nova', {NEW}), ('Velha', 3, 'so antiga', {OLD})) x(l, e, q, at) ON x.l = g.label ORDER BY x.e;""")
 
     def test_01_migration_down_and_up(self):
         ups = [p.name for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql")]
@@ -141,8 +145,8 @@ SELECT '{ws}', 'C-OLD', x.m, c.category_id, 'complaint', x.s, x.s, 0.9, x.at, 1 
         self.assertEqual(sql("SELECT count(*) FROM information_schema.columns WHERE column_name = 'purged_at'"), "0")
         self.assertEqual(run("db/migrate.py", "up").returncode, 0)
         self.assertEqual(sql("SELECT count(*) FROM schema_migrations"), str(len(ups)))
-        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name) WHERE column_name = 'purged_at' AND table_type = 'BASE TABLE'"), "12")
-        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "19")
+        self.assertEqual(sql("SELECT count(*) FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name) WHERE column_name = 'purged_at' AND table_type = 'BASE TABLE'"), "13")
+        self.assertEqual(sql("SELECT count(*) FROM pg_indexes WHERE indexname LIKE '%_retention'"), "20")
         self.assertEqual(sql("SELECT to_regclass('maintenance_runs') IS NOT NULL"), "t")
 
     def test_02_preview_counts_only_what_passed_the_deadline(self):
@@ -151,7 +155,7 @@ SELECT '{ws}', 'C-OLD', x.m, c.category_id, 'complaint', x.s, x.s, 0.9, x.at, 1 
                                                        "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
         self.assertEqual(prev[3], "1", "evento antigo ainda na fila é contado à parte (não é expurgado)")
         self.assertEqual(prev[8], "1", "ação antiga ainda pendente também")
-        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, retomadas, pedidos de não contato, casos, atendentes, voz do cliente e chats sem atividade")
+        self.assertEqual(prev[9:], ["2", "1", "1", "1", "1", "1", "1", "1", "1", "1", "2", "1"], "contatos sem atividade (sem data usa updated_at), sinais, campos, histórico e sugestões comerciais, retomadas, pedidos de não contato, casos, atendentes, voz do cliente, perguntas sem resposta e chats sem atividade")
         self.assertEqual(call("retention-preview.sql", "12", "")[0][0], "4", "todos os clientes")
         self.assertEqual(sql("SELECT count(*) FROM messages WHERE text IS NULL"), "0", "prévia não muda nada")
 
@@ -160,7 +164,9 @@ SELECT '{ws}', 'C-OLD', x.m, c.category_id, 'complaint', x.s, x.s, 0.9, x.at, 1 
         q = lambda s: sql(s.replace("WS", f"'{WS}'"))
         self.assertEqual(counts(row[:7]), {"messages": 2, "interactions": 2, "inbound_events": 1, "interaction_events": 3,
                                            "analyst_runs": 1, "external_actions": 1, "processing_failures": 1})
-        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1", "1", "1", "1", "1", "1"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais, registro comercial, retomadas, casos e falas expurgados")
+        self.assertEqual(row[7:], ["f", "1", "1", "2", "1", "1", "1", "1", "1", "1", "1", "1", "1", "2"], "sem mais trabalho; abertos contados; contatos anonimizados; sinais, registro comercial, retomadas, casos e falas expurgados")
+        self.assertEqual(q("SELECT g.label || ':' || coalesce(u.question, '-') || ':' || coalesce(u.question_norm, '-') || ':' || (u.purged_at IS NOT NULL) FROM unanswered_questions u JOIN question_groups g ON g.id = u.group_id WHERE u.workspace_id = WS ORDER BY u.event_id").splitlines(),
+                         ["Mista:-:-:true", "Mista:mista nova:mista nova:false", "(pergunta apagada):-:-:true"], "a contagem fica; o resumo some com a última pergunta do grupo")
         self.assertEqual(q("SELECT message_id || ':' || kind || ':' || coalesce(summary, '-') || ':' || coalesce(evidence_quote, '-') || ':' || (purged_at IS NOT NULL) FROM voc_items WHERE workspace_id = WS ORDER BY id").splitlines(),
                          ["M-OLD:complaint:-:-:true", "M-NEW:complaint:quer desconto:quer desconto:false"], "a contagem por assunto fica, sem o que foi dito")
         self.assertEqual(q("SELECT subject_id || ':' || coalesce(topic, '-') || ':' || coalesce(justification, '-') || ':' || jsonb_array_length(evidence) || ':' || severity FROM cases WHERE workspace_id = WS ORDER BY id").splitlines(),

@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["groups"],
+  "additionalProperties": false,
+  "x-context": ["record"],
+  "properties": {
+    "groups": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "required": ["group_id", "label", "confidence", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "group_id": { "type": ["integer", "null"] },
+          "label": { "type": "string", "maxLength": 300 },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

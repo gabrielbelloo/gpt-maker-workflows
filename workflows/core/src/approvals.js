@@ -26,7 +26,8 @@ function apDate(value) {
   return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
 }
 
-const APPROVAL_CANCELLED = { customer_replied: 'o cliente respondeu', opportunity_closed: 'a oportunidade foi encerrada', opted_out: 'o cliente não quer contato' };
+const APPROVAL_CANCELLED = { customer_replied: 'o cliente respondeu', opportunity_closed: 'a oportunidade foi encerrada', opted_out: 'o cliente não quer contato',
+  training_replaced: 'há um texto mais novo para a mesma pergunta', group_closed: 'a pergunta foi encerrada' };
 
 function approvalStatus(a) {
   switch (a.status) {
@@ -47,11 +48,12 @@ function approvalStatus(a) {
 function approvalRow(a) {
   const body = apJson(a.body);
   const message = a.action_type === 'send_message' && apObj(body) && typeof body.message === 'string' ? body.message : null;
+  const training = a.action_type === 'create_training' && apObj(body) && typeof body.text === 'string' ? body.text : null;
   const who = a.contact_name || 'Contato sem nome';
   return {
     action_id: String(a.action_id), codigo: String(a.check), criada_em: apDate(a.created_at), tipo: APPROVAL_TYPES[a.action_type] || String(a.action_type),
-    destino: a.action_type === 'send_message' ? `${who}${a.chat_tail ? ` (final ${a.chat_tail})` : ''}` : '-',
-    conteudo: message !== null ? message : JSON.stringify(body ?? null), vence_em: apDate(a.expires_at), situacao: approvalStatus(a),
+    destino: a.action_type === 'send_message' ? `${who}${a.chat_tail ? ` (final ${a.chat_tail})` : ''}` : a.action_type === 'create_training' ? `Agente ${a.agent_name || 'sem nome'}` : '-',
+    conteudo: message !== null ? message : training !== null ? training : JSON.stringify(body ?? null), vence_em: apDate(a.expires_at), situacao: approvalStatus(a),
   };
 }
 

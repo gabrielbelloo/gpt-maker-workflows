@@ -1,0 +1,970 @@
+{
+  "id": "gptmTreConSug01",
+  "name": "GPTM | TREINADOR | CONHECIMENTO | SUGESTAO",
+  "nodes": [
+    {
+      "id": "09300000-0000-4000-8000-000000000001",
+      "name": "A cada 30 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// only_workspace: só nos testes (Entrada de teste).\nconst v = $input.first().json.only_workspace;\nreturn [{ json: { only_workspace: typeof v === 'string' && /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '' } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000004",
+      "name": "Analises prontas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-results.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000005",
+      "name": "Avaliar analises",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst out = $input.all().map((i) => i.json).filter((x) => x.job_id).map(knowledgeApply);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000006",
+      "name": "Ha analise",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000007",
+      "name": "Gravar analises",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-apply.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.payload ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000008",
+      "name": "Perguntas por cliente",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-queue.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000009",
+      "name": "Pedidos de leitura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst out = $input.all().map((i) => i.json).filter((t) => t.has_sheet === true && j(t.groups).length).map((t) => ({ workspace_id: t.workspace_id, tab: 'knowledge', mode: 'read' }));\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000010",
+      "name": "Ha planilha",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000011",
+      "name": "Ler planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1980,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000012",
+      "name": "Avaliar status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\nconst now = new Map($('Perguntas por cliente').all().map((i) => [i.json.workspace_id, j(i.json.groups)])), got = $input.all().map((i) => i.json);\nreturn $('Pedidos de leitura').all().map((i, k) => {\n  const ws = i.json.workspace_id, r = got[k];\n  if (!r || r.ok !== true || r.workspace_id !== ws) return { json: { workspace_id: ws, evaluation: null, decisions: '[]', failure: sheetFailure('GPTM | TREINADOR | CONHECIMENTO | SUGESTAO', r, Date.now(), i.json) } };\n  const evaluation = evaluateKnowledge(r.rows, now.get(ws));\n  return { json: { workspace_id: ws, evaluation, decisions: JSON.stringify(evaluation.decisions), failure: null } };\n});\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000013",
+      "name": "Gravar status",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2420,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-decide.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.decisions ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000014",
+      "name": "Acompanhar pedidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-sync.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000015",
+      "name": "Textos a pedir",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-to-request.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000016",
+      "name": "Montar pedidos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nreturn $input.all().map((i) => i.json).filter((s) => s.suggestion_id).map((s) => {\n  const r = knowledgeRequest(s);\n  return { json: { workspace_id: s.workspace_id, suggestion_id: s.suggestion_id, failure: r.failure || null, actions: r.action ? JSON.stringify([r.action]) : '[]' } };\n}).concat([{ json: { _last: true, actions: '[]' } }]); // o último mantém o fluxo quando não há pedido\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000017",
+      "name": "Criar pedidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/action-create.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.actions ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000018",
+      "name": "Pedidos criados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().map((i) => i.json).filter((a) => a.action_id);\nreturn [{ json: { created: out.filter((a) => a.created === true).length,\n  links: JSON.stringify(out.map((a) => ({ workspace_id: a.workspace_id, suggestion_id: Number(String(a.idempotency_key).split(':')[1]), action_id: Number(a.action_id) }))) } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000019",
+      "name": "Ligar pedidos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3740,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-link.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.links ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000020",
+      "name": "Agendar analises",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3960,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-jobs.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace, 10 ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000021",
+      "name": "Situacao atual",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4180,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-queue.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000022",
+      "name": "Montar gravacao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\n// Nodes que não rodaram nesta execução contam como vazios.\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nconst now = new Map($input.all().map((i) => [i.json.workspace_id, i.json])), saved = all('Gravar status'), read = new Map(all('Avaliar status').map((t, k) => [t.workspace_id, { t, applied: (saved[k] || {}).applied }])), out = [];\nfor (const [ws, x] of now) {\n  const r = read.get(ws);\n  // Aba não lida agora: fica para a próxima rodada, ou é o primeiro grupo do cliente.\n  if (x.has_sheet !== true || (r && !r.t.evaluation)) continue;\n  const w = knowledgeWrite(ws, r ? r.t.evaluation : evaluateKnowledge([], []), j(x.groups), r ? j(r.applied) || [] : []);\n  if (r || w.rows.length) out.push(w);\n}\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000023",
+      "name": "Ha gravacao",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        4620,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000024",
+      "name": "Atualizar planilha",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4840,
+        200
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:core/gptm-core-saida-sheets.json@@",
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000025",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5060,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst j = (v) => (typeof v === 'string' ? JSON.parse(v) : v);\n// Nodes que não rodaram nesta execução contam como vazios.\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nconst jobs = all('Avaliar analises'), applied = all('Gravar analises'), sheets = all('Avaliar status'), decided = all('Gravar status'), asked = all('Montar pedidos').filter((a) => !a._last), linked = all('Ligar pedidos').map((x) => String(x.suggestion_id)),\n  sync = all('Acompanhar pedidos'), plan = all('Agendar analises'), writes = all('Montar gravacao'), wrote = all('Atualizar planilha'), fail = (ws, step, item) => knowledgeFailure('SUGESTAO', ws, step, item, Date.now());\nconst failures = [...jobs.map((x, k) => (applied[k] && applied[k].consumed !== undefined ? null : fail(x.workspace_id, 'Gravar analises', applied[k]))), ...sheets.map((s) => s.failure),\n  ...sheets.map((s, k) => (decided[k] && decided[k].applied !== undefined ? null : fail(s.workspace_id, 'Gravar status', decided[k]))),\n  ...asked.map((a) => (a.failure ? fail(a.workspace_id, `Pedir treinamento ${a.suggestion_id}`, { error: a.failure }) : linked.includes(String(a.suggestion_id)) ? null : fail(a.workspace_id, `Pedir treinamento ${a.suggestion_id}`, { error: 'o pedido de aprovação não foi criado' }))),\n  ...writes.map((w, k) => (wrote[k] && wrote[k].ok === true ? null : sheetFailure('GPTM | TREINADOR | CONHECIMENTO | SUGESTAO', wrote[k], Date.now(), w)))].filter(Boolean);\nreturn [{ json: { analyses: sum(applied, 'consumed'), groups_created: sum(applied, 'groups_created'), grouped: sum(applied, 'grouped'), suggestions: sum(applied, 'suggestions'), decisions: decided.reduce((t, d) => t + (j(d.applied) || []).length, 0),\n  requests: sum(all('Pedidos criados'), 'created'), closed: sum(sync, 'closed'), reopened: sum(sync, 'reopened'), cluster_jobs: sum(plan, 'cluster_jobs'), draft_jobs: sum(plan, 'draft_jobs'),\n  rows_added: sum(wrote, 'appended'), rows_updated: sum(wrote, 'updated'), rows_deleted: sum(wrote, 'deleted'), failure_events: failures } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000026",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        5280,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000027",
+      "name": "Falhas novas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        5500,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/sheet-failures-new.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.failure_events) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000028",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5720,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const list = $input.all().map((i) => i.json.event).filter(Boolean).map((e) => (typeof e === 'string' ? JSON.parse(e) : e));\nreturn list.length ? list.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000029",
+      "name": "Ha falha nova",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        5940,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000030",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        6160,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09300000-0000-4000-8000-000000000031",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6380,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "A cada 30 minutos": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Analises prontas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analises prontas": {
+      "main": [
+        [
+          {
+            "node": "Avaliar analises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar analises": {
+      "main": [
+        [
+          {
+            "node": "Ha analise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha analise": {
+      "main": [
+        [
+          {
+            "node": "Gravar analises",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Perguntas por cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar analises": {
+      "main": [
+        [
+          {
+            "node": "Perguntas por cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perguntas por cliente": {
+      "main": [
+        [
+          {
+            "node": "Pedidos de leitura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos de leitura": {
+      "main": [
+        [
+          {
+            "node": "Ha planilha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha planilha": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Acompanhar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha": {
+      "main": [
+        [
+          {
+            "node": "Avaliar status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar status": {
+      "main": [
+        [
+          {
+            "node": "Gravar status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar status": {
+      "main": [
+        [
+          {
+            "node": "Acompanhar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acompanhar pedidos": {
+      "main": [
+        [
+          {
+            "node": "Textos a pedir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Textos a pedir": {
+      "main": [
+        [
+          {
+            "node": "Montar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar pedidos": {
+      "main": [
+        [
+          {
+            "node": "Criar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar pedidos": {
+      "main": [
+        [
+          {
+            "node": "Pedidos criados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos criados": {
+      "main": [
+        [
+          {
+            "node": "Ligar pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ligar pedidos": {
+      "main": [
+        [
+          {
+            "node": "Agendar analises",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agendar analises": {
+      "main": [
+        [
+          {
+            "node": "Situacao atual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Situacao atual": {
+      "main": [
+        [
+          {
+            "node": "Montar gravacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar gravacao": {
+      "main": [
+        [
+          {
+            "node": "Ha gravacao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha gravacao": {
+      "main": [
+        [
+          {
+            "node": "Atualizar planilha",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar planilha": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Falhas novas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas novas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Ha falha nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha falha nova": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 600
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

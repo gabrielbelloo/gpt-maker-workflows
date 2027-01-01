@@ -106,6 +106,15 @@ const SHEET_TABS = {
       human('status', 'Status', 130, ['APLICADA', 'DESCARTADA', 'ABERTA']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
       sys('aviso', 'Aviso', 300)],
   },
+  knowledge: {
+    sheet_id: 1000009, title: 'Perguntas sem resposta', key: 'group_id',
+    mark: { key: 'primeira_vez', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },
+    columns: [sys('group_id', 'ID', 60), sys('primeira_vez', 'Registrada em', 130), sys('agente', 'Agente', 150), sys('pergunta', 'Pergunta', 280), sys('exemplos', 'Como perguntaram', 300),
+      sys('vezes', 'Vezes', 70), sys('conversas', 'Conversas', 90), sys('ultima_vez', 'Última vez', 130), sys('causa', 'Causa provável', 170), sys('explicacao', 'Explicação', 340),
+      sys('texto', 'Texto do treinamento', 360), sys('fontes', 'Fontes', 340), sys('situacao', 'Situação', 230),
+      human('seu_texto', 'Seu texto', 320), human('status', 'Status', 150, ['USAR MEU TEXTO', 'RESOLVIDA', 'DESCARTADA', 'ABERTA']), human('responsavel', 'Responsável', 130), human('observacao', 'Observação', 220),
+      sys('aviso', 'Aviso', 300)],
+  },
   audit_agents: {
     sheet_id: 1000241, title: 'Agentes verificados', key: 'agent_id',
     mark: { key: 'verificado_em', pattern: /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/ },

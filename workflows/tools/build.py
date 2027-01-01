@@ -10,6 +10,8 @@ HTTP do Google Sheets pelo GPTM | CORE | TESTES | GOOGLE FALSO: o teste roda o m
 versionado, sem rede e sem credencial.
 "@@include-cliente-falso:<caminho>@@" (só em testes) faz o mesmo com cada chamada ao GPTM | CORE | GPTMAKER | CLIENTE,
 trocada pelo GPTM | CORE | TESTES | CLIENTE FALSO.
+"@@include-web-falso:<caminho>@@" (só em testes) faz o mesmo com cada node HTTP que lê página pública (url $json.web_url),
+trocado pelo GPTM | CORE | TESTES | WEB FALSO.
 Saída: workflows/<modulo>/<nome>.json, sempre com active=false.
 
 Uso: python -I workflows/tools/build.py [--check]
@@ -30,6 +32,9 @@ GOOGLE_HOST = "sheets.googleapis.com"
 CLIENT_INCLUDE = re.compile(r"@@include-cliente-falso:([A-Za-z0-9_./-]+)@@")
 FAKE_CLIENT = (WORKFLOWS / "core" / "gptm-core-testes-cliente-falso.json").resolve()
 CLIENT_ID = "gptmCoreGptmCli1"
+WEB_INCLUDE = re.compile(r"@@include-web-falso:([A-Za-z0-9_./-]+)@@")
+FAKE_WEB = (WORKFLOWS / "core" / "gptm-core-testes-web-falso.json").resolve()
+WEB_URL = "={{ $json.web_url }}"
 PENDING = '{"nodes": []}'  # workflow ainda não gerado nesta passada; some quando a geração estabiliza
 PROMPTS = "@@prompts@@"
 VERSION_FILE = re.compile(r"^(v[0-9]+)\.md$")
@@ -79,6 +84,17 @@ def with_fake_google(text: str, fake: str) -> str:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
+def with_fake_web(text: str, fake: str) -> str:
+    data = json.loads(text)
+    for node in data["nodes"]:
+        params = node.get("parameters", {})
+        if node["type"] == "n8n-nodes-base.httpRequest" and params.get("url") == WEB_URL:
+            node.update(type="n8n-nodes-base.executeWorkflow", typeVersion=1.2, parameters=embedded(fake, "once"))
+        elif params.get("source") == "parameter":
+            params["workflowJson"] = with_fake_web(params["workflowJson"], fake)
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+
 def expand(value, generated: dict):
     if isinstance(value, str):
         def repl(match):
@@ -95,6 +111,8 @@ def expand(value, generated: dict):
                                                             generated.get(FAKE_GOOGLE, PENDING)), value)
         value = CLIENT_INCLUDE.sub(lambda m: with_fake_client(generated.get((WORKFLOWS / m.group(1)).resolve(), PENDING),
                                                               generated.get(FAKE_CLIENT, PENDING)), value)
+        value = WEB_INCLUDE.sub(lambda m: with_fake_web(generated.get((WORKFLOWS / m.group(1)).resolve(), PENDING),
+                                                        generated.get(FAKE_WEB, PENDING)), value)
         return value.replace(PROMPTS, prompts_registry()) if PROMPTS in value else value
     if isinstance(value, list):
         return [expand(v, generated) for v in value]
@@ -119,6 +137,8 @@ def render_all() -> dict:
                     sys.exit(f"cliente real da API em teste com cliente falso: {template.name}")
                 if FAKE_INCLUDE.search(template.read_text(encoding="utf-8")) and GOOGLE_HOST in generated[(template.parent.parent / template.name).resolve()]:
                     sys.exit(f"node HTTP do Google em teste com Google falso: {template.name}")
+                if WEB_INCLUDE.search(template.read_text(encoding="utf-8")) and WEB_URL in generated[(template.parent.parent / template.name).resolve()]:
+                    sys.exit(f"node HTTP de página pública em teste com site falso: {template.name}")
             return generated
     sys.exit("includes entre workflows não estabilizam (ciclo?)")
 

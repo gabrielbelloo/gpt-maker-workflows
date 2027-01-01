@@ -14,11 +14,13 @@ WITH a AS (
                'action_id', a.id, 'check', left(a.payload_hash, 8), 'action_type', a.action_type, 'status', a.status,
                'overdue', a.status = 'pending_approval' AND a.expires_at <= now(), 'created_at', a.created_at, 'expires_at', a.expires_at,
                'executed_at', a.executed_at, 'approved_by', a.approved_by, 'error', a.error, 'body', a.payload->'body',
-               'contact_name', c.name, 'chat_tail', right(c.phone_e164, 4)) ORDER BY a.id) AS actions
+               'contact_name', c.name, 'chat_tail', right(c.phone_e164, 4), 'agent_name', w.name) ORDER BY a.id) AS actions
       FROM a
       LEFT JOIN chats h ON a.action_type = 'send_message' AND h.workspace_id = a.workspace_id
                        AND h.chat_id = substring(a.payload->>'path' FROM '^/v2/chat/([^/]+)/send-message$')
       LEFT JOIN contacts c ON c.workspace_id = h.workspace_id AND c.contact_id = h.contact_id
+      LEFT JOIN agents w ON a.action_type = 'create_training' AND w.workspace_id = a.workspace_id
+                        AND w.agent_id = substring(a.payload->>'path' FROM '^/v2/agent/([^/]+)/trainings$')
      WHERE a.n <= 500
      GROUP BY a.workspace_id
 )
