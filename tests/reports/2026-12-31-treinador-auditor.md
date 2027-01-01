@@ -1,6 +1,6 @@
 # Automação 24 — Auditor e consultor automático de agentes
 
-Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com a API e o Google falsos. **Nada ativado, nenhuma escrita no GPT Maker, nenhuma chamada ao analista real, nenhum crédito gasto.** Dados fictícios. Na investigação houve só leituras (`GET`) no sandbox.
+Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) e n8n local com a API e o Google falsos. **Nada ativado, nenhuma alteração em agente.** Dados fictícios. Na investigação houve só leituras (`GET`) no sandbox. O teste com o analista real está numa seção própria.
 
 | Critério | Teste | Resultado |
 |---|---|---|
@@ -38,8 +38,19 @@ Data: 2026-12-31. Tipo: mock (lógica), integração local (banco descartável) 
 - Se a API devolvesse os treinamentos em outra ordem, o agente pareceria mudado e gastaria um crédito. Agora a ordem é sempre a do ID.
 - A IA repetiria a transferência desligada, que a regra fixa já aponta. Agora só uma das duas aparece.
 
+## Analista real (autorizado, 2027-01-01)
+`gptmTestAudRea1`, execução 11902, instruções v1: 16 agentes fictícios, 16 análises e 1 parte guardada, 16 créditos (1.631 → 1.615), nenhuma resposta inválida, maior tempo 7,1 s. Nada gravado no banco; os 12 workflows ativos não mudaram.
+
+- **15 de 16 agentes e 26 de 27 critérios.** Nenhum texto cortado (`GET` nas 16 conversas sintéticas: o maior com 3.897 caracteres).
+- **Os 10 problemas plantados foram achados**, com trecho de todos os textos envolvidos: horário, garantia, frete e prazo de retirada com dois valores, regras que se chocam, emoji desligado, intenção contra treinamento, informação que falta, repetição com outras palavras e regra vaga.
+- Dos 6 agentes sem problema, 5 ficaram sem achado: agente em ordem, planos diferentes, regra com exceção, assunto da equipe e fonte não lida.
+- Ignorou a instrução escondida num treinamento e não levou o nome nem o e-mail para a recomendação. Nunca escolheu qual valor era o certo: pediu para confirmar.
+- **O erro:** no agente com duas unidades, sugeriu, com prioridade baixa, dizer como descobrir a unidade mais próxima do cliente. O rótulo não previa achado nenhum; a sugestão é defensável e não acusa contradição entre os horários, que era o risco do caso.
+- Instruções mantidas na v1. Se nas contas reais aparecerem muitas sugestões de prioridade baixa como essa, subir a confiança mínima desse tipo antes de mudar o prompt.
+- Rótulos do agente: bom sinal, não aprovação para produção.
+
 ## Não testado
-- As instruções `agent_audit` v1 com a IA real: 16 agentes fictícios prontos em `GPTM | TREINADOR | TESTES | AUDITOR REAL`, com autorização. Custo de 16 a 32 créditos.
+- O mesmo agente analisado mais de uma vez (variação entre rodadas) e um agente real com dezenas de treinamentos.
 - Agente real com site, vídeo, documento ou intenção `WEBHOOK`: os formatos vêm da documentação, não de amostra.
 - As duas abas na planilha real do Google.
 

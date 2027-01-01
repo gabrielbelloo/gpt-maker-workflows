@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 — Automação 24: teste com o analista real
+- Com autorização: 16 agentes fictícios (`GPTM | TREINADOR | TESTES | AUDITOR REAL`), 15 certos, 16 créditos. Instruções mantidas na v1.
+- Docker fechado até as 16h03: a coleta de créditos das 08h00 não rodou em 2026-12-31 nem em 2027-01-01. O consumo desses dias é relido na próxima coleta; o saldo diário deles fica sem registro.
+
 ## 2026-12-31 — Automação 24: auditor de agentes (Fase 7, D-082)
 - Migração `0018` (`agent_snapshots`, `audit_recommendations` e o assunto `agent` em `analysis_jobs`), aplicada no banco local depois de backup.
 - `GPTM | TREINADOR | AUDITOR | ANALISE` e `| RECOMENDACOES`, não ativados: leitura semanal de cada agente (só `GET`), regras fixas, recomendações na aba "Auditoria de agentes" e situação de cada agente em "Agentes verificados". Nada é alterado no GPT Maker.
