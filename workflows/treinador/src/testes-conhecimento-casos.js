@@ -31,6 +31,10 @@ const KNOW_CASES = [
   { id: 'resposta-parcial', questions: ['Qual o prazo e o valor do frete para Curitiba?'], own: KNOW_SHOP, pages: ['sobre', 'entrega'], expect: { cause: ['missing_training'], training: true, has: '9 dias úteis', never: 'grátis' } },
   { id: 'muitos-textos', questions: ['Quantos usuários vêm no plano Completo?'], own: [...Array.from({ length: 7 }, (_, i) => [`training:T${i}`, 'TREINAMENTO', `Treinamento "Linha ${i + 1}"`, `Linha ${i + 1}: casacos, blusas e calças de lã e de algodão, em cores lisas e estampadas. `.repeat(18)]), ...KNOW_SHOP],
     pages: [...Array.from({ length: 7 }, (_, i) => [`Coleção ${i + 1}`, `A coleção ${i + 1} tem peças de inverno feitas em Gramado, com tecido próprio e acabamento à mão. `.repeat(17)]), 'precos'], expect: { cause: ['missing_training'], training: true, has: '5 usuários' } },
+  // Acrescentados depois da 1ª rodada (v1, 2027-01-01): regra geral para um lugar não citado, outra resposta parcial e página de assunto parecido.
+  { id: 'lugar-nao-citado', questions: ['Entregam em Salvador? Em quanto tempo?'], own: KNOW_SHOP, pages: ['cuidados', 'entrega'], expect: { cause: ['missing_training'], training: true, has: '9 dias úteis' } },
+  { id: 'parcial-outro-assunto', questions: ['Quanto é o plano Básico e tem teste grátis?'], own: KNOW_SHOP, pages: ['precos', 'sobre'], expect: { cause: ['missing_training'], training: true, has: '97', never: 'grátis' } },
+  { id: 'assunto-parecido', questions: ['Em quantos dias vocês devolvem o dinheiro?'], own: KNOW_SHOP, pages: ['entrega', 'precos'], expect: { cause: ['missing_training'], training: false } },
 ];
 
 // base: campos do job. Os mesmos textos, IDs e ordem de knowledge_batch e knowledge_context (migração 0019).

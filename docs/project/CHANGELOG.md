@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 — Automação 9: teste com o analista real
+- Com autorização: 18 casos fictícios (`GPTM | TREINADOR | TESTES | CONHECIMENTO REAL`) com as instruções v1, 14 certos, 18 créditos. Um caso ficou sem resposta porque o GPT Maker não guardou uma das partes; a proteção da D-077 descartou a análise incompleta.
+- `knowledge_draft` v2: página pública não é texto do agente, e a confiança não cai quando a resposta é parcial. Ainda não medida; o teste real passou a rodar só os rascunhos, com 16 casos.
+
 ## 2027-01-01 — Automação 9: fábrica de conhecimento (Fase 7, D-083)
 - Migração `0019` (`unanswered_questions`, `question_groups`, `knowledge_suggestions`, `knowledge_sources`, `knowledge_texts`, funções de agrupamento e de busca e o assunto `question_group` em `analysis_jobs`), aplicada no banco local depois de backup.
 - `GPTM | TREINADOR | CONHECIMENTO | FONTES`, `| REGISTRO` e `| SUGESTAO`, não ativados: páginas públicas e textos do agente lidos uma vez por semana, perguntas `onLackKnowLedge` agrupadas, causa e rascunho com fontes, aba "Perguntas sem resposta". Todo treinamento passa pela aba "Aprovações".
