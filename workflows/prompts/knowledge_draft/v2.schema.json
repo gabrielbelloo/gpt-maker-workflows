@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": ["cause", "explanation", "confidence", "training_text", "sources"],
+  "additionalProperties": false,
+  "x-evidence-role": "system",
+  "properties": {
+    "cause": { "type": "string", "enum": ["missing_training", "confusing_training", "behavior", "not_training"] },
+    "explanation": { "type": "string", "maxLength": 800 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "training_text": { "type": ["string", "null"], "maxLength": 1500 },
+    "sources": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["fact", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "fact": { "type": "string", "maxLength": 400 },
+          "evidence": { "$ref": "#evidence" }
+        }
+      }
+    }
+  }
+}

@@ -78,5 +78,5 @@ Caminho: aviso "não soube responder" → pergunta registrada → grupo → caus
 ### Testes da automação 9
 - `GPTM | TREINADOR | TESTES | CONHECIMENTO` (`gptmTestConhec01`): cenário fictício com o site, a API e o Google falsos.
 - `GPTM | TREINADOR | TESTES | CONHECIMENTO FONTES REAIS` (`gptmTestConFon01`): lê as duas fontes públicas de verdade (119 páginas, cerca de 40 s, sem crédito) para um cliente fictício do banco local e apaga tudo no fim. Rodar de novo se o site mudar de formato.
-- `GPTM | TREINADOR | TESTES | CONHECIMENTO REAL` (`gptmTestConRea1`): 18 casos fictícios no analista do sandbox. **Gasta créditos: só com autorização.**
+- `GPTM | TREINADOR | TESTES | CONHECIMENTO REAL` (`gptmTestConRea1`): casos fictícios no analista do sandbox; hoje, os 16 de rascunho com a v2. **Gasta créditos: só com autorização.**
 - `tests/workflows/knowledge.test.mjs` e `tests/db/test_knowledge.py`.

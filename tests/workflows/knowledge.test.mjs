@@ -197,7 +197,8 @@ test('planilha: decisões de uma pessoa', () => {
 });
 
 // Os prompts e o filtro de evidências de verdade, com a resposta simulada.
-const PROMPTS = Object.fromEntries(['knowledge_cluster', 'knowledge_draft'].map((t) => [t, { v1: { instruction: readFileSync(new URL(`../../workflows/prompts/${t}/v1.md`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), schema: JSON.parse(readFileSync(new URL(`../../workflows/prompts/${t}/v1.schema.json`, import.meta.url), 'utf8')) } }]));
+const prompt = (t, v) => ({ instruction: readFileSync(new URL(`../../workflows/prompts/${t}/${v}.md`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), schema: JSON.parse(readFileSync(new URL(`../../workflows/prompts/${t}/${v}.schema.json`, import.meta.url), 'utf8')) });
+const PROMPTS = { knowledge_cluster: { v1: prompt('knowledge_cluster', 'v1') }, knowledge_draft: { v1: prompt('knowledge_draft', 'v1'), v2: prompt('knowledge_draft', 'v2') } };
 const analyse = (job_type, messages, reply, record = null) => {
   const state = prepareCall({ job_id: 1, workspace_id: 'W', job_type, prompt_version: 'v1', analysis_workspace_id: 'W', analyst_agent_id: 'AN', task_enabled: true, analysis_allowed: true, messages, record }, PROMPTS);
   assert.equal(state.next, 'call', state.error);
@@ -229,12 +230,17 @@ test('IA: a pergunta do cliente nunca vale como fonte, e o pior caso cabe', () =
 test('casos do teste real: cabem no pedido, e a correção distingue certo de errado', async () => {
   Object.assign(globalThis, k);
   const { KNOW_CASES, knowledgeCaseJobs, scoreKnowledgeCase } = require('../../workflows/treinador/src/testes-conhecimento-casos.js');
-  const jobs = knowledgeCaseJobs({ workspace_id: 'W', prompt_version: 'v1', analysis_workspace_id: 'W', analyst_agent_id: 'AN' });
+  const jobs = knowledgeCaseJobs({ workspace_id: 'W', prompt_version: 'v1', analysis_workspace_id: 'W', analyst_agent_id: 'AN' }), round = { calls: 0, parts: 0 };
   let parts = 0;
   for (const [i, c] of KNOW_CASES.entries()) {
     const state = prepareCall(jobs[i], PROMPTS);
     assert.equal(state.next, 'call', `${c.id}: ${state.error}`);
     parts += state.client_parts.length;
+    if (c.expect) {
+      const v2 = prepareCall({ ...jobs[i], prompt_version: 'v2' }, PROMPTS);
+      assert.equal(v2.next, 'call', `${c.id}: ${v2.error}`);
+      round.calls += 1; round.parts += v2.client_parts.length;
+    }
     const page = (jobs[i].messages.find((m) => m.type === 'PAGINA' && m.text.toLowerCase().includes((c.expect?.has || '~').toLowerCase())) || {}), own = jobs[i].messages.find((m) => m.type === (c.expect?.cause[0] === 'behavior' ? 'COMPORTAMENTO' : 'TREINAMENTO'));
     const fact = page.text && page.text.split('\n')[1], ev = (m, quote) => [{ fact: 'f', evidence: [{ message_id: m.id, quote }] }];
     const good = c.same ? { groups: c.same.map((set) => ({ group_id: c.into ? c.into[set[0]] : null, label: `Grupo ${set[0]}?`, confidence: 0.9, evidence: set.map((q) => ({ message_id: String(q + 1), quote: 'x' })) })) }
@@ -245,5 +251,6 @@ test('casos do teste real: cabem no pedido, e a correção distingue certo de er
     assert.notDeepEqual(scoreKnowledgeCase(c, jobs[i], { outcome: 'done', output: bad }).failed, [], `${c.id}: resposta errada passou`);
     assert.equal(scoreKnowledgeCase(c, jobs[i], { outcome: 'failed', error: 'x' }).failed.length, 1);
   }
-  assert.deepEqual([KNOW_CASES.length, parts], [18, 7], 'chamadas e partes que o teste real faria');
+  assert.deepEqual([KNOW_CASES.length, parts], [21, 7], 'todos os casos com a v1');
+  assert.deepEqual(round, { calls: 16, parts: 8 }, 'chamadas e partes que o teste real faz com a v2');
 });

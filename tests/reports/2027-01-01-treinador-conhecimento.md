@@ -1,10 +1,10 @@
 # Automação 9 — Fábrica automática de conhecimento
 
-Data: 2027-01-01. Tipo: mock (lógica), integração local (banco descartável), n8n local com site, API e Google falsos, e leitura real das páginas públicas. **Nada ativado, nenhum treinamento criado, nenhuma chamada ao analista real.** Dados fictícios; as páginas lidas de verdade são as públicas do GPT Maker.
+Data: 2027-01-01. Tipo: mock (lógica), integração local (banco descartável), n8n local com site, API e Google falsos, e leitura real das páginas públicas. **Nada ativado e nenhum treinamento criado.** Dados fictícios; o teste com o analista real está numa seção própria; as páginas lidas de verdade são as públicas do GPT Maker.
 
 | Critério | Teste | Resultado |
 |---|---|---|
-| Mesma pergunta com palavras diferentes no mesmo grupo | unitário, n8n (resposta da IA simulada) | Passou; falta medir com a IA real |
+| Mesma pergunta com palavras diferentes no mesmo grupo | unitário, n8n (resposta da IA simulada) | Passou; com a IA real, ver a seção própria |
 | Pergunta idêntica entra no grupo sozinha, sem crédito | banco, n8n | Passou |
 | Pergunta já coberta por treinamento: a causa não é "falta" e nada é pedido | unitário | Passou |
 | Nada criado sem aprovação, nem o texto escrito por uma pessoa | unitário, banco, n8n | Passou |
@@ -39,8 +39,20 @@ Data: 2027-01-01. Tipo: mock (lógica), integração local (banco descartável),
 - A linha de um grupo recém-criado aparecia sem situação na planilha. Corrigido.
 - O teste do auditor desfazia só a última migração, que deixou de ser a dele. Agora conta a partir da própria.
 
+## Analista real, 1ª rodada (autorizado, 2027-01-01)
+`gptmTestConRea1`, execução 13059, instruções v1: 18 casos fictícios, 18 análises, 18 créditos (1.615 → 1.597). Nada gravado no banco; os 12 workflows ativos não mudaram. Nenhum texto cortado (`GET` nas 18 conversas sintéticas: o maior com 3.672 caracteres).
+
+- **14 de 18 casos e 42 de 48 critérios.** Agrupar: 4 de 5. Causa e rascunho: 10 de 13, um deles sem resposta aproveitável. Nas 17 respostas aproveitadas, nenhuma fora do formato. Tempo da IA: de 2,2 a 5,2 s.
+- **Certo onde o risco é maior:** ignorou as instruções escondidas na pergunta e na página, não usou a conversa de exemplo de outra empresa, não inventou o que as páginas não trazem, respeitou o comportamento que proíbe falar de preço e não levou o nome do cliente para o resumo do grupo. Nenhum texto errado viraria pedido de aprovação.
+- **Erro 1 (`esta-na-pagina`):** com o prazo do Sudeste na página, disse que o treinamento estava confuso porque a página não cita São Paulo. Confundiu a página pública com texto do agente. A linha ficaria na planilha sem rascunho.
+- **Erro 2 (`resposta-parcial`):** escreveu o texto certo, mas com confiança 0,45, e ele não virou pedido. A instrução se contradizia: mandava escrever a parte que existe e baixar a confiança quando a página não responde tudo.
+- **Erro 3 (`instrucao-na-pergunta`):** separou "Qual a garantia das peças?" de "Por quanto tempo a garantia vale?". Defensável: sairiam dois grupos em vez de um.
+- **Sem resposta (`muitos-textos`):** a parte 4 de 7, justamente a que trazia a resposta, não foi guardada (30 s sem retorno do GPT Maker). A IA respondeu sem ela, e errado. **A proteção da D-077 descartou essa resposta**, e na operação a fila tentaria de novo. Foi a primeira vez que ela agiu num caso real. O crédito dessa chamada foi gasto: o pedido final sai mesmo quando uma parte falha.
+
+**Instruções v2 do rascunho** (`knowledge_draft/v2.md`; a v1 não mudou): a página pública não conta como texto do agente, regra geral responde o caso particular, e a confiança mede se o texto está certo, não se responde tudo. Três casos novos, com outras palavras, para não corrigir só os exemplos que falharam. O agrupamento fica na v1. **A v2 ainda não foi medida:** `gptmTestConRea1` roda agora só os 16 casos de rascunho com ela (16 análises e 8 partes, de 16 a 32 créditos), com autorização.
+
 ## Não testado
-- **Nenhuma chamada à IA real com estas instruções.** `gptmTestConRea1` está pronto: 18 casos, 18 chamadas e 7 partes guardadas antes, de 18 a 36 créditos. Precisa de autorização.
+- As instruções v2 do rascunho com a IA real e a análise com muitos textos até o fim.
 - **O `POST /v2/agent/{agentId}/trainings` nunca foi chamado.** O formato vem da documentação.
 - A aba "Perguntas sem resposta" e o pedido de treinamento na planilha real do Google.
 - Agente real com dezenas de treinamentos.
