@@ -88,7 +88,7 @@ python -I db/backup.py restore-test
 - Migrações: `db/migrations/NNNN_nome.sql` + `NNNN_nome.down.sql`; cada uma em transação única com registro em `schema_migrations` (checksum). Arquivo alterado depois de aplicado bloqueia o `up`.
 - Backups em `..\n8n-waha-local-backups\gptm_intel\` (ou `GPTM_BACKUP_DIR`), mantidos os 14 mais recentes. **Podem conter dados pessoais.**
 - Restauração real: `pg_restore` num banco novo, conferir com `restore-test`, depois trocar. O teste usa o banco temporário `gptm_intel_restore_test` e o apaga.
-- Testes: `python -I tests/db/test_core_base.py` (cria e apaga `gptm_intel_test`).
+- Testes: `python -I tests/db/test_core_base.py` (cria e apaga `gptm_intel_test`). Com `GPTM_DB_KEEP_OPEN=1` no ambiente, qualquer suíte de `tests/db/` roda cerca de 5 vezes mais rápido; no máximo duas ao mesmo tempo.
 
 ### Agendar o backup diário (a fazer pelo usuário)
 Cria a tarefa "GPTM gptm_intel backup" às 03:00, que também roda assim que o PC ligar se tiver perdido o horário. Precisa do Docker e do Postgres da stack no ar.
@@ -189,6 +189,14 @@ docker compose --profile tunnel stop webhook-proxy cloudflared
   - Cada agente é lido uma vez por semana, a partir de segunda. Para verificar de novo antes: `UPDATE agent_snapshots SET checked_at = checked_at - interval '7 days' WHERE agent_id = '...';` (banco local) e esperar o próximo horário.
   - Agente que não pôde ser lido por inteiro não conta como verificado: a falha fica em `processing_failures` e o próximo horário tenta de novo.
   - Na aba "Auditoria de agentes": `APLICADA`, `DESCARTADA` ou `ABERTA`, com o Responsável. Quem muda o agente é a pessoa, no GPT Maker. Recomendação aplicada que continuar aparecendo volta para a lista; descartada, não.
+- `GPTM | TREINADOR | CONHECIMENTO | FONTES` (`gptmTreConFon01`, 09h20 e 15h20), `| REGISTRO` (`gptmTreConReg01`, 09h50 e 15h50) e `| SUGESTAO` (`gptmTreConSug01`, a cada 30 minutos) **não ativados**. Antes, nesta ordem:
+  1. **Republicar `GPTMAKER | CLIENTE` (`gptmCoreGptmCli1`) e `APROVACAO | LEITURA` (`gptmCoreAprLei01`).** As versões ativas não conhecem a criação de treinamento: o pedido aprovado falharia, sem criar nada.
+  2. Configuração do cliente: `analysis.tasks.knowledge_cluster` e `analysis.tasks.knowledge_draft` = `{"prompt_version": "v1"}`, e `rules.knowledge_draft.sources` = `[{"name": "Site", "url": "https://gptmaker.ai/sitemap.xml", "exclude": ["/en", "/es", "/preview"]}, {"name": "Documentação", "url": "https://developer.gptmaker.ai/llms.txt"}]`.
+  3. Webhook `onLackKnowLedge` no agente `analyzed` (escrita no GPT Maker, com autorização), `ANALISTA | EXECUTOR` ativo e planilha. Não há histórico: só valem as perguntas que chegarem depois do webhook ligado.
+  - Uma fonte cadastrada que nunca foi lida segura as análises do cliente (a linha fica "Em análise"): conferir `processing_failures` com `CONHECIMENTO FONTES` e corrigir ou tirar o endereço.
+  - Custo: 1 crédito a cada 30 perguntas novas e 1 por grupo analisado, até 10 grupos por agente e semana.
+  - Na aba "Perguntas sem resposta": `USAR MEU TEXTO` (com "Seu texto", de 15 a 1.000 caracteres), `RESOLVIDA`, `DESCARTADA` ou `ABERTA`, com o Responsável. O treinamento só é criado depois de aprovado na aba "Aprovações".
+  - O sistema não altera nem apaga treinamento, e a API não devolve o ID do que criou: para desfazer, apagar no GPT Maker.
 - **Republicar `SINCRONIZACAO | WORKSPACE` (`gptmCoreSyncWs01`) antes de importar o histórico do piloto.** A versão ativa não guarda o tipo das notificações: sem ele, a 18 não vê os pedidos de pessoa e a 4 não vê a transferência em que ninguém assumiu. Conversa já importada pela versão anterior só ganha o tipo se for lida de novo.
 - O Docker Desktop não inicia com o Windows: depois de ligar o computador, abrir o Docker (`docker desktop start`). `n8n` e `postgres` voltam sozinhos. Enquanto ele está fechado nada roda; horário fixo perdido não é repetido no mesmo dia, exceto a 18, que tem dois.
 - Atendimento encerrado que não foi analisado: conferir se a conversa já foi sincronizada depois do fim (`SELECT chat_id, synced_at, messages_synced_at, last_message_at FROM chats WHERE chat_id = '...'`) e se há outro atendimento da mesma conversa ainda na fila.

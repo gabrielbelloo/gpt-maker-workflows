@@ -100,7 +100,7 @@ Fatos (leitura em 2026-12-21): o sandbox tem um único agente (`GPTM | ANALISTA 
 | `onStartInteraction` | 3 | `interactionId` | não | Todo atendimento novo |
 | `onFirstInteraction` | 1 | `interactionId` | não | Junto com `onStartInteraction`, quando o chat é novo (a conversa tinha sido recriada segundos antes) |
 | `onTransfer` | 3 | não | não | Corpo só muda se mudar o nome do contato; `summary` nulo; sem `interactionId`: ligar pelo `contextId` ao atendimento aberto |
-| `onLackKnowLedge` | 1 | não | não | `question` é a pergunta reescrita pelo agente; chegou antes da resposta |
+| `onLackKnowLedge` | 1 | não | não | `question` é a pergunta reescrita pelo agente; chegou antes da resposta. Usado pela automação 9: a data é a do recebimento, e o `contextId` (tem o telefone) fica só no evento bruto |
 | `onFinishInteraction` | 2 | `interactionId` | `startAt`, `transferAt`, `finishAt` | Único com `workspaceId` |
 
 - Em todos, exatamente os campos da referência: nenhum a mais, nenhum a menos. Nenhuma entrega repetida. Fixtures anonimizadas em `tests/fixtures/webhooks/real/`.

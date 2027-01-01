@@ -34,7 +34,7 @@ Legenda de status: **doc** = documentado · **teste** = confirmado por teste · 
 | Conversa | `POST /v2/agent/{agentId}/conversation` (`contextId`, `prompt`, opcional `callbackUrl`, `chatName`, `phone`…) → `message`, `images`, `audios`, `documents` | doc | Analistas IA, 10 |
 | Adicionar contexto | `POST /v2/agent/{agentId}/add-message` (`contextId`, `prompt`, `role` user/assistant) → `{"success": true}` | **teste** (2026-12-30) | Analistas IA: conversa em partes (D-077) |
 | Intenções | `GET /v2/agent/{agentId}/intentions` | doc | 24 |
-| Treinamentos | `GET /v2/agent/{agentId}/trainings`; `POST` (criar) | doc | 9, 24 (POST com aprovação) |
+| Treinamentos | `GET /v2/agent/{agentId}/trainings`; `POST` (criar): `{type: "TEXT", text}` → `{success}`, **sem o ID criado** | doc (o `POST` nunca foi chamado) | 9, 24 (POST com aprovação, D-083) |
 | Chats | `GET /v2/workspace/{workspaceId}/chats?agentId&page&pageSize&query` | doc | Histórico, 2, 4, 7, 21 |
 | Mensagens do chat | `GET /v2/chat/{chatId}/messages?page&pageSize` | doc | Histórico, todas as análises |
 | Enviar mensagem | `POST /v2/chat/{chatId}/send-message` (`message`, mídia, `replyMessageId`) → `success`, `messageId`. A documentação (relida em 2026-12-30) não fala da janela de 24 h do WhatsApp oficial nem de como a recusa aparece: **limitação** | doc | 2 (com aprovação) |

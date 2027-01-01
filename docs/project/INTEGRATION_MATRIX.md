@@ -33,6 +33,6 @@ Estado em 2026-12-18. "Confirmado" só após teste registrado.
 | 14 | — | créditos | não | sim | sim (anomalia) | — |
 | 18 | atendimento (início, transferência, humano, fim) | atendimentos | não | sim | sim | — |
 | 21 | onNewMessage, onFinishInteraction | mensagens | sim | sim | sim | — |
-| 9 | onLackKnowLedge | treinamentos, POST treinamento | sim | sim (aprovação) | — | — |
+| 9 | onLackKnowLedge | agente, settings, intenções, treinamentos, idle-actions (`GET`); POST treinamento, com aprovação | sim (2 tarefas) | sim (aprovação e status) | — | páginas públicas cadastradas (`GET`) |
 | 10 | — | conversa, treinamentos | sim (avaliação) | sim | — | — |
 | 24 | — | agente, settings, intenções, treinamentos, idle-actions (só `GET`) | sim | sim | — | status da recomendação (aba "Auditoria de agentes") |

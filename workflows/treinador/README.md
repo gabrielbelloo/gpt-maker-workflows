@@ -36,3 +36,47 @@ Gerados por `workflows/tools/build.py` a partir de `templates/`, `src/` e `sql/`
 - `GPTM | TREINADOR | TESTES | AUDITOR` (`gptmTestAudit001`): cenário fictício com a API e o Google falsos.
 - `GPTM | TREINADOR | TESTES | AUDITOR REAL` (`gptmTestAudRea1`): 16 agentes fictícios no analista do sandbox. **Gasta créditos: só com autorização.**
 - `tests/workflows/auditor.test.mjs` e `tests/db/test_auditor.py`.
+
+## Automação 9 — fábrica de conhecimento (D-083)
+
+Caminho: aviso "não soube responder" → pergunta registrada → grupo → causa e rascunho com fontes → aprovação de uma pessoa → treinamento novo.
+
+### GPTM | TREINADOR | CONHECIMENTO | FONTES (`gptmTreConFon01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | Todo dia às 09h20 e 15h20 e "Entrada de teste" (`only_workspace`). Só lê a fonte ainda não lida desde segunda-feira |
+| Fontes | `rules.knowledge_draft.sources` da configuração do cliente: mapa do site (`sitemap.xml`), `llms.txt` ou uma página. Só `https`, no mesmo domínio da fonte, até 200 páginas, 5 por segundo, sem seguir redirecionamento e sem credencial |
+| O que guarda | O texto que uma pessoa leria, em trechos, em `knowledge_texts`. Página fora do ar mantém o texto anterior e gera aviso; a que não existe mais (404) sai |
+| Efeitos | Só o banco local |
+
+### GPTM | TREINADOR | CONHECIMENTO | REGISTRO (`gptmTreConReg01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | Todo dia às 09h50 e 15h50 e "Entrada de teste" |
+| Perguntas | Avisos `onLackKnowLedge` dos últimos 90 dias, de agentes `analyzed`, sem laboratório, analista nem tipos de conversa excluídos. Telefone e e-mail mascarados. A idêntica a uma já agrupada entra no mesmo grupo, sem IA |
+| Textos do agente | Cliente CORE, só `GET`, com a mesma leitura da auditoria (24). Só de quem tem pergunta esperando, uma vez por semana ou quando uma pergunta volta |
+| Efeitos | Só o banco local |
+
+### GPTM | TREINADOR | CONHECIMENTO | SUGESTAO (`gptmTreConSug01`)
+
+| Item | Descrição |
+|---|---|
+| Estado | **Não ativado** |
+| Gatilho | A cada 30 minutos e "Entrada de teste" |
+| IA | `knowledge_cluster` v1 (até 30 perguntas por crédito) e `knowledge_draft` v1 (1 crédito por grupo), pelo `ANALISTA \| EXECUTOR`. Até 10 grupos por agente e semana, os mais perguntados primeiro |
+| O que a IA lê | Até 8 trechos públicos e 8 do agente, escolhidos por busca de palavras no banco, mais perfil e comportamento. Nada é enviado a buscadores |
+| O que vira pedido | Só "falta de treinamento", com página pública citada, confiança a partir de 0,6 e todo número, endereço e e-mail presentes no trecho. O resto fica na planilha como explicação |
+| Planilha | Aba "Perguntas sem resposta". Uma pessoa marca `USAR MEU TEXTO`, `RESOLVIDA`, `DESCARTADA` ou `ABERTA`, com o Responsável |
+| Aprovação | Todo texto, da IA ou de uma pessoa, vira um pedido pendente na aba "Aprovações". Quem cria é o `ACAO \| EXECUTOR`, com `POST /v2/agent/{agentId}/trainings` |
+| Depois | Criado: resolvida. Rejeitado: descartada. A pergunta que volta reabre e pede outra análise |
+| Nunca faz | Alterar ou apagar treinamento, criar sem aprovação, escrever ao cliente |
+
+### Testes da automação 9
+- `GPTM | TREINADOR | TESTES | CONHECIMENTO` (`gptmTestConhec01`): cenário fictício com o site, a API e o Google falsos.
+- `GPTM | TREINADOR | TESTES | CONHECIMENTO FONTES REAIS` (`gptmTestConFon01`): lê as duas fontes públicas de verdade (119 páginas, cerca de 40 s, sem crédito) para um cliente fictício do banco local e apaga tudo no fim. Rodar de novo se o site mudar de formato.
+- `GPTM | TREINADOR | TESTES | CONHECIMENTO REAL` (`gptmTestConRea1`): 18 casos fictícios no analista do sandbox. **Gasta créditos: só com autorização.**
+- `tests/workflows/knowledge.test.mjs` e `tests/db/test_knowledge.py`.
