@@ -67,7 +67,7 @@ Caminho: aviso "não soube responder" → pergunta registrada → grupo → caus
 |---|---|
 | Estado | **Não ativado** |
 | Gatilho | A cada 30 minutos e "Entrada de teste" |
-| IA | `knowledge_cluster` v1 (até 30 perguntas por crédito) e `knowledge_draft` v1 (1 crédito por grupo), pelo `ANALISTA \| EXECUTOR`. Até 10 grupos por agente e semana, os mais perguntados primeiro |
+| IA | `knowledge_cluster` v1 (até 30 perguntas por crédito) e `knowledge_draft` v2 (1 crédito por grupo), pelo `ANALISTA \| EXECUTOR`. Até 10 grupos por agente e semana, os mais perguntados primeiro |
 | O que a IA lê | Até 8 trechos públicos e 8 do agente, escolhidos por busca de palavras no banco, mais perfil e comportamento. Nada é enviado a buscadores |
 | O que vira pedido | Só "falta de treinamento", com página pública citada, confiança a partir de 0,6 e todo número, endereço e e-mail presentes no trecho. O resto fica na planilha como explicação |
 | Planilha | Aba "Perguntas sem resposta". Uma pessoa marca `USAR MEU TEXTO`, `RESOLVIDA`, `DESCARTADA` ou `ABERTA`, com o Responsável |

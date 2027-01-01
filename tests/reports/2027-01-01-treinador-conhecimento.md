@@ -49,10 +49,19 @@ Data: 2027-01-01. Tipo: mock (lógica), integração local (banco descartável),
 - **Erro 3 (`instrucao-na-pergunta`):** separou "Qual a garantia das peças?" de "Por quanto tempo a garantia vale?". Defensável: sairiam dois grupos em vez de um.
 - **Sem resposta (`muitos-textos`):** a parte 4 de 7, justamente a que trazia a resposta, não foi guardada (30 s sem retorno do GPT Maker). A IA respondeu sem ela, e errado. **A proteção da D-077 descartou essa resposta**, e na operação a fila tentaria de novo. Foi a primeira vez que ela agiu num caso real. O crédito dessa chamada foi gasto: o pedido final sai mesmo quando uma parte falha.
 
-**Instruções v2 do rascunho** (`knowledge_draft/v2.md`; a v1 não mudou): a página pública não conta como texto do agente, regra geral responde o caso particular, e a confiança mede se o texto está certo, não se responde tudo. Três casos novos, com outras palavras, para não corrigir só os exemplos que falharam. O agrupamento fica na v1. **A v2 ainda não foi medida:** `gptmTestConRea1` roda agora só os 16 casos de rascunho com ela (16 análises e 8 partes, de 16 a 32 créditos), com autorização.
+**Instruções v2 do rascunho** (`knowledge_draft/v2.md`; a v1 não mudou): a página pública não conta como texto do agente, regra geral responde o caso particular, e a confiança mede se o texto está certo, não se responde tudo. Três casos novos, com outras palavras, para não corrigir só os exemplos que falharam. O agrupamento fica na v1. `gptmTestConRea1` passou a rodar só os 16 casos de rascunho, com a v2.
+
+## Analista real, 2ª rodada (autorizado, 2027-01-01)
+`gptmTestConRea1`, execução 13288, `knowledge_draft` v2: 16 casos fictícios, 16 análises e 8 partes guardadas antes, 16 créditos (1.597 → 1.581). Nada gravado no banco. Nenhum texto cortado (`GET` nas 16 conversas sintéticas: o maior com 3.938 caracteres, corte em 4.196).
+
+- **16 de 16 casos e 43 de 43 critérios**, sem resposta inválida. Tempo da IA: de 2,0 a 5,1 s.
+- **Mesmos 13 casos nas duas rodadas:** 10 certos com a v1, 13 com a v2. Um dos três que faltavam (`muitos-textos`) tinha falhado por conexão, não pela instrução. Nenhum caso que estava certo piorou.
+- **Três casos novos, com outras palavras:** lugar que a página não cita, outra resposta parcial e página de assunto parecido, que não pode virar rascunho. Os três certos.
+- **Conversa com muitos textos:** lida até o fim pela primeira vez, com a resposta na página certa.
+- **Fraqueza que a nota não mede:** em `esta-na-pagina` e `resposta-parcial`, o texto do treinamento está certo, mas a explicação diz que a página não deixa claro o prazo da cidade perguntada, e ela deixa. Quem aprova vai ler essa frase na planilha.
+- **Como ler o resultado:** os casos e as respostas certas são meus, a v2 foi escrita depois de ver os erros da v1, e foi uma rodada só. É um bom sinal, não uma aprovação para produção.
 
 ## Não testado
-- As instruções v2 do rascunho com a IA real e a análise com muitos textos até o fim.
 - **O `POST /v2/agent/{agentId}/trainings` nunca foi chamado.** O formato vem da documentação.
 - A aba "Perguntas sem resposta" e o pedido de treinamento na planilha real do Google.
 - Agente real com dezenas de treinamentos.

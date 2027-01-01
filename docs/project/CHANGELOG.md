@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 — Automação 9: versão 2 do rascunho medida com o analista real
+- Com autorização: 16 casos fictícios com `knowledge_draft` v2, 16 certos, 16 créditos. Nos 13 casos comuns às duas rodadas, a v1 acertou 10 e a v2, 13.
+- A v2 passa a ser a versão recomendada no `RUNBOOK.md` para a ativação; `knowledge_cluster` segue na v1.
+
 ## 2027-01-01 — Automação 9: teste com o analista real
 - Com autorização: 18 casos fictícios (`GPTM | TREINADOR | TESTES | CONHECIMENTO REAL`) com as instruções v1, 14 certos, 18 créditos. Um caso ficou sem resposta porque o GPT Maker não guardou uma das partes; a proteção da D-077 descartou a análise incompleta.
 - `knowledge_draft` v2: página pública não é texto do agente, e a confiança não cai quando a resposta é parcial. Ainda não medida; o teste real passou a rodar só os rascunhos, com 16 casos.
