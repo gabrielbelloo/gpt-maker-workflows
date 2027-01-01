@@ -1,0 +1,644 @@
+{
+  "id": "gptmTestConhec01",
+  "name": "GPTM | TREINADOR | TESTES | CONHECIMENTO",
+  "nodes": [
+    {
+      "id": "09500000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM knowledge_suggestions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM unanswered_questions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM question_groups WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM knowledge_sources WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM external_actions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM analyst_runs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM analysis_jobs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM inbound_events WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM agents WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM tenants WHERE workspace_id = 'WSCONTESTE';\nINSERT INTO tenants (workspace_id, name) VALUES ('WSCONTESTE', 'Conhecimento (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSCONTESTE', 1, true, $c${\"shadow_mode\": true, \"analysis\": {\"tasks\": {\"knowledge_cluster\": {\"prompt_version\": \"v1\"}, \"knowledge_draft\": {\"prompt_version\": \"v1\"}}, \"excluded_context_prefixes\": [\"gptm-lab-\", \"gptm-analyst-\"]}, \"alerts\": {}, \"crm\": {}, \"rules\": {\"knowledge_draft\": {\"sources\": [{\"name\": \"Site\", \"url\": \"https://site-ficticio.exemplo/sitemap.xml\", \"exclude\": [\"/en\"]}]}}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"sheets\": {\"spreadsheet_id\": \"planilha-ficticia-0001\"}, \"google_falso\": {\"id\": \"planilha-ficticia-0001\", \"sheets\": []}, \"cliente_falso\": {\"calls\": [], \"reads\": {\"/v2/agent/AGCONHECE\": {\"status\": 200, \"data\": {\"id\": \"AGCONHECE\", \"name\": \"Atendente Teste\", \"status\": \"ACTIVE\", \"type\": \"SUPPORT\", \"communicationType\": \"FORMAL\", \"jobName\": \"Loja Teste\", \"jobDescription\": \"Loja de roupas.\", \"behavior\": \"Seja cordial.\"}}, \"/v2/agent/AGCONHECE/settings\": {\"status\": 200, \"data\": {\"enabledHumanTransfer\": true}}, \"/v2/agent/AGCONHECE/intentions\": {\"status\": 200, \"data\": []}, \"/v2/agent/AGCONHECE/trainings\": {\"status\": 200, \"data\": [{\"id\": \"T1\", \"type\": \"TEXT\", \"text\": \"Vendemos roupas de frio para adultos.\"}, {\"id\": \"T2\", \"type\": \"WEBSITE\", \"website\": \"https://site-ficticio.exemplo\"}]}, \"/v2/agent/AGCONHECE/idle-actions\": {\"status\": 200, \"data\": {\"actions\": [], \"finishAction\": null}}}}, \"web_falso\": {\"calls\": [], \"pages\": {\"https://site-ficticio.exemplo/sitemap.xml\": {\"status\": 200, \"type\": \"application/xml\", \"body\": \"<?xml version='1.0'?><urlset><url><loc>https://site-ficticio.exemplo/entrega</loc></url><url><loc>https://site-ficticio.exemplo/precos</loc></url><url><loc>https://site-ficticio.exemplo/horarios</loc></url><url><loc>https://site-ficticio.exemplo/antiga</loc></url><url><loc>https://site-ficticio.exemplo/en/delivery</loc></url><url><loc>https://outro-site.exemplo/x</loc></url></urlset>\"}, \"https://site-ficticio.exemplo/entrega\": {\"status\": 200, \"body\": \"<html><head><title>Entrega</title><script>var x='segredo';</script></head><body><nav>Menu</nav><h1>Entrega</h1><p>A entrega leva 5 dias &uacute;teis para todo o Brasil.</p><footer>Rodapé</footer></body></html>\"}, \"https://site-ficticio.exemplo/precos\": {\"status\": 200, \"body\": \"<html><head><title>Preços</title><script>var x='segredo';</script></head><body><nav>Menu</nav><h1>Preços</h1><p>O casaco custa 320 reais.</p><footer>Rodapé</footer></body></html>\"}, \"https://site-ficticio.exemplo/horarios\": {\"status\": 503}, \"https://site-ficticio.exemplo/antiga\": {\"status\": 404}}}}$c$, 'teste');\nINSERT INTO agents (workspace_id, agent_id, name, role, api_status) VALUES ('WSCONTESTE', 'AGCONHECE', 'Atendente Teste', 'analyzed', 'ACTIVE'), ('WSCONTESTE', 'AGPARADO', 'Sem perguntas', 'analyzed', 'ACTIVE'), ('WSCONTESTE', 'AGANALISTA', 'Analista Teste', 'analyst', 'ACTIVE');\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-11', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"Qual o prazo de entrega?\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000011\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-12', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"Em quantos dias chega? Meu número é 11 98888-7777\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000012\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-13', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"qual o prazo de entrega\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000013\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-14', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"Cadê o meu pedido?\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000014\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-15', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"Vocês abrem no sábado?\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000015\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-16', $p${\"assistantId\": \"AGCONHECE\", \"question\": \"Pergunta do laboratório\", \"channel\": \"Z_API\", \"contextId\": \"gptm-lab-0001\"}$p$::jsonb, 'processed', now());\nINSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-17', $p${\"assistantId\": \"AGANALISTA\", \"question\": \"Pergunta do analista\", \"channel\": \"Z_API\", \"contextId\": \"CANAL-5511900000017\"}$p$::jsonb, 'processed', now());\nSELECT 1 AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000003",
+      "name": "Fatos antes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sql = {\"4\": \"UPDATE external_actions SET status = 'executed', approved_at = now() - interval '1 hour', executed_at = now() - interval '1 hour', claim_token = NULL, locked_until = NULL WHERE workspace_id = 'WSCONTESTE' AND approved_by = 'Pessoa Teste' AND payload->'body'->>'text' LIKE 'A entrega%';\\n\", \"5\": \"INSERT INTO inbound_events (workspace_id, event_type, dedupe_key, payload, status, processed_at) VALUES ('WSCONTESTE', 'onLackKnowLedge', 'teste-18', $p${\\\"assistantId\\\": \\\"AGCONHECE\\\", \\\"question\\\": \\\"Qual o PRAZO de entrega?!\\\", \\\"channel\\\": \\\"Z_API\\\", \\\"contextId\\\": \\\"CANAL-5511900000018\\\"}$p$::jsonb, 'processed', now());\\n\"};\nreturn [{ json: { sql: sql[String($runIndex)] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000004",
+      "name": "Gravar antes",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000005",
+      "name": "Escopo Fontes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCONTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000006",
+      "name": "Fontes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-web-falso:treinador/gptm-treinador-conhecimento-fontes.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000007",
+      "name": "Escopo Registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCONTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000008",
+      "name": "Registro",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-cliente-falso:treinador/gptm-treinador-conhecimento-registro.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000009",
+      "name": "Fatos entre",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sql = {\"1\": \"WITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCONTESTE', 'knowledge_cluster', 'v1', 'WSCONTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, jsonb_build_object('groups', jsonb_build_array(jsonb_build_object('group_id', NULL, 'label', 'Qual o prazo de entrega?', 'confidence', 0.9, 'evidence', (SELECT jsonb_agg(jsonb_build_object('message_id', id::text, 'quote', left(question, 12))) FROM unanswered_questions WHERE workspace_id = 'WSCONTESTE' AND question ~* 'prazo|dias')), jsonb_build_object('group_id', NULL, 'label', 'Onde está o meu pedido?', 'confidence', 0.9, 'evidence', (SELECT jsonb_agg(jsonb_build_object('message_id', id::text, 'quote', left(question, 12))) FROM unanswered_questions WHERE workspace_id = 'WSCONTESTE' AND question ~* 'pedido'))))) RETURNING id) UPDATE analysis_jobs j SET status = 'done', result_run_id = r.id, finished_at = now() FROM r WHERE j.workspace_id = 'WSCONTESTE' AND j.job_type = 'knowledge_cluster' AND j.status = 'pending' AND true;\\n\", \"2\": \"WITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCONTESTE', 'knowledge_draft', 'v1', 'WSCONTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, $o${\\\"cause\\\": \\\"missing_training\\\", \\\"explanation\\\": \\\"Explicação fictícia.\\\", \\\"confidence\\\": 0.9, \\\"training_text\\\": \\\"A entrega leva 5 dias úteis para todo o Brasil.\\\", \\\"sources\\\": [{\\\"fact\\\": \\\"f\\\", \\\"evidence\\\": [{\\\"message_id\\\": \\\"https://site-ficticio.exemplo/entrega\\\", \\\"quote\\\": \\\"A entrega leva 5 dias úteis\\\"}]}]}$o$::jsonb) RETURNING id) UPDATE analysis_jobs j SET status = 'done', result_run_id = r.id, finished_at = now() FROM r WHERE j.workspace_id = 'WSCONTESTE' AND j.job_type = 'knowledge_draft' AND j.status = 'pending' AND j.subject_id IN (SELECT id::text FROM question_groups WHERE workspace_id = 'WSCONTESTE' AND label ~* 'entrega');\\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCONTESTE', 'knowledge_draft', 'v1', 'WSCONTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, $o${\\\"cause\\\": \\\"not_training\\\", \\\"explanation\\\": \\\"Explicação fictícia.\\\", \\\"confidence\\\": 0.9, \\\"training_text\\\": null, \\\"sources\\\": []}$o$::jsonb) RETURNING id) UPDATE analysis_jobs j SET status = 'done', result_run_id = r.id, finished_at = now() FROM r WHERE j.workspace_id = 'WSCONTESTE' AND j.job_type = 'knowledge_draft' AND j.status = 'pending' AND j.subject_id IN (SELECT id::text FROM question_groups WHERE workspace_id = 'WSCONTESTE' AND label ~* 'pedido');\\nWITH r AS (INSERT INTO analyst_runs (workspace_id, task, prompt_version, analysis_workspace_id, analyst_agent_id, context_id, attempt, success, valid, output) VALUES ('WSCONTESTE', 'knowledge_draft', 'v1', 'WSCONTESTE', 'AGANALISTA', gen_random_uuid()::text, 1, true, true, $o${\\\"cause\\\": \\\"missing_training\\\", \\\"explanation\\\": \\\"Explicação fictícia.\\\", \\\"confidence\\\": 0.9, \\\"training_text\\\": null, \\\"sources\\\": []}$o$::jsonb) RETURNING id) UPDATE analysis_jobs j SET status = 'done', result_run_id = r.id, finished_at = now() FROM r WHERE j.workspace_id = 'WSCONTESTE' AND j.job_type = 'knowledge_draft' AND j.status = 'pending' AND j.subject_id IN (SELECT id::text FROM question_groups WHERE workspace_id = 'WSCONTESTE' AND label ~* 'bado');\\n\"};\nreturn [{ json: { sql: sql[String($runIndex)] || 'SELECT 1;' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000010",
+      "name": "Gravar entre",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1980,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000011",
+      "name": "Escopo Sugestao",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCONTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000012",
+      "name": "Sugestao",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:treinador/gptm-treinador-conhecimento-sugestao.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000013",
+      "name": "Escopo Aprovacoes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { only_workspace: 'WSCONTESTE' } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000014",
+      "name": "Aprovacoes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2860,
+        300
+      ],
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include-google-falso:core/gptm-core-aprovacao-leitura.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000015",
+      "name": "Ler planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT config->'google_falso' AS state FROM tenant_configs WHERE workspace_id = 'WSCONTESTE' AND active;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000016",
+      "name": "Pessoa edita",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// O que uma pessoa faria nas duas abas depois de cada passada.\nconst step = $runIndex;\nlet state = $input.first().json.state;\nif (typeof state === 'string') state = JSON.parse(state);\nconst edit = (title, find, values) => {\n  const rows = state.sheets.find((s) => s.rows[0].some((c) => c.v === title)).rows, col = (t) => rows[0].findIndex((c) => c.v === t), r = rows.slice(1).find((x) => x.some((c) => String((c || {}).v).includes(find)));\n  for (const [t, v] of Object.entries(values)) { while (r.length <= col(t)) r.push({}); r[col(t)] = Object.assign({}, r[col(t)], { v }); }\n};\nconst QA = 'Causa provável', AP = 'Vence em', BY = { 'Responsável': 'Pessoa Teste' };\nif (step === 2) { edit(QA, 'sábado', { 'Seu texto': 'A loja abre aos sábados, das 9h às 13h.', Status: 'USAR MEU TEXTO', ...BY }); edit(QA, 'meu pedido', { Status: 'DESCARTADA' }); edit(AP, 'A entrega leva', { 'Decisão': 'APROVAR', ...BY }); }\nif (step === 3) { edit(QA, 'meu pedido', BY); edit(AP, 'A loja abre', { 'Decisão': 'REJEITAR', ...BY }); }\nreturn [{ json: { state: JSON.stringify(state), step } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000017",
+      "name": "Guardar planilha falsa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3520,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tenant_configs SET config = jsonb_set(config, '{google_falso}', $1::jsonb) WHERE workspace_id = 'WSCONTESTE' AND active;",
+        "options": {
+          "queryReplacement": "={{ [ $json.state ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000018",
+      "name": "Acabou",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3740,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $runIndex < 7 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000019",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3960,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('label', g.label, 'status', g.status, 'by', g.decided_by, 'back', g.reopened_at IS NOT NULL, 'n', (SELECT count(*) FROM unanswered_questions q WHERE q.workspace_id = g.workspace_id AND q.group_id = g.id)) ORDER BY g.id) FROM question_groups g WHERE g.workspace_id = 'WSCONTESTE') AS groups,\n (SELECT jsonb_agg(jsonb_build_object('type', action_type, 'status', status, 'by', approved_by, 'approval', requires_approval, 'payload', payload) ORDER BY id) FROM external_actions WHERE workspace_id = 'WSCONTESTE') AS actions,\n (SELECT jsonb_agg(question) FROM unanswered_questions WHERE workspace_id = 'WSCONTESTE') AS questions, (SELECT jsonb_agg(jsonb_build_object('ref', ref, 'body', body) ORDER BY ref) FROM knowledge_texts WHERE workspace_id = 'WSCONTESTE') AS texts,\n (SELECT config->'cliente_falso'->'calls' FROM tenant_configs WHERE workspace_id = 'WSCONTESTE' AND active) AS calls, (SELECT config->'web_falso'->'calls' FROM tenant_configs WHERE workspace_id = 'WSCONTESTE' AND active) AS web,\n (SELECT config->'google_falso' FROM tenant_configs WHERE workspace_id = 'WSCONTESTE' AND active) AS google, (SELECT jsonb_agg(error_message) FROM processing_failures WHERE workspace_id = 'WSCONTESTE' AND workflow LIKE '%CONHECIMENTO%') AS failures;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000020",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const LAST = 7, TEXT = 'A entrega leva 5 dias úteis para todo o Brasil.', MINE = 'A loja abre aos sábados, das 9h às 13h.', SITE = 'https://site-ficticio.exemplo';\nconst c = $('Contar').first().json, j = (v) => (typeof v === 'string' ? JSON.parse(v) : v), runs = (name) => Array.from({ length: LAST + 1 }, (_, i) => $(name).all(0, i)[0].json);\nconst groups = j(c.groups), actions = j(c.actions), questions = j(c.questions), texts = j(c.texts), calls = j(c.calls), web = j(c.web), g = j(c.google), failures = j(c.failures) || [], f = runs('Fontes'), r = runs('Registro'), s = runs('Sugestao');\nconst of = (t) => groups.find((q) => q.label.includes(t)) || {}, zero = (x) => Object.entries(x).filter(([k]) => k !== 'sources').reduce((t, [, v]) => t + (Number(v) || 0), 0);\nconst table = (title) => { const [head, ...rows] = (g.sheets.find((q) => q.rows[0].some((x) => x.v === title)) || { rows: [[]] }).rows; return rows.map((q) => Object.fromEntries(head.map((t, k) => [t.v, (q[k] || {}).v]))); };\nconst list = table('Causa provável'), approvals = table('Vence em'), row = (t) => list.find((q) => String(q.Pergunta).includes(t)) || {};\nconst checks = [\n  ['fonte lida uma vez na semana: 4 paginas do site, a que falhou vira aviso e a apagada nao', f[0].sources === 1 && f[0].pages === 4 && f[0].saved === 1 && f[0].failures === 1 && f.slice(1).every((x) => x.sources === 0) && failures.length === 1 && failures[0].includes('1 de 4'), { f: f.slice(0, 2), failures }],\n  ['so paginas publicas da lista, sem menu, rodape nem script', web.length === 5 && !web.some((u) => u.includes('/en/') || u.includes('outro-site')) && texts.some((t) => t.ref === SITE + '/entrega' && t.body.includes('dias úteis')) && !JSON.stringify(texts).match(/Menu|Rodapé|segredo/), { web, texts }],\n  ['registra 5 perguntas, sem laboratorio nem analista, com o telefone mascarado', r[0].registered === 5 && r[0].repeated === 0 && r[0].agents === 1 && !/98888/.test(JSON.stringify(questions)) && !/laborat|analista/.test(JSON.stringify(questions)), { r: r[0], questions }],\n  ['agrupa as 3 do prazo; a que a IA esqueceu vira grupo', s[0].cluster_jobs === 1 && s[0].draft_jobs === 0 && s[1].analyses === 1 && s[1].groups_created === 3 && s[1].grouped === 5 && s[1].draft_jobs === 3 && s[1].rows_added === 3 && of('bado').n === 1, { s0: s[0], s1: s[1], groups }],\n  ['so o texto com fonte vira pedido, e espera aprovacao', s[2].suggestions === 3 && s[2].requests === 1 && actions.length === 2 && actions.every((a) => a.type === 'create_training' && a.approval === true && a.payload.path === '/v2/agent/AGCONHECE/trainings' && Object.keys(a.payload.body).sort().join() === 'text,type') && actions[0].payload.body.text === TEXT, { s2: s[2], actions }],\n  ['texto de uma pessoa tambem passa pela aprovacao; status sem responsavel nao vale', s[3].decisions === 1 && s[3].requests === 1 && actions[1].payload.body.text === MINE && of('meu pedido').status === 'dismissed' && s[4].decisions === 1, { s3: s[3], s4: s[4] }],\n  ['aba Aprovacoes mostra o agente e o texto inteiro', approvals.length === 2 && approvals.every((a) => a.Tipo === 'Treinamento' && a.Destino === 'Agente Atendente Teste') && approvals[0]['Conteúdo'] === TEXT, approvals],\n  ['aprovado e criado: resolvida; rejeitado: descartada', s[4].closed === 1 && actions[0].by === 'Pessoa Teste' && actions[1].status === 'rejected' && of('bado').status === 'dismissed' && of('bado').by === 'Pessoa Teste', { s4: s[4], actions, groups }],\n  ['a pergunta que volta reabre o grupo sem gastar credito no agrupamento', r[5].registered === 1 && r[5].repeated === 1 && s[5].reopened === 1 && s[5].cluster_jobs === 0 && s[5].draft_jobs === 0 && of('prazo').status === 'open' && of('prazo').back && of('prazo').n === 4, { r5: r[5], s5: s[5], groups }],\n  ['so analisa de novo depois de reler o agente', r[6].agents === 1 && s[6].draft_jobs === 1 && row('prazo')['Situação'] === 'Aberta de novo: em análise' && Number(row('prazo').Vezes) === 4 && Number(row('prazo').Conversas) === 4, { r6: r[6], s6: s[6], l: row('prazo') }],\n  ['repetir nao muda nada', zero(r[7]) + zero(s[7]) + zero(f[7]) === 0, { r: r[7], s: s[7] }],\n  ['so GET na API, agente sem pergunta nao e lido, nenhum telefone na planilha', calls.length === 10 && calls.every((q) => q.startsWith('GET /v2/agent/AGCONHECE')) && !/98888|5511900/.test(JSON.stringify(g)), { calls }],\n];\nconst failed = checks.filter((q) => !q[1]);\nreturn [{ json: { pass: failed.length === 0, passed: checks.length - failed.length, total: checks.length, details: checks.map(([name, ok, data]) => ({ name, ok, data: ok ? undefined : data })) } }];\n"
+      }
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000021",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM knowledge_suggestions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM unanswered_questions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM question_groups WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM knowledge_sources WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM external_actions WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM analyst_runs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM analysis_jobs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM inbound_events WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM agents WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSCONTESTE';\nDELETE FROM tenants WHERE workspace_id = 'WSCONTESTE';\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09500000-0000-4000-8000-000000000022",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: $('Conferir').first().json }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Fatos antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fatos antes": {
+      "main": [
+        [
+          {
+            "node": "Gravar antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar antes": {
+      "main": [
+        [
+          {
+            "node": "Escopo Fontes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo Fontes": {
+      "main": [
+        [
+          {
+            "node": "Fontes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fontes": {
+      "main": [
+        [
+          {
+            "node": "Escopo Registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo Registro": {
+      "main": [
+        [
+          {
+            "node": "Registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registro": {
+      "main": [
+        [
+          {
+            "node": "Fatos entre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fatos entre": {
+      "main": [
+        [
+          {
+            "node": "Gravar entre",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar entre": {
+      "main": [
+        [
+          {
+            "node": "Escopo Sugestao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo Sugestao": {
+      "main": [
+        [
+          {
+            "node": "Sugestao",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sugestao": {
+      "main": [
+        [
+          {
+            "node": "Escopo Aprovacoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escopo Aprovacoes": {
+      "main": [
+        [
+          {
+            "node": "Aprovacoes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aprovacoes": {
+      "main": [
+        [
+          {
+            "node": "Ler planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Pessoa edita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pessoa edita": {
+      "main": [
+        [
+          {
+            "node": "Guardar planilha falsa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar planilha falsa": {
+      "main": [
+        [
+          {
+            "node": "Acabou",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acabou": {
+      "main": [
+        [
+          {
+            "node": "Fatos antes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

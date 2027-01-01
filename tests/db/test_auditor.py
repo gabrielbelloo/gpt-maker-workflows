@@ -346,7 +346,8 @@ class AuditorTest(unittest.TestCase):
         schedule()
         answered()
         migrate = [sys.executable, "-I", str(REPO / "db" / "migrate.py")]
-        subprocess.run([*migrate, "down", "--steps", "1", "--db", TEST_DB], check=True, capture_output=True)
+        steps = len([p for p in (REPO / "db" / "migrations").glob("*.sql") if not p.name.endswith(".down.sql") and p.name >= "0018"])
+        subprocess.run([*migrate, "down", "--steps", str(steps), "--db", TEST_DB], check=True, capture_output=True)
         self.assertEqual(sql("SELECT count(*) FROM analysis_jobs WHERE subject_type = 'agent'"), "0")
         self.assertEqual(sql("SELECT to_regclass('agent_snapshots') IS NULL AND to_regclass('audit_recommendations') IS NULL"), "t")
         subprocess.run([*migrate, "up", "--db", TEST_DB], check=True, capture_output=True)

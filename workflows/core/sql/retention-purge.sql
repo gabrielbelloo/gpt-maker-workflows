@@ -140,13 +140,27 @@ m AS (
             WHERE z.purged_at IS NULL AND z.said_at < p.cutoff AND (p.ws IS NULL OR z.workspace_id = p.ws)
             LIMIT (SELECT lim FROM p) FOR UPDATE OF z SKIP LOCKED)
     RETURNING 1
+), uq AS (
+    -- Perguntas sem resposta (D-083): some o texto; agente, grupo e data ficam.
+    UPDATE unanswered_questions t SET question = NULL, question_norm = NULL, purged_at = now()
+     WHERE (t.workspace_id, t.id) IN (
+           SELECT z.workspace_id, z.id FROM unanswered_questions z, p
+            WHERE z.purged_at IS NULL AND z.asked_at < p.cutoff AND (p.ws IS NULL OR z.workspace_id = p.ws)
+            LIMIT (SELECT lim FROM p) FOR UPDATE OF z SKIP LOCKED)
+    RETURNING t.workspace_id, t.id, t.group_id
+), ug AS (
+    -- O resumo do grupo pode ser a própria pergunta: some junto com a última delas.
+    UPDATE question_groups t SET label = '(pergunta apagada)', updated_at = now()
+     WHERE (t.workspace_id, t.id) IN (SELECT uq.workspace_id, uq.group_id FROM uq)
+       AND NOT EXISTS (SELECT 1 FROM unanswered_questions z WHERE z.workspace_id = t.workspace_id AND z.group_id = t.id AND z.purged_at IS NULL AND z.id NOT IN (SELECT uq.id FROM uq))
+    RETURNING 1
 )
 SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interactions, (SELECT count(*) FROM e) AS inbound_events,
        (SELECT count(*) FROM x) AS interaction_events, (SELECT count(*) FROM r) AS analyst_runs,
        (SELECT count(*) FROM a) AS external_actions, (SELECT count(*) FROM f) AS processing_failures,
        GREATEST((SELECT count(*) FROM m), (SELECT count(*) FROM i), (SELECT count(*) FROM e), (SELECT count(*) FROM x),
                 (SELECT count(*) FROM r), (SELECT count(*) FROM a), (SELECT count(*) FROM f), (SELECT count(*) FROM co), (SELECT count(*) FROM sg),
-                (SELECT count(*) FROM cf), (SELECT count(*) FROM cc), (SELECT count(*) FROM cs), (SELECT count(*) FROM ra), (SELECT count(*) FROM oo), (SELECT count(*) FROM ks), (SELECT count(*) FROM nm), (SELECT count(*) FROM vc)) >= (SELECT lim FROM p) AS more,
+                (SELECT count(*) FROM cf), (SELECT count(*) FROM cc), (SELECT count(*) FROM cs), (SELECT count(*) FROM ra), (SELECT count(*) FROM oo), (SELECT count(*) FROM ks), (SELECT count(*) FROM nm), (SELECT count(*) FROM vc), (SELECT count(*) FROM uq)) >= (SELECT lim FROM p) AS more,
        -- Itens ainda abertos além do prazo (não são expurgados; o workflow avisa uma vez por dia).
        (SELECT count(*) FROM inbound_events o, p WHERE o.purged_at IS NULL AND o.received_at < p.cutoff
            AND o.status NOT IN ('processed', 'failed', 'rejected') AND (p.ws IS NULL OR o.workspace_id = p.ws)) AS inbound_events_open,
@@ -155,4 +169,5 @@ SELECT (SELECT count(*) FROM m) AS messages, (SELECT count(*) FROM i) AS interac
        (SELECT count(*) FROM co) AS contacts, (SELECT count(*) FROM sg) AS opportunity_signals,
        (SELECT count(*) FROM cf) AS commercial_fields, (SELECT count(*) FROM cc) AS commercial_field_changes, (SELECT count(*) FROM cs) AS commercial_suggestions,
        (SELECT count(*) FROM ra) AS recovery_attempts, (SELECT count(*) FROM oo) AS contact_opt_outs,
-       (SELECT count(*) FROM ks) AS cases, (SELECT count(*) FROM nm) AS attendants, (SELECT count(*) FROM vc) AS voc_items;
+       (SELECT count(*) FROM ks) AS cases, (SELECT count(*) FROM nm) AS attendants, (SELECT count(*) FROM vc) AS voc_items,
+       (SELECT count(*) FROM uq) AS unanswered_questions;

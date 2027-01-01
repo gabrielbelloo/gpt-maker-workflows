@@ -7,6 +7,8 @@
 -- Churn (D-080): os 30 dias até agora, inteiros: a análise mais nova vale no lugar das anteriores.
 -- Agente (agent_audit, D-082): não há conversa; cada texto da última verificação do agente entra como uma mensagem, sem data e na
 -- ordem gravada (se não couber tudo, saem os primeiros, que são os treinamentos).
+-- Fábrica de conhecimento (D-083): knowledge_cluster lê as perguntas sem grupo do agente; knowledge_draft, o que as funções da migração 0019
+-- escolhem para o grupo (trechos das fontes como 'system', perguntas como 'user', por último).
 -- Sem configuração ativa: colunas nulas e task_enabled/analysis_allowed falsos (o job não chama o analista).
 SELECT x.job_id,
        c.config->'analysis'->>'workspace_id' AS analysis_workspace_id,
@@ -20,7 +22,14 @@ SELECT x.job_id,
        COALESCE(c.config->'analysis'->>'workspace_id' = x.workspace_id
         OR EXISTS (SELECT 1 FROM tenants h WHERE h.workspace_id = c.config->'analysis'->>'workspace_id'
                      AND h.analysis_host AND h.status = 'active'), false) AS analysis_allowed,
-       COALESCE(CASE WHEN x.subject_type = 'agent' THEN (
+       COALESCE(CASE WHEN x.job_type = 'knowledge_cluster' THEN (
+         SELECT jsonb_agg(jsonb_build_object('id', b.question_id::text, 'role', 'user', 'type', 'TEXT', 'text', b.question, 'sent_at', NULL) ORDER BY b.question_id)
+           FROM analysis_jobs d, knowledge_batch(d.workspace_id, d.subject_id, d.covered_until) b
+          WHERE d.workspace_id = x.workspace_id AND d.id = x.job_id)
+       WHEN x.subject_type = 'question_group' THEN (
+         SELECT jsonb_agg(jsonb_build_object('id', k.id, 'role', k.role, 'type', k.kind, 'text', k.body, 'sent_at', NULL) ORDER BY k.n)
+           FROM knowledge_context(x.workspace_id, x.subject_id::bigint) k)
+       WHEN x.subject_type = 'agent' THEN (
          SELECT jsonb_agg(jsonb_build_object('id', e.item->>'id', 'role', 'user', 'type', e.item->>'type', 'text', e.item->>'text', 'sent_at', NULL) ORDER BY e.n)
            FROM agent_snapshots s, jsonb_array_elements(s.items) WITH ORDINALITY AS e(item, n)
           WHERE s.workspace_id = x.workspace_id AND s.agent_id = x.subject_id)
@@ -70,7 +79,10 @@ SELECT x.job_id,
                    FROM voc_categories v
                    LEFT JOIN (SELECT i.category_id, count(*) AS said FROM voc_items i WHERE i.workspace_id = x.workspace_id GROUP BY i.category_id) u ON u.category_id = v.category_id
                   WHERE v.workspace_id = x.workspace_id AND v.status IN ('approved', 'suggested')) k
-          WHERE k.n <= CASE k.status WHEN 'approved' THEN 80 ELSE 30 END) END AS record
+          WHERE k.n <= CASE k.status WHEN 'approved' THEN 80 ELSE 30 END)
+       -- Perguntas sem resposta (D-083): os grupos que o agente já tem.
+       WHEN x.job_type = 'knowledge_cluster' THEN (
+         SELECT knowledge_groups(d.workspace_id, d.subject_id, d.covered_until) FROM analysis_jobs d WHERE d.workspace_id = x.workspace_id AND d.id = x.job_id) END AS record
 FROM jsonb_to_recordset($1::jsonb) AS x(job_id bigint, workspace_id text, job_type text, subject_type text, subject_id text)
 LEFT JOIN tenant_configs c ON c.workspace_id = x.workspace_id AND c.active
 LEFT JOIN interactions i ON x.subject_type = 'interaction' AND i.workspace_id = x.workspace_id AND i.interaction_id = x.subject_id;

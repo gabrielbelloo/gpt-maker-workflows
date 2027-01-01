@@ -1,0 +1,261 @@
+{
+  "id": "gptmTestConFon01",
+  "name": "GPTM | TREINADOR | TESTES | CONHECIMENTO FONTES REAIS",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "09600000-0000-4000-8000-000000000001",
+      "name": "Iniciar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM knowledge_sources WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM tenants WHERE workspace_id = 'WSCONFONTES';\nINSERT INTO tenants (workspace_id, name) VALUES ('WSCONFONTES', 'Fontes publicas (ficticio)');\nINSERT INTO tenant_configs (workspace_id, version, active, config, created_by) VALUES ('WSCONFONTES', 1, true, $c${\"shadow_mode\": true, \"analysis\": {\"tasks\": {\"knowledge_draft\": {\"prompt_version\": \"v1\"}}}, \"alerts\": {}, \"crm\": {}, \"sheets\": {}, \"gptmaker\": {\"credential_key\": \"inexistente\"}, \"rules\": {\"knowledge_draft\": {\"sources\": [{\"name\": \"Site\", \"url\": \"https://gptmaker.ai/sitemap.xml\", \"exclude\": [\"/en\", \"/es\", \"/preview\"]}, {\"name\": \"Documentação\", \"url\": \"https://developer.gptmaker.ai/llms.txt\"}]}}}$c$, 'teste');\nSELECT 'WSCONFONTES' AS only_workspace;",
+        "options": {}
+      },
+      "id": "09600000-0000-4000-8000-000000000002",
+      "name": "Preparar cenario",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:treinador/gptm-treinador-conhecimento-fontes.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "id": "09600000-0000-4000-8000-000000000003",
+      "name": "Ler fontes",
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT jsonb_agg(jsonb_build_object('origin', s.origin, 'texts', s.texts, 'pages', (SELECT count(DISTINCT regexp_replace(ref, '#\\d+$', '')) FROM knowledge_texts t WHERE t.workspace_id = s.workspace_id AND t.origin = s.origin)) ORDER BY s.origin) FROM knowledge_sources s WHERE s.workspace_id = 'WSCONFONTES') AS sources,\n (SELECT count(*) FROM knowledge_texts WHERE workspace_id = 'WSCONFONTES' AND (body ~ '</?(div|script|span|p)\\M' OR length(body) > 1800 OR body = '' OR ref !~ '^https://([a-z0-9-]+\\.)*gptmaker\\.ai/')) AS wrong,\n (SELECT count(*) FROM knowledge_texts WHERE workspace_id = 'WSCONFONTES' AND ref ~ 'gptmaker\\.ai/(en|es|preview)(/|$)') AS excluded, (SELECT count(*) FROM knowledge_texts WHERE workspace_id = 'WSCONFONTES' AND body ~ 'R.?\\$ ?147') AS price,\n (SELECT jsonb_agg(error_message) FROM processing_failures WHERE workspace_id = 'WSCONFONTES') AS failures;",
+        "options": {}
+      },
+      "id": "09600000-0000-4000-8000-000000000004",
+      "name": "Contar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { only_workspace: 'WSCONFONTES' } }];"
+      },
+      "id": "09600000-0000-4000-8000-000000000005",
+      "name": "Mesma entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "source": "parameter",
+        "workflowJson": "@@include:treinador/gptm-treinador-conhecimento-fontes.json@@",
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "executeOnce": true,
+      "id": "09600000-0000-4000-8000-000000000006",
+      "name": "Ler de novo",
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Contar').first().json, again = $('Ler de novo').first().json;\nconst s = c.sources || [], by = (h) => s.find((x) => x.origin.includes(h)) || { pages: 0, texts: 0 };\nconst details = [\n  { name: 'le a lista e as paginas das duas fontes com o node HTTP de verdade', ok: s.length === 2 && by('developer.').pages >= 50 && by('//gptmaker.ai').pages >= 15, data: s },\n  { name: 'guarda so o texto que uma pessoa leria, em trechos, do proprio dominio', ok: Number(c.wrong) === 0, data: c.wrong },\n  { name: 'respeita os caminhos excluidos', ok: Number(c.excluded) === 0, data: c.excluded },\n  { name: 'o preco do plano esta nos textos', ok: Number(c.price) > 0, data: c.price },\n  { name: 'nenhuma falha', ok: !c.failures, data: c.failures },\n  { name: 'na mesma semana nao le de novo', ok: JSON.stringify(again).length > 2 && !again.sources && !again.pages, data: again },\n];\nreturn [{ json: { passed: details.filter((d) => d.ok).length, total: details.length, details } }];\n"
+      },
+      "id": "09600000-0000-4000-8000-000000000007",
+      "name": "Conferir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM processing_failures WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM knowledge_sources WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM tenant_configs WHERE workspace_id = 'WSCONFONTES';\nDELETE FROM tenants WHERE workspace_id = 'WSCONFONTES';\nSELECT 'limpo' AS ok;",
+        "options": {}
+      },
+      "id": "09600000-0000-4000-8000-000000000008",
+      "name": "Limpar",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1540,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Conferir').first().json }];"
+      },
+      "id": "09600000-0000-4000-8000-000000000009",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Iniciar": {
+      "main": [
+        [
+          {
+            "node": "Preparar cenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar cenario": {
+      "main": [
+        [
+          {
+            "node": "Ler fontes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler fontes": {
+      "main": [
+        [
+          {
+            "node": "Contar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar": {
+      "main": [
+        [
+          {
+            "node": "Mesma entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mesma entrada": {
+      "main": [
+        [
+          {
+            "node": "Ler de novo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler de novo": {
+      "main": [
+        [
+          {
+            "node": "Conferir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir": {
+      "main": [
+        [
+          {
+            "node": "Limpar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

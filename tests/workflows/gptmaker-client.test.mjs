@@ -312,6 +312,20 @@ test('ação: mensagem a chat só com aprovação humana e body restrito', () =>
   assert.equal(prepare(act(), rowsWith(msg({ payload: { method: 'POST', path: '/v2/agent/A/trainings', body: { message: 'x' } } }))).error_code, 'write_not_allowed');
 });
 
+test('ação: treinamento só com aprovação humana, em agente cadastrado, de texto e com até 1000 caracteres', () => {
+  const train = (over = {}, body = { type: 'TEXT', text: 'A entrega leva 5 dias úteis.' }, path = '/v2/agent/AG1/trainings') =>
+    action({ action_type: 'create_training', requires_approval: true, human_approved: true, agent_known: true, payload: { method: 'POST', path, body }, ...over });
+  const code = (a) => prepare(act(), rowsWith(a)).error_code;
+  const s = prepare(act(), rowsWith(train()));
+  assert.equal(s.next, 'request');
+  assert.deepEqual([s.request.method, s.request.path, s.request.body], ['POST', '/v2/agent/AG1/trainings', { type: 'TEXT', text: 'A entrega leva 5 dias úteis.' }]);
+  for (const over of [{ human_approved: false }, { requires_approval: false }, { agent_known: false }, { agent_known: undefined }]) assert.equal(code(train(over)), 'write_not_allowed', JSON.stringify(over));
+  for (const path of ['/v2/agent/AG1/trainings/T1', '/v2/agent/AG1', '/v2/training/T1', '/v2/agent/../trainings', '/v2/agent/AG1/trainings?x=1']) assert.equal(code(train({}, undefined, path)), 'write_not_allowed', path);
+  for (const body of [{ type: 'WEBSITE', text: 'x' }, { type: 'TEXT' }, { type: 'TEXT', text: ' ' }, { type: 'TEXT', text: 'x'.repeat(1001) }, { type: 'TEXT', text: 'x', callbackUrl: 'https://x' }, { type: 'TEXT', text: 'x', image: 'y' }])
+    assert.equal(code(train({}, body)), 'invalid_input', JSON.stringify(body).slice(0, 60));
+  assert.equal(code(train({ payload: { method: 'DELETE', path: '/v2/agent/AG1/trainings', body: { type: 'TEXT', text: 'x' } } })) !== undefined, true, 'só POST');
+});
+
 test('ação: falha transitória não repete', () => {
   const s = evaluate(prepare(act(), rowsWith(action())), { statusCode: 502, body: 'x' });
   assert.equal(s.next, 'finish');

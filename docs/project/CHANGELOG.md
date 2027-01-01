@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01 — Automação 9: fábrica de conhecimento (Fase 7, D-083)
+- Migração `0019` (`unanswered_questions`, `question_groups`, `knowledge_suggestions`, `knowledge_sources`, `knowledge_texts`, funções de agrupamento e de busca e o assunto `question_group` em `analysis_jobs`), aplicada no banco local depois de backup.
+- `GPTM | TREINADOR | CONHECIMENTO | FONTES`, `| REGISTRO` e `| SUGESTAO`, não ativados: páginas públicas e textos do agente lidos uma vez por semana, perguntas `onLackKnowLedge` agrupadas, causa e rascunho com fontes, aba "Perguntas sem resposta". Todo treinamento passa pela aba "Aprovações".
+- Tarefas `knowledge_cluster` e `knowledge_draft` v1 em `workflows/prompts/`.
+- `GPTMAKER | CLIENTE` aceita `POST /v2/agent/{agentId}/trainings`, só por ação aprovada e só texto; a retenção apaga as perguntas após 12 meses. **As versões ativas no n8n ainda não têm isso.**
+- `GPTM | TREINADOR | TESTES | CONHECIMENTO REAL` pronto e não executado: 18 casos fictícios para o analista real, com autorização.
+- `build.py`: `@@include-web-falso:…@@` testa a leitura de páginas sem rede. `db/pg.py`: `GPTM_DB_KEEP_OPEN=1` reaproveita uma conexão por linha de execução e deixa as suítes de banco cerca de 5 vezes mais rápidas.
+
 ## 2027-01-01 — Automação 24: teste com o analista real
 - Com autorização: 16 agentes fictícios (`GPTM | TREINADOR | TESTES | AUDITOR REAL`), 15 certos, 16 créditos. Instruções mantidas na v1.
 - Docker fechado até as 16h03: a coleta de créditos das 08h00 não rodou em 2026-12-31 nem em 2027-01-01. O consumo desses dias é relido na próxima coleta; o saldo diário deles fica sem registro.

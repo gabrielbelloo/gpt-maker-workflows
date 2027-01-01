@@ -9,6 +9,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import threading
 
 # Console do Windows usa cp1252; as mensagens dos scripts são em português.
 if hasattr(sys.stdout, "reconfigure"):
@@ -48,10 +49,53 @@ def psql(sql: str, *, db: str | None = None, superuser: bool = False, tuples: bo
     args += ["-d", database, "-X", "-q", "-v", "ON_ERROR_STOP=1"]
     if tuples:
         args += ["-A", "-t", "-F", "|"]
+    if os.environ.get("GPTM_DB_KEEP_OPEN"):
+        return _kept_open(args, proc_env, sql)
     result = subprocess.run(args, input=sql, capture_output=True, text=True, encoding="utf-8", env=proc_env)
     if result.returncode != 0:
         raise PgError(result.stderr.strip())
     return result.stdout
+
+
+# Só nas suítes de teste (GPTM_DB_KEEP_OPEN=1): abrir o `docker exec` leva cerca de 1 s no Windows. Aqui ele fica aberto, um por
+# thread, e roda um psql novo por consulta, com os mesmos argumentos: nada muda no resultado, na transação nem no erro.
+class _Shell(subprocess.Popen):
+    def __del__(self, *_):
+        for pipe in (self.stdin, self.stdout):
+            if pipe and not pipe.closed:
+                pipe.close()
+        self.wait()
+
+
+_shells = threading.local()
+_LOOP = r'''e=$(mktemp); while read -r n; do head -c "$n" | "$@" 2>"$e"; r=$?; printf '\n@@rc %s\n' "$r"; cat "$e"; printf '\n@@end\n'; done; rm -f "$e"'''
+
+
+def _kept_open(args: list[str], proc_env: dict[str, str], sql: str) -> str:
+    at = args.index(CONTAINER) + 1
+    shells = _shells.__dict__.setdefault("open", {})
+    key = tuple(a for a in args[at:])
+    shell = shells.get(key)
+    if shell is None or shell.poll() is not None:
+        shell = shells[key] = _Shell(args[:at] + ["sh", "-c", _LOOP, "sh", *args[at:]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=proc_env)
+    data = sql.replace("\n", os.linesep).encode("utf-8")
+    shell.stdin.write(b"%d\n" % len(data) + data)
+    shell.stdin.flush()
+
+    def until(mark: bytes) -> tuple[str, str]:
+        lines = []
+        while True:
+            line = shell.stdout.readline()
+            if not line:
+                raise PgError("o shell do container fechou antes da resposta")
+            if line.startswith(mark):
+                return b"".join(lines).decode("utf-8").replace("\r\n", "\n")[:-1], line.decode()
+            lines.append(line)
+    out, rc = until(b"@@rc ")
+    error, _ = until(b"@@end")
+    if int(rc.split()[1]) != 0:
+        raise PgError(error.strip())
+    return out
 
 
 def run_in_container(args: list[str], *, superuser: bool = False) -> subprocess.CompletedProcess:

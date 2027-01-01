@@ -38,6 +38,7 @@ SELECT
       AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS cases,
   (SELECT count(*) FROM attendants s, p WHERE s.last_seen_at < p.cutoff AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS attendants,
   (SELECT count(*) FROM voc_items s, p WHERE s.purged_at IS NULL AND s.said_at < p.cutoff AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS voc_items,
+  (SELECT count(*) FROM unanswered_questions s, p WHERE s.purged_at IS NULL AND s.asked_at < p.cutoff AND (p.ws IS NULL OR s.workspace_id = p.ws)) AS unanswered_questions,
   -- Candidatos pela data do chat; o retention-chats.sql ainda poupa quem tem mensagem, atendimento, ação ou análise recente.
   (SELECT count(*) FROM chats h, p WHERE h.anonymized_at IS NULL AND NOT h.is_synthetic
       AND GREATEST(h.last_message_at, h.created_at, h.synced_at) < p.cutoff AND (p.ws IS NULL OR h.workspace_id = p.ws)) AS chats;

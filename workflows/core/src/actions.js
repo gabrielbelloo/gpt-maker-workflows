@@ -16,6 +16,7 @@ const ALERT_PREFIX_SHADOW = '[GPTM | MODO SOMBRA] ';
 const ALERT_EXPIRES_MINUTES = 120;
 const MAX_ALERT_CHARS = 3000;
 const MAX_MESSAGE_CHARS = 4000;
+const TRAINING_CHARS = [15, 1000];
 const SOURCE = /^[a-z0-9_:.-]{1,60}$/;
 const DEDUP_KEY = /^[A-Za-z0-9:._-]{1,100}$/;
 const CHANNEL_ID = /^[A-Za-z0-9]{1,64}$/;
@@ -107,6 +108,23 @@ function messageAction(input) {
     payload: { method: 'POST', path: `/v2/chat/${input.chat_id}/send-message`, body: { message: input.message } },
     summary: actionMask(typeof input.summary === 'string' ? input.summary : input.message).slice(0, 200),
     requires_approval: true, expires_minutes: expires,
+  }] };
+}
+
+// Treinamento de texto novo num agente: sempre com aprovação (automação 9, D-083). input: {workspace_id, source, idempotency_key, agent_id, text,
+// summary?}. Só cria: a API não permite conferir depois, pelo ID, o que foi criado, e nada é alterado nem apagado por aqui.
+function trainingAction(input) {
+  if (!isObj(input)) return refuse('invalid_input', 'pedido ausente');
+  if (typeof input.workspace_id !== 'string' || !CHANNEL_ID.test(input.workspace_id)) return refuse('invalid_input', 'workspace_id inválido');
+  if (typeof input.source !== 'string' || !SOURCE.test(input.source)) return refuse('invalid_input', 'source inválido');
+  if (typeof input.idempotency_key !== 'string' || !/^[A-Za-z0-9:._-]{1,180}$/.test(input.idempotency_key)) return refuse('invalid_input', 'idempotency_key inválida');
+  if (typeof input.agent_id !== 'string' || !CHANNEL_ID.test(input.agent_id)) return refuse('invalid_input', 'agent_id inválido');
+  const text = typeof input.text === 'string' ? input.text.trim() : '';
+  if (text.length < TRAINING_CHARS[0] || text.length > TRAINING_CHARS[1]) return refuse('invalid_input', `treinamento precisa ter de ${TRAINING_CHARS[0]} a ${TRAINING_CHARS[1]} caracteres`);
+  return { ok: true, actions: [{
+    workspace_id: input.workspace_id, action_type: 'create_training', source: input.source, idempotency_key: `training:${input.idempotency_key}`,
+    payload: { method: 'POST', path: `/v2/agent/${input.agent_id}/trainings`, body: { type: 'TEXT', text } },
+    summary: actionMask(typeof input.summary === 'string' ? input.summary : text).slice(0, 200), requires_approval: true, expires_minutes: 43200,
   }] };
 }
 
@@ -203,6 +221,6 @@ function actionFailureEvents(problems) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction,
+  module.exports = { ACTION_LIMITS, ALERT_PREFIX_SHADOW, normalizePhone, phoneTag, alertRecipients, alertActions, messageAction, trainingAction,
     parseDecisions, executionRequest, customerCheckRequest, customerCheck, executionOutcome, actionFailureEvents };
 }

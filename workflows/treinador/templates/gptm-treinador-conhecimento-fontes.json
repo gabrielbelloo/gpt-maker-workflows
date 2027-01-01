@@ -1,0 +1,702 @@
+{
+  "id": "gptmTreConFon01",
+  "name": "GPTM | TREINADOR | CONHECIMENTO | FONTES",
+  "nodes": [
+    {
+      "id": "09100000-0000-4000-8000-000000000001",
+      "name": "Todo dia as 09h20 e 15h20",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 20
+            },
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 15,
+              "triggerAtMinute": 20
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000002",
+      "name": "Entrada de teste",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000003",
+      "name": "Parametros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// only_workspace: só nos testes (Entrada de teste).\nconst v = $input.first().json.only_workspace;\nreturn [{ json: { only_workspace: typeof v === 'string' && /^[A-Za-z0-9]{1,64}$/.test(v) ? v : '' } }];\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000004",
+      "name": "Fontes a ler",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-sources-due.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $('Parametros').first().json.only_workspace ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000005",
+      "name": "Enderecos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst out = $input.all().map((i) => i.json).filter((s) => s.url).map((s) => ({ workspace_id: s.workspace_id, source: s, web_url: (knowledgeUrl(s.url) || {}).url })).filter((s) => s.web_url);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000006",
+      "name": "Ha fonte",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000007",
+      "name": "Ler lista",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.web_url }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000008",
+      "name": "Listar paginas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\nconst got = $input.all().map((i) => i.json), asked = $('Enderecos').all().map((i) => i.json);\nreturn asked.map((a, k) => ({ json: Object.assign({ workspace_id: a.workspace_id, source: a.source }, knowledgePages(a.source, got.length === asked.length ? got[k] : null)) }));\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000009",
+      "name": "Paginas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().flatMap((i, k) => (i.json.pages || []).map((url) => ({ workspace_id: i.json.workspace_id, k, web_url: url })));\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000010",
+      "name": "Ha pagina",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1760,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000011",
+      "name": "Ler paginas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.web_url }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000012",
+      "name": "Montar textos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\n// As respostas vêm na ordem dos pedidos; com outra quantidade, não dá para saber de quem é cada uma.\nconst got = $input.all().map((i) => i.json), asked = $('Paginas').all().map((i) => i.json), same = got.length === asked.length;\nreturn $('Listar paginas').all().map((i, k) => {\n  const s = i.json, base = { workspace_id: s.workspace_id, url: s.source.url };\n  if (!s.pages) return { json: Object.assign(base, { failure: s.failure }) };\n  const r = knowledgeSourceTexts(s.source, s.pages, same ? asked.map((a, n) => ({ k: a.k, url: a.web_url, response: got[n] })).filter((g) => g.k === k) : [], s.note);\n  return { json: Object.assign(base, { failure: r.failure || null, warning: r.warning || null, payload: r.payload ? JSON.stringify(r.payload) : null }) };\n});\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000013",
+      "name": "Textos a gravar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const out = $input.all().map((i) => i.json).filter((x) => x.payload);\nreturn out.length ? out.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000014",
+      "name": "Ha texto",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2640,
+        100
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000015",
+      "name": "Gravar textos",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2860,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:treinador/sql/knowledge-source-save.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ $json.workspace_id, $json.payload ] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000016",
+      "name": "Resumo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "@@include:core/src/mask.js@@\n@@include:core/src/actions.js@@\n@@include:core/src/sheets.js@@\n@@include:core/src/approvals.js@@\n@@include:core/src/decisions.js@@\n@@include:treinador/src/auditor.js@@\n@@include:treinador/src/knowledge.js@@\n// --- n8n ---\n// Nodes que não rodaram nesta execução contam como vazios.\nconst all = (name) => { try { return $(name).all().map((i) => i.json).filter((x) => x._none !== true); } catch (e) { return []; } };\nconst sum = (list, k) => list.reduce((t, r) => t + (Number((r || {})[k]) || 0), 0);\nconst due = all('Fontes a ler').filter((s) => s.url), lists = all('Listar paginas'), read = all('Montar textos'), asked = all('Textos a gravar'), saved = all('Gravar textos');\nconst fail = (ws, url, text) => knowledgeFailure('FONTES', ws, `Ler ${url}`, { error: text }, Date.now());\n// Fonte que falhou inteira continua na fila. Página que falhou é avisada, e a fonte só volta na semana seguinte.\nconst failures = [...due.filter((s) => !knowledgeUrl(s.url)).map((s) => fail(s.workspace_id, 'fonte', 'endereço inválido na configuração: use https e um domínio')),\n  ...(read.length ? read : lists.map((l) => ({ workspace_id: l.workspace_id, url: l.source.url, failure: l.failure }))).filter((x) => x.failure || x.warning).map((x) => fail(x.workspace_id, x.url, x.failure || x.warning)),\n  ...asked.map((x, k) => (saved[k] && saved[k].sources !== undefined ? null : knowledgeFailure('FONTES', x.workspace_id, `Gravar ${x.url}`, saved[k], Date.now())))].filter(Boolean);\nreturn [{ json: { sources: due.length, pages: all('Paginas').length, saved: sum(saved, 'sources'), changed: sum(saved, 'changed'), gone: sum(saved, 'gone'), failure_events: failures } }];\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000017",
+      "name": "Houve falhas",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3300,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.failure_events.length > 0 ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000018",
+      "name": "Falhas novas",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3520,
+        200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "@@include:core/sql/sheet-failures-new.sql@@",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.failure_events) ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "gptmIntelPgCred1",
+          "name": "GPTM | Postgres | gptm_intel"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000019",
+      "name": "Eventos de falha",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const list = $input.all().map((i) => i.json.event).filter(Boolean).map((e) => (typeof e === 'string' ? JSON.parse(e) : e));\nreturn list.length ? list.map((json) => ({ json })) : [{ json: { _none: true } }];\n"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000020",
+      "name": "Ha falha nova",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        3960,
+        200
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json._none === true ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000021",
+      "name": "Registrar falhas",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4180,
+        100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "gptmCoreErrosTrt",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "09100000-0000-4000-8000-000000000022",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4400,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const s = Object.assign({}, $('Resumo').first().json);\ns.failures = s.failure_events.length;\ndelete s.failure_events;\nreturn [{ json: s }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Todo dia as 09h20 e 15h20": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada de teste": {
+      "main": [
+        [
+          {
+            "node": "Parametros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parametros": {
+      "main": [
+        [
+          {
+            "node": "Fontes a ler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fontes a ler": {
+      "main": [
+        [
+          {
+            "node": "Enderecos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enderecos": {
+      "main": [
+        [
+          {
+            "node": "Ha fonte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha fonte": {
+      "main": [
+        [
+          {
+            "node": "Ler lista",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler lista": {
+      "main": [
+        [
+          {
+            "node": "Listar paginas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar paginas": {
+      "main": [
+        [
+          {
+            "node": "Paginas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paginas": {
+      "main": [
+        [
+          {
+            "node": "Ha pagina",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha pagina": {
+      "main": [
+        [
+          {
+            "node": "Ler paginas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler paginas": {
+      "main": [
+        [
+          {
+            "node": "Montar textos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar textos": {
+      "main": [
+        [
+          {
+            "node": "Textos a gravar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Textos a gravar": {
+      "main": [
+        [
+          {
+            "node": "Ha texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha texto": {
+      "main": [
+        [
+          {
+            "node": "Gravar textos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gravar textos": {
+      "main": [
+        [
+          {
+            "node": "Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo": {
+      "main": [
+        [
+          {
+            "node": "Houve falhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve falhas": {
+      "main": [
+        [
+          {
+            "node": "Falhas novas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Falhas novas": {
+      "main": [
+        [
+          {
+            "node": "Eventos de falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eventos de falha": {
+      "main": [
+        [
+          {
+            "node": "Ha falha nova",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ha falha nova": {
+      "main": [
+        [
+          {
+            "node": "Registrar falhas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar falhas": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "gptmCoreErrosTrt",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 900
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
