@@ -49,7 +49,7 @@ Coleta diária, anomalia (> 2× mediana de 14 dias), projeção de esgotamento, 
 **18** ✅ construída em 2026-12-31, não ativada (indicadores, p90, D-078) → **7** ✅ construída em 2026-12-31, não ativada (uma análise por conversa e dia, categorias por sugestão e aprovação, D-079; analista real 15/16; a lista inicial de categorias sai das conversas reais) → **21** ✅ construída em 2026-12-31, não ativada (pontos fixos por sinal, fila de retenção, D-080; analista real 19/20) → **8** ✅ construída em 2026-12-31, não ativada (relatório por mês de chegada, sem tabela nova, D-081). Fase 6 construída.
 
 ## Fase 7 — Treinador
-**24** ✅ construída em 2026-12-31, não ativada (verificação semanal, regras fixas + tarefa `agent_audit`, D-082) → **9** (registro, agrupamento, rascunho com fontes, aprovação, criação de treinamento) → **10** (perguntas de referência, execução `gptm-lab-*`, regressões; só em agentes autorizados após revisão das intenções).
+**24** ✅ construída em 2026-12-31, não ativada (verificação semanal, regras fixas + tarefa `agent_audit`, D-082; analista real 15/16) → **9** (registro, agrupamento, rascunho com fontes, aprovação, criação de treinamento) → **10** (perguntas de referência, execução `gptm-lab-*`, regressões; só em agentes autorizados após revisão das intenções).
 
 ## Fase 8 — Integração e homologação
 Por automação: ~50 casos reais propostos pelo agente e rotulados pelo usuário (≥80% de concordância, exceto 14) e 2 semanas em modo sombra. Testes integrados das leituras entre automações (2←1, 21←4/7, 8←1, 10←9).
